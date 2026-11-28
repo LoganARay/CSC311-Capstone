@@ -23,7 +23,7 @@ class SnakeSaveTest {
         SnakeSave save = SnakeSave.load(file);
         save.apples = 250;
         save.secretChance = 45;
-        save.clock = true;
+        save.clockUses = 4;
         save.hammerUses = 7;
         save.whipGrabs = 63;
         save.save();
@@ -31,9 +31,16 @@ class SnakeSaveTest {
         SnakeSave again = SnakeSave.load(file);
         assertEquals(250, again.apples);
         assertEquals(45, again.secretChance);
-        assertTrue(again.clock);
+        assertEquals(4, again.clockUses);
         assertEquals(7, again.hammerUses);
         assertEquals(63, again.whipGrabs);
+    }
+
+    @Test
+    void aClockFromBeforeClocksHadUsesGetsFive() throws IOException {
+        Path file = tempFile();
+        Files.writeString(file, "clock=true\n");
+        assertEquals(SnakeMechanics.CLOCK_USES, SnakeSave.load(file).clockUses);
     }
 
     @Test

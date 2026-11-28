@@ -64,7 +64,7 @@ class SnakeItemsTest {
     void hammerSmashesRocksThenBreaks() {
         SnakeMechanics game = newGame(Mode.OBSTACLES);
         game.clearObstacles();
-        game.setItems(false, 2, 0);
+        game.setItems(0, 2, 0);
 
         game.placeObstacle(ahead(game, 1));
         game.step();
@@ -88,11 +88,11 @@ class SnakeItemsTest {
     @Test
     void whipGrabsApplesBesideTheHead() {
         SnakeMechanics game = newGame(Mode.CLASSIC);
-        game.setItems(false, 0, 5);
+        game.setItems(0, 0, 5);
         Point next = ahead(game, 1);
         game.placeFood(new Point(next.x(), next.y() - 1));   // just above where the head is going
         game.step();
-        assertEquals(List.of(Event.ATE_APPLE), game.pollEvents());
+        assertEquals(List.of(Event.WHIP_GRAB, Event.ATE_APPLE), game.pollEvents());
         assertEquals(4, game.whipGrabsLeft());
     }
 
@@ -106,9 +106,19 @@ class SnakeItemsTest {
     }
 
     @Test
+    void appleStraightAheadIsNotAWhipGrab() {
+        SnakeMechanics game = newGame(Mode.CLASSIC);
+        game.setItems(0, 0, 5);
+        game.placeFood(ahead(game, 1));
+        game.step();
+        assertEquals(List.of(Event.ATE_APPLE), game.pollEvents(), "the head ate it, not the whip");
+        assertEquals(4, game.whipGrabsLeft(), "but it still counts toward the whip's 100 apples");
+    }
+
+    @Test
     void whipSnapsAfterItsLastGrab() {
         SnakeMechanics game = newGame(Mode.CLASSIC);
-        game.setItems(false, 0, 1);
+        game.setItems(0, 0, 1);
         game.placeFood(ahead(game, 1));
         game.step();
         assertEquals(List.of(Event.WHIP_SNAPPED, Event.ATE_APPLE), game.pollEvents());
@@ -118,12 +128,12 @@ class SnakeItemsTest {
     // ------------------------------------------------------------------ clock
 
     @Test
-    void clockTurnsTimeBackInsteadOfCrashingOnce() {
+    void clockTurnsTimeBackAndPauses() {
         // A wide board, so the snake travels for more than REWIND_MS before it reaches the wall.
         SnakeMechanics game = new SnakeMechanics(Mode.CLASSIC, 80, 15, new Random(7));
         game.placeFood(new Point(0, 0));
         game.start();
-        game.setItems(true, 0, 0);
+        game.setItems(SnakeMechanics.CLOCK_USES, 0, 0);
         int stepsUntilWall = game.width() - 1 - game.head().x();
         for (int i = 0; i < stepsUntilWall; i++) {
             game.step();
@@ -133,18 +143,38 @@ class SnakeItemsTest {
 
         game.step();   // into the wall
         assertEquals(List.of(Event.REWOUND), game.pollEvents());
-        assertEquals(State.READY, game.state(), "waits for an arrow key");
+        assertEquals(State.PAUSED, game.state(), "paused after turning time back");
         assertTrue(game.justRewound());
-        assertFalse(game.hasClock(), "the clock is used up");
+        assertEquals(SnakeMechanics.CLOCK_USES - 1, game.clockUsesLeft());
         int backBy = beforeCrash.x() - game.head().x();
         assertTrue(backBy >= SnakeMechanics.REWIND_MS / game.tickIntervalMs() - 1,
                 "went back about " + SnakeMechanics.REWIND_MS + " ms, only moved back " + backBy + " squares");
 
-        game.start();
+        game.step();
+        assertEquals(State.PAUSED, game.state(), "stays paused until the player un-pauses");
+
+        game.togglePause();   // Space
+        assertEquals(State.RUNNING, game.state());
         assertFalse(game.justRewound());
-        for (int i = 0; i < 200 && !game.isOver(); i++) {
-            game.step();
+    }
+
+    @Test
+    void clockSavesFiveCrashesThenTheSixthIsReal() {
+        SnakeMechanics game = new SnakeMechanics(Mode.CLASSIC, 80, 15, new Random(7));
+        game.placeFood(new Point(0, 0));
+        game.start();
+        game.setItems(SnakeMechanics.CLOCK_USES, 0, 0);
+
+        int rewinds = 0;
+        for (int i = 0; i < 2000 && !game.isOver(); i++) {
+            game.step();               // keep heading right into the wall
+            if (game.pollEvents().contains(Event.REWOUND)) {
+                rewinds++;
+                game.togglePause();    // un-pause and carry on
+            }
         }
-        assertEquals(State.GAME_OVER, game.state(), "the second crash is real");
+        assertEquals(SnakeMechanics.CLOCK_USES, rewinds);
+        assertEquals(0, game.clockUsesLeft());
+        assertEquals(State.GAME_OVER, game.state(), "the sixth crash is real");
     }
 }

@@ -25,7 +25,7 @@ final class SnakeSave {
 
     int apples;            // apples collected and not yet spent
     int secretChance;      // percent, 0 to 100 (starts over at 0 every game)
-    boolean clock;         // owns a clock (it's used up when it saves a crash)
+    int clockUses;         // 0 = no clock
     int hammerUses;        // 0 = no hammer
     int whipGrabs;         // 0 = no whip
 
@@ -53,7 +53,10 @@ final class SnakeSave {
         }
         save.apples = Math.max(0, number(p, "apples"));
         save.secretChance = Math.max(0, Math.min(100, number(p, "secretChance")));
-        save.clock = Boolean.parseBoolean(p.getProperty("clock", "false"));
+        save.clockUses = Math.max(0, number(p, "clockUses"));
+        if (save.clockUses == 0 && Boolean.parseBoolean(p.getProperty("clock", "false"))) {
+            save.clockUses = SnakeMechanics.CLOCK_USES;   // a clock bought before clocks had 5 uses
+        }
         save.hammerUses = Math.max(0, number(p, "hammerUses"));
         save.whipGrabs = Math.max(0, number(p, "whipGrabs"));
         return save;
@@ -64,7 +67,7 @@ final class SnakeSave {
         Properties p = new Properties();
         p.setProperty("apples", String.valueOf(apples));
         p.setProperty("secretChance", String.valueOf(secretChance));
-        p.setProperty("clock", String.valueOf(clock));
+        p.setProperty("clockUses", String.valueOf(clockUses));
         p.setProperty("hammerUses", String.valueOf(hammerUses));
         p.setProperty("whipGrabs", String.valueOf(whipGrabs));
         try {

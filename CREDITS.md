@@ -23,7 +23,7 @@ Outside art and sound used in this project.
 | Press Start 2P (`SnakeFonts/PressStart2P-Regular.ttf`) | CodeMan38 | [Google Fonts](https://fonts.google.com/specimen/Press+Start+2P) | [SIL Open Font License 1.1](https://openfontlicense.org) — license file included as `SnakeFonts/OFL.txt` |
 
 ### Sound effects
-`apple.wav` (eating an apple; converted to 16-bit): TODO: where it came from (the name "pickupCoin.wav" is what the free sound maker jsfxr / sfxr.me names its coin sounds).
+`apple.wav` (eating an apple; converted to 16-bit and padded with a little silence so it never gets dropped): TODO: where it came from (the name "pickupCoin.wav" is what the free sound maker jsfxr / sfxr.me names its coin sounds).
 
 The rest are from [Pixabay](https://pixabay.com) under the Pixabay Content License (free to use, credit not required).
 

@@ -55,6 +55,7 @@ public final class SnakeMechanics {
         ATE_HEART,     // the apple eaten was a heart (comes along with ATE_APPLE)
         HAMMER_SMASH,  // the hammer smashed a rock instead of crashing
         HAMMER_BROKE,  // ... and that was its last use
+        WHIP_GRAB,     // the whip grabbed an apple from beside the head
         WHIP_SNAPPED,  // the whip's last apple grab
         REWOUND        // the clock saved a crash by turning time back
     }
@@ -78,6 +79,7 @@ public final class SnakeMechanics {
     public static final int OBSTACLE_SAFE_DISTANCE = 4;     // rocks never spawn this close to the head
 
     // Black market items
+    public static final int CLOCK_USES = 5;         // crashes a clock can undo before it's used up
     public static final int HAMMER_USES = 10;       // rocks a hammer can smash before it breaks
     public static final int WHIP_GRABS = 100;       // apples a whip lasts for before it snaps
     public static final int REWIND_MS = 3_000;      // how far back the clock turns time
@@ -105,7 +107,7 @@ public final class SnakeMechanics {
     private String endReason = "";
 
     // Items from the black market. The controller hands them in and saves what's left.
-    private boolean hasClock;
+    private int clockUses;
     private int hammerUses;
     private int whipGrabs;
     private boolean justRewound;
@@ -177,6 +179,7 @@ public final class SnakeMechanics {
         if (state == State.RUNNING) {
             state = State.PAUSED;
         } else if (state == State.PAUSED || state == State.READY) {
+            justRewound = false;
             state = State.RUNNING;
         }
     }
@@ -270,6 +273,11 @@ public final class SnakeMechanics {
             body.removeLast();
         }
 
+        boolean grabbedFromSide = (eatsApple && !next.equals(food))
+                || (eatsGolden && !next.equals(goldenApple));
+        if (grabbedFromSide) {
+            events.add(Event.WHIP_GRAB);
+        }
         if (whipGrabs > 0 && grows) {
             whipGrabs -= (eatsApple ? 1 : 0) + (eatsGolden ? 1 : 0);
             if (whipGrabs <= 0) {
@@ -325,7 +333,7 @@ public final class SnakeMechanics {
     }
 
     private void crash(String reason) {
-        if (hasClock && !history.isEmpty()) {
+        if (clockUses > 0 && !history.isEmpty()) {
             rewind();
             return;
         }
@@ -345,7 +353,7 @@ public final class SnakeMechanics {
         }
     }
 
-    /** Uses up the clock: puts the board back the way it was REWIND_MS ago and waits for the player. */
+    /** Uses one of the clock's uses: puts the board back the way it was REWIND_MS ago, and pauses. */
     private void rewind() {
         Snapshot then = history.peekFirst();
         body.clear();
@@ -363,9 +371,9 @@ public final class SnakeMechanics {
         playedMs = then.playedMs();
         history.clear();
         pendingTurns.clear();
-        hasClock = false;
+        clockUses--;
         justRewound = true;
-        state = State.READY;            // wait for an arrow key, like the start of a game
+        state = State.PAUSED;           // paused, so the player can see where they are before going on
         events.add(Event.REWOUND);
     }
 
@@ -387,16 +395,16 @@ public final class SnakeMechanics {
     // ------------------------------------------------------------------ items
 
     /** Hands the player's black market items to this game. */
-    public void setItems(boolean clock, int hammerUsesLeft, int whipGrabsLeft) {
-        this.hasClock = clock;
+    public void setItems(int clockUsesLeft, int hammerUsesLeft, int whipGrabsLeft) {
+        this.clockUses = Math.max(0, clockUsesLeft);
         this.hammerUses = Math.max(0, hammerUsesLeft);
         this.whipGrabs = Math.max(0, whipGrabsLeft);
     }
 
-    public boolean hasClock() { return hasClock; }
+    public int clockUsesLeft() { return clockUses; }
     public int hammerUsesLeft() { return hammerUses; }
     public int whipGrabsLeft() { return whipGrabs; }
-    /** True right after the clock turned time back, until the player starts moving again. */
+    /** True right after the clock turned time back, until the player un-pauses. */
     public boolean justRewound() { return justRewound; }
 
     private void end(State finalState, String reason) {
