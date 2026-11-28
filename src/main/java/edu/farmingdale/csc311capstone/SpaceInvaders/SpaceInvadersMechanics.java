@@ -1209,6 +1209,12 @@ OCTOPUS start=594,-31 speed=400 count=1 repeats=0 gap=3.0 hp=1 formation=LINE sp
         private double shotCooldown = 0;
         /** Which side fires next when full-power rockets take turns. */
         private int nextShotSide = 0;
+        /** How many times the ship has fired so far (for its sound). */
+        private int shotsFired = 0;
+        /** How many of those shots were full-power rockets (they have their own sound). */
+        private int rocketsFired = 0;
+        /** How many bullets the enemies have fired so far (for their sound). */
+        private int enemyBulletsFired = 0;
         /** Flak explosions playing: {x, y, seconds so far}. */
         private final List<double[]> flaks = new ArrayList<>();
         /** Enemy death animations playing: {x, y, seconds so far, size}. */
@@ -1365,6 +1371,21 @@ OCTOPUS start=594,-31 speed=400 count=1 repeats=0 gap=3.0 hp=1 formation=LINE sp
             return level;
         }
 
+        /** How many times the ship has fired so far; it goes up by one for each shot (all its bullets together). */
+        public int getShotsFired() {
+            return shotsFired;
+        }
+
+        /** How many of the ship's shots so far were full-power rockets. */
+        public int getRocketsFired() {
+            return rocketsFired;
+        }
+
+        /** How many bullets the enemies have fired so far (pieces from a bullet splitting don't count). */
+        public int getEnemyBulletsFired() {
+            return enemyBulletsFired;
+        }
+
         /** Fires one shot as the power level says: one or more bullets, side by side and/or fanned out. */
         private void fireShots() {
             double[] level = POWER_LEVELS[getPowerLevel()];
@@ -1383,6 +1404,10 @@ OCTOPUS start=594,-31 speed=400 count=1 repeats=0 gap=3.0 hp=1 formation=LINE sp
                         fullPower ? 1 : 0, getPowerLevel()});
             }
             nextShotSide = (nextShotSide + 1) % count;
+            shotsFired++;
+            if (fullPower) {
+                rocketsFired++;
+            }
             shotCooldown = (takeTurns ? level[1] / count : level[1]) * (fullPower ? ROCKET_DAMAGE : 1);
         }
 
@@ -1945,6 +1970,7 @@ OCTOPUS start=594,-31 speed=400 count=1 repeats=0 gap=3.0 hp=1 formation=LINE sp
                 return;
             }
             enemyBullets.add(new EnemyBullet(x, y, speed, angle, phase));
+            enemyBulletsFired++;
         }
 
         /** The direction the enemy shoots in right now, in radians: its phase's aim, turned by the sweep. */

@@ -432,6 +432,93 @@ public class SpaceInvadersController {
     private String musicPlaying;   // which song musicPlayer has, TITLE_MUSIC or LEVEL_MUSIC
     private final java.util.Set<String> musicFailed = new java.util.HashSet<>(); // songs that couldn't be loaded
 
+    /**
+     * Sound effects (Juhani Junkala's "512 Sound Effects (8-bit style)", OpenGameArt, CC0), played as things
+     * happen in a run or while trying a level in the sandbox. Each one is loaded the first time it's needed.
+     * The full-power rocket sound is PedroGuyman's "Futuristic Grenade Launcher" (Freesound, CC0).
+     */
+    private static final String PLAYER_SHOT_SOUND = "player_shot.wav";
+    private static final double PLAYER_SHOT_VOLUME = 0.22;  // 0 to 1; quiet, since it plays with every shot
+    private static final String PLAYER_ROCKET_SOUND = "player_rocket.wav";
+    private static final double PLAYER_ROCKET_VOLUME = 0.22; // all bullet sounds use the same volume
+    /** Rockets fire about 7 times a second; the sound plays at most once per this many seconds, like an autocannon's beat. */
+    private static final double PLAYER_ROCKET_SOUND_GAP = 0.27;
+    private static final String ENEMY_SHOT_SOUND = "enemy_shot.wav";
+    private static final double ENEMY_SHOT_VOLUME = 0.60;
+    /** Enemies can fire dozens of bullets at once; the sound plays at most once per this many seconds. */
+    private static final double ENEMY_SHOT_SOUND_GAP = 0.10;
+    private final Map<String, javafx.scene.media.AudioClip> sounds = new java.util.HashMap<>();
+    private Extermination soundLevel;   // the level the counts below were taken from
+    private int lastShotsFired;
+    private int lastRocketsFired;
+    private long lastRocketSoundAt;     // System.nanoTime() of the last rocket sound
+    private int lastEnemyBulletsFired;
+    private long lastEnemyShotSoundAt;  // System.nanoTime() of the last enemy shot sound
+
+    /** Plays the sound effects for what happened since the last frame. Called every frame. */
+    private void updateSounds() {
+        if (sandbox == null) {
+            return; // nothing has started yet
+        }
+        if (soundLevel != sandbox) {
+            soundLevel = sandbox;
+            lastShotsFired = sandbox.getShotsFired();
+            lastRocketsFired = sandbox.getRocketsFired();
+            lastEnemyBulletsFired = sandbox.getEnemyBulletsFired();
+        }
+        boolean playing = screen == Screen.RUN && !runPaused || screen == Screen.SANDBOX;
+        int shotsFired = sandbox.getShotsFired();
+        int rocketsFired = sandbox.getRocketsFired();
+        if (playing && rocketsFired > lastRocketsFired) {
+            long now = System.nanoTime();
+            if (now - lastRocketSoundAt >= PLAYER_ROCKET_SOUND_GAP * 1e9) {
+                playSound(PLAYER_ROCKET_SOUND, PLAYER_ROCKET_VOLUME);
+                lastRocketSoundAt = now;
+            }
+        } else if (playing && shotsFired > lastShotsFired) {
+            playSound(PLAYER_SHOT_SOUND, PLAYER_SHOT_VOLUME);
+        }
+        lastShotsFired = shotsFired;
+        lastRocketsFired = rocketsFired;
+        int enemyBulletsFired = sandbox.getEnemyBulletsFired();
+        if (playing && enemyBulletsFired > lastEnemyBulletsFired) {
+            long now = System.nanoTime();
+            if (now - lastEnemyShotSoundAt >= ENEMY_SHOT_SOUND_GAP * 1e9) {
+                playSound(ENEMY_SHOT_SOUND, ENEMY_SHOT_VOLUME);
+                lastEnemyShotSoundAt = now;
+            }
+        }
+        lastEnemyBulletsFired = enemyBulletsFired;
+    }
+
+    /** Plays a sound effect once (it can overlap itself). Does nothing if sound doesn't work on this computer. */
+    private void playSound(String name, double volume) {
+        if (musicFailed.contains(name)) {
+            return;
+        }
+        javafx.scene.media.AudioClip clip = sounds.get(name);
+        if (clip == null) {
+            try {
+                java.net.URL sound = SpaceInvadersController.class.getResource(
+                        "/edu/farmingdale/csc311capstone/SpaceInvadersSounds/" + name);
+                if (sound == null) {
+                    musicFailed.add(name);
+                    return;
+                }
+                clip = new javafx.scene.media.AudioClip(sound.toExternalForm());
+                sounds.put(name, clip);
+            } catch (RuntimeException e) {
+                musicFailed.add(name); // no sound on this computer; the game goes on without it
+                return;
+            }
+        }
+        try {
+            clip.play(volume);
+        } catch (RuntimeException e) {
+            musicFailed.add(name);
+        }
+    }
+
     /** Plays the asteroid's rumble while it passes (pausing with the game), at the loudness it should have now. */
     private void updateRumble() {
         double level = screen == Screen.RUN ? asteroidRumbleLevel() : 0;
@@ -807,6 +894,7 @@ public class SpaceInvadersController {
             // Cap the step so a slow frame doesn't teleport the cannon
             deltaSeconds = Math.min(deltaSeconds, 0.05);
             updateMusic();
+            updateSounds();
             switch (screen) {
                 case MENU -> drawMenu();
                 case MODE_SELECT -> {
