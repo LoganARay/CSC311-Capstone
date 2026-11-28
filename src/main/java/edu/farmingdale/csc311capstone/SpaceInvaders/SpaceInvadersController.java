@@ -519,6 +519,27 @@ public class SpaceInvadersController {
         }
     }
 
+    /**
+     * Stops every song and sound effect. Called when the game is closed (back to the arcade menu, or its
+     * scene is swapped out), so the music doesn't keep playing and stack up when the game is opened again.
+     */
+    private void stopAllSound() {
+        if (musicPlayer != null) {
+            musicPlayer.stop();
+            musicPlayer.dispose();
+            musicPlayer = null;
+            musicPlaying = null;
+        }
+        if (rumblePlayer != null) {
+            rumblePlayer.stop();
+            rumblePlayer.dispose();
+            rumblePlayer = null;
+        }
+        for (javafx.scene.media.AudioClip clip : sounds.values()) {
+            clip.stop();
+        }
+    }
+
     /** Plays the asteroid's rumble while it passes (pausing with the game), at the loudness it should have now. */
     private void updateRumble() {
         double level = screen == Screen.RUN ? asteroidRumbleLevel() : 0;
@@ -955,6 +976,9 @@ public class SpaceInvadersController {
         root.sceneProperty().addListener((obs, oldScene, scene) -> {
             if (scene != null) {
                 attachTo(scene);
+            } else {
+                loop.stop();      // the game was taken off the screen
+                stopAllSound();
             }
         });
 
@@ -1221,7 +1245,10 @@ public class SpaceInvadersController {
         });
         // Stop the loop when the player goes back to the menu.
         scene.windowProperty().addListener((obs, oldWin, win) -> {
-            if (win == null) loop.stop();
+            if (win == null) {
+                loop.stop();
+                stopAllSound();
+            }
         });
     }
 
@@ -3002,6 +3029,7 @@ public class SpaceInvadersController {
     @FXML
     private void onMainMenu() {
         loop.stop();
+        stopAllSound();
         SceneSwitcher.showMenu(root);
     }
 
