@@ -53,7 +53,7 @@ class BlackMarketTest {
         walkRightToAltar(market);
         assertEquals(BuyResult.NOT_ENOUGH_APPLES, market.buy());
         assertEquals(99, save.apples);
-        assertFalse(save.clock);
+        assertEquals(0, save.clockUses);
         assertEquals("Not enough apples", market.message());
     }
 
@@ -78,7 +78,7 @@ class BlackMarketTest {
     @Test
     void boughtItemsDontShowUpUntilUsedUp() throws IOException {
         SnakeSave save = newSave(0);
-        save.clock = true;
+        save.clockUses = 3;
         save.whipGrabs = 40;
         assertEquals(List.of(Item.HAMMER), new BlackMarket(save).choices());
         save.whipGrabs = 0;

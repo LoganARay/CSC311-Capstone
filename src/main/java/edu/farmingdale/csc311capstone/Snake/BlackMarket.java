@@ -20,7 +20,8 @@ final class BlackMarket {
 
     /** Things for sale. Each one disappears from the altar while the player owns it. */
     enum Item {
-        CLOCK("Clock", 100, "Turns time back 3 seconds when you crash. Works once."),
+        CLOCK("Clock", 100, "Turns time back 3 seconds when you crash. Works "
+                + SnakeMechanics.CLOCK_USES + " times."),
         HAMMER("Hammer", 100, "Smashes rocks you run into. Breaks after " + SnakeMechanics.HAMMER_USES + " rocks."),
         WHIP("Whip", 100, "Grabs apples 1 square to your left and right. Snaps after "
                 + SnakeMechanics.WHIP_GRABS + " apples.");
@@ -176,7 +177,7 @@ final class BlackMarket {
 
     boolean owns(Item item) {
         return switch (item) {
-            case CLOCK -> save.clock;
+            case CLOCK -> save.clockUses > 0;
             case HAMMER -> save.hammerUses > 0;
             case WHIP -> save.whipGrabs > 0;
         };
@@ -208,7 +209,7 @@ final class BlackMarket {
         }
         save.apples -= item.price;
         switch (item) {
-            case CLOCK -> save.clock = true;
+            case CLOCK -> save.clockUses = SnakeMechanics.CLOCK_USES;
             case HAMMER -> save.hammerUses = SnakeMechanics.HAMMER_USES;
             case WHIP -> save.whipGrabs = SnakeMechanics.WHIP_GRABS;
         }

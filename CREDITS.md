@@ -23,7 +23,7 @@ Outside art and sound used in this project.
 | Press Start 2P (`SnakeFonts/PressStart2P-Regular.ttf`) | CodeMan38 | [Google Fonts](https://fonts.google.com/specimen/Press+Start+2P) | [SIL Open Font License 1.1](https://openfontlicense.org) — license file included as `SnakeFonts/OFL.txt` |
 
 ### Sound effects
-`apple.wav` (eating an apple; converted to 16-bit): TODO: where it came from (the name "pickupCoin.wav" is what the free sound maker jsfxr / sfxr.me names its coin sounds).
+`apple.wav` (eating an apple; converted to 16-bit and padded with a little silence so it never gets dropped): TODO: where it came from (the name "pickupCoin.wav" is what the free sound maker jsfxr / sfxr.me names its coin sounds).
 
 The rest are from [Pixabay](https://pixabay.com) under the Pixabay Content License (free to use, credit not required).
 
@@ -42,12 +42,3 @@ The rest are from [Pixabay](https://pixabay.com) under the Pixabay Content Licen
 | `not-enough.mp3` | Not enough apples to buy | turning_pages | 608634 |
 | `creepy-laugh.mp3` (made 9 dB louder) | Buying something in the black market | freesound_community | 36864 |
 | `door-creak.mp3` | Reaching the black market door | DRAGON-STUDIO | 472357 |
-
-
-## Pong
-
-The neon court, paddles, ball, particles and interface are original JavaFX drawings made for this project. All eight cues in `PongSounds/` are original, mathematically synthesized sine-wave melodies and effects made for this project. No third-party game artwork or audio is used.
-
-## Pac-Man
-
-The maze treatment, vector characters, fruit, animations and interface are original JavaFX drawings made for this project. The ten WAV cues in `PacmanSounds/` are original mathematically synthesized sine-wave melodies and effects. No proprietary Pac-Man artwork, recordings or fonts are included.

@@ -259,8 +259,15 @@ public class SnakeController {
                 game.step();
                 interval = game.tickIntervalMs() * 1_000_000L;
             }
-            for (SnakeMechanics.Event event : game.pollEvents()) {
-                onGameEvent(event, now);
+            List<SnakeMechanics.Event> events = game.pollEvents();
+            for (SnakeMechanics.Event event : events) {
+                // The last smash or grab plays the full break / snap sound instead of the quiet one.
+                boolean quietOneReplaced =
+                        (event == SnakeMechanics.Event.HAMMER_SMASH && events.contains(SnakeMechanics.Event.HAMMER_BROKE))
+                        || (event == SnakeMechanics.Event.WHIP_GRAB && events.contains(SnakeMechanics.Event.WHIP_SNAPPED));
+                if (!quietOneReplaced) {
+                    onGameEvent(event, now);
+                }
             }
             if (game.state() != State.RUNNING) {
                 lastTick = now;
@@ -372,7 +379,7 @@ public class SnakeController {
                 || (demo.isOver() && now - demoOverAt > DEMO_PAUSE_NS);
         if (needNew) {
             demo = newGameFor(mode);   // shows the level that's currently picked
-            demo.setItems(false, 0, 0);
+            demo.setItems(0, 0, 0);
             demo.start();
             demoStartedAt = now;
             demoLastTick = now;
@@ -600,8 +607,7 @@ public class SnakeController {
                 save.addHeart();               // +10% chance of finding the black market
                 save.save();
             }
-            case HAMMER_SMASH -> saveItems();
-            case HAMMER_BROKE, WHIP_SNAPPED -> {
+            case HAMMER_SMASH, HAMMER_BROKE, WHIP_GRAB, WHIP_SNAPPED -> {
                 sounds.playItem(event);
                 saveItems();
             }
@@ -622,7 +628,7 @@ public class SnakeController {
 
     /** Copies what's left of the items from the game into the save file. */
     private void saveItems() {
-        save.clock = game.hasClock();
+        save.clockUses = game.clockUsesLeft();
         save.hammerUses = game.hammerUsesLeft();
         save.whipGrabs = game.whipGrabsLeft();
         save.save();
@@ -745,7 +751,7 @@ public class SnakeController {
         if (cell > 0) {
             g.keepClear(hudSquares(m));
         }
-        g.setItems(save.clock, save.hammerUses, save.whipGrabs);
+        g.setItems(save.clockUses, save.hammerUses, save.whipGrabs);
         return g;
     }
 
@@ -1235,7 +1241,7 @@ public class SnakeController {
         g.setFont(pixelFont(cell * 0.45));
         g.setTextAlign(TextAlignment.LEFT);
         Object[][] owned = {
-                {BlackMarket.Item.CLOCK, game.hasClock() ? "" : null},
+                {BlackMarket.Item.CLOCK, game.clockUsesLeft() > 0 ? String.valueOf(game.clockUsesLeft()) : null},
                 {BlackMarket.Item.HAMMER, game.hammerUsesLeft() > 0 ? String.valueOf(game.hammerUsesLeft()) : null},
                 {BlackMarket.Item.WHIP, game.whipGrabsLeft() > 0 ? String.valueOf(game.whipGrabsLeft()) : null}};
         for (Object[] item : owned) {
@@ -1462,13 +1468,6 @@ public class SnakeController {
         List<String> lines = new ArrayList<>();
         switch (game.state()) {
             case READY -> {
-                if (game.justRewound()) {
-                    title = "Rewind!";
-                    lines.add("The clock turned time back 3 seconds.");
-                    lines.add("");
-                    lines.add("Press an arrow key to keep going");
-                    break;
-                }
                 title = mode.displayName();
                 lines.add(mode.description());
                 lines.add("");
@@ -1476,7 +1475,16 @@ public class SnakeController {
                 lines.add("Press Esc for menu");
             }
             case PAUSED -> {
-                title = "Paused";
+                if (game.justRewound()) {
+                    int left = game.clockUsesLeft();
+                    title = "Rewind!";
+                    lines.add("The clock turned time back 3 seconds.");
+                    lines.add(left == 0 ? "That was the clock's last use."
+                            : "Clock uses left: " + left);
+                    lines.add("");
+                } else {
+                    title = "Paused";
+                }
                 lines.add("Press Space to keep going");
                 lines.add("Press Esc for menu");
             }

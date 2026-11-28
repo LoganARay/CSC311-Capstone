@@ -23,6 +23,8 @@ final class SnakeSounds {
     /** Black market volumes (0 to 1). The laugh is meant to sit under the music. */
     private static final double MARKET_MUSIC_VOLUME = 0.5;
     private static final double LAUGH_VOLUME = 0.7;
+    /** Every hammer smash and whip grab plays its sound this loud; the final break / snap is full volume. */
+    private static final double ITEM_USE_VOLUME = 0.45;
 
     private AudioClip appleSound;
     private AudioClip goldenApple;
@@ -100,16 +102,18 @@ final class SnakeSounds {
 
     // ---------------------------------------------------------------- black market items
 
-    /** The hammer breaking, the whip snapping, or the clock turning time back. */
+    /** Hammer smashes and breaks, whip grabs and snaps, and the clock turning time back. */
     void playItem(Event event) {
         if (!enabled) {
             return;
         }
         switch (event) {
+            case HAMMER_SMASH -> hammerBreak.play(ITEM_USE_VOLUME);
             case HAMMER_BROKE -> hammerBreak.play();
+            case WHIP_GRAB -> whipSnap.play(ITEM_USE_VOLUME);
             case WHIP_SNAPPED -> whipSnap.play();
             case REWOUND -> {
-                stopAll();               // cut off the crash sound: time is going backwards
+                stopLongSound();         // cut off the crash sound: time is going backwards
                 rewind.play();
             }
             default -> { }
@@ -225,6 +229,15 @@ final class SnakeSounds {
         creepyLaugh.stop();
         stopStatic();
         stopMarketMusic();
+        stopLongSound();
+    }
+
+    /**
+     * Stops whichever long sound is playing (crash, game-over music, win music).
+     * Short effects like the whip snap or hammer break are left to finish, so a crash
+     * right after the whip snaps doesn't cut the snap off.
+     */
+    private void stopLongSound() {
         if (current != null) {
             MediaPlayer player = current;
             current = null;
@@ -234,7 +247,7 @@ final class SnakeSounds {
     }
 
     private void playInOrder(Media... sounds) {
-        stopAll();
+        stopLongSound();
         playFrom(sounds, 0);
     }
 
