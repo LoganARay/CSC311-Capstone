@@ -94,6 +94,7 @@ public class BlackJackController {
     private static final long ENDING_SLAM_MS = 2200;   // the slam, start to static
     private static final long SLAM_RAISE_MS = 800;     // his hand rising out of the dark
     private static final long SLAM_DROP_MS = 140;      // ...and coming down
+    private static final double SLAM_LIFT = 70;        // how high it rises above your hand (low-res pixels)
     private static final long SHAKE_MS = 350;          // the screen shakes when it hits
     private static final double MUSIC_VOLUME = 0.45;
     private static final int MUSIC_TRACKS = 5;
@@ -101,8 +102,8 @@ public class BlackJackController {
     private static final int REACH_HAND_X = 151;       // where the hand sits in hand-reach.png
     private static final int REACH_HAND_W = 84;
     private static final int REACH_HAND_H = 73;
-    /** Which way the fingers point in hand-reach.png (degrees, 0 = right, 90 = down), and mirrored. */
-    private static final double REACH_FINGERS_DEG = Math.toDegrees(Math.atan2(-0.81, 0.58));
+    /** Which way the fingers point in hand-reach.png once it is mirrored (degrees, 0 = right, 90 = down). */
+    private static final double REACH_FINGERS_DEG_MIRRORED = Math.toDegrees(Math.atan2(-0.81, -0.58));
     private static final int GRAVE_W = 456;            // one frame of graveyard.png
     private static final int GRAVE_FRAMES = 8;
     private static final long GRAVE_FRAME_MS = 80;
@@ -708,42 +709,48 @@ public class BlackJackController {
     }
 
     /**
-     * The dealer's black hand: it rises out of the darkness above the hand lying on the table,
-     * then comes down hard on it. Its arm always points back up at the dealer.
+     * The dealer's black hand (flipped): it comes out of the darkness beside his mask, rises
+     * above the hand lying on the table, then drops straight down onto it. It keeps the same
+     * angle the whole time (its arm pointing back up past the mask), so it doesn't spin.
      */
     private void drawSlam(GraphicsContext g, long now) {
         long ms = ending == Ending.SLAM ? (now - endingAt) / 1_000_000L : Long.MAX_VALUE;
         double[] target = toScreen(HAND_U + 68, FLAT_H - 46);   // on the back of the hand lying on the table
-        double highY = horizon - 70;
+        double shoulderX = lw / 2.0 - 55;                  // the mask's right side (your left)
+        double shoulderY = horizon - 30;
+        double angle = Math.toDegrees(Math.atan2(target[1] - shoulderY, target[0] - shoulderX));
+        double dx = Math.cos(Math.toRadians(angle));
+        double dy = Math.sin(Math.toRadians(angle));
+        double aboveX = target[0];
+        double aboveY = target[1] - SLAM_LIFT;             // raised, ready to come down
+
         double x;
         double y;
         double size;
-        if (ms < SLAM_RAISE_MS) {                          // rising out of the dark, winding up
+        if (ms < SLAM_RAISE_MS) {                          // out of the dark beside the mask, up over your hand
             double p = ms / (double) SLAM_RAISE_MS;
             double ease = p * p * (3 - 2 * p);
-            x = target[0] + 10;
-            y = horizon - 20 - 50 * ease;
-            size = 0.7 + 0.4 * ease;
-        } else if (ms < SLAM_RAISE_MS + SLAM_DROP_MS) {    // down, fast
+            double startX = shoulderX + dx * 30;
+            double startY = shoulderY + dy * 30;
+            x = startX + (aboveX - startX) * ease;
+            y = startY + (aboveY - startY) * ease;
+            size = 0.8 + 0.45 * ease;
+        } else if (ms < SLAM_RAISE_MS + SLAM_DROP_MS) {    // straight down, fast
             double p = (ms - SLAM_RAISE_MS) / (double) SLAM_DROP_MS;
             double ease = p * p;
-            x = target[0] + 10 * (1 - ease);
-            y = highY + (target[1] - highY) * ease;
-            size = 1.1 + 0.35 * ease;
+            x = aboveX;
+            y = aboveY + (target[1] - aboveY) * ease;
+            size = 1.25 + 0.2 * ease;
         } else {                                           // pressed down on the table
             x = target[0];
             y = target[1];
             size = 1.45;
         }
-        // fingers point away from the dealer, so the arm runs back up to his shoulder
-        double dealerX = lw / 2.0 - 40;
-        double dealerY = horizon - 10;
-        double pointing = Math.toDegrees(Math.atan2(y - dealerY, x - dealerX));
         Image hand = image("props/hand-reach.png");
         g.save();
         g.translate(x, y);
-        g.rotate(pointing - REACH_FINGERS_DEG);
-        g.scale(size, size);
+        g.rotate(angle - REACH_FINGERS_DEG_MIRRORED);
+        g.scale(-size, size);                              // flipped
         g.drawImage(hand, -REACH_HAND_X - REACH_HAND_W / 2.0, -REACH_HAND_H / 2.0);
         g.restore();
     }
