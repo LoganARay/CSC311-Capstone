@@ -17,6 +17,7 @@ import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.StackPane;
 import javafx.scene.media.AudioClip;
@@ -74,14 +75,27 @@ public class BlackJackController {
     private static final int MAT_H = 96;
     private static final int DECK_X = 14;
     private static final int DECK_Y = 22;
-    private static final int COINS_Y = 150;
-    private static final int COINS_X = 55;
+    /** Where the hand lying on the table starts (flat tabletop pixels from the left). */
+    private static final int HAND_U = 6;
 
     // your cards, held in a fan (low-res pixels)
     private static final double HELD_W = 100;
     private static final double HELD_H = 150;
     private static final double HELD_PIVOT = 100;   // the fan turns around a point this far below the screen
     private static final double HELD_REACH = 240;   // from that point to the top of a card
+    /** The candle is drawn this big (low-res pixels); its 6 frames change every CANDLE_FRAME_MS. */
+    private static final int CANDLE_SIZE = 64;
+    private static final long CANDLE_FRAME_MS = 120;
+    private static final long CHEST_FRAME_MS = 60;
+    /** The chest's 48x48 frames are drawn this many times bigger. */
+    private static final int CHEST_SCALE = 2;
+    /** The mask rises and sinks this many low-res pixels, once every BREATH_SECONDS. */
+    private static final double BREATH_PIXELS = 3;
+    private static final double BREATH_SECONDS = 4.5;
+    /** How much the fire lights the dealer's mask (0 = invisible). */
+    private static final double MASK_LIGHT = 0.12;
+    /** How far (low-res pixels) your hand drops while SHIFT or the right mouse button is held. */
+    private static final double LOWER_BY = 110;
 
     private static final Color CREAM = Color.web("#f6dcae");
     private static final Color DIM = Color.web("#a8683c");
@@ -125,6 +139,8 @@ public class BlackJackController {
     private int[] tablePixels;
     private WritableImage tableImage;
     private int hoveredCard = -1;     // the card in your hand under the mouse
+    private boolean lowerHeld;        // SHIFT or the right mouse button is held
+    private double handDown;          // 0 = hand up, 1 = lowered
     private final double[][] embers = new double[40][3];
 
     private BlackJackMechanics game;
@@ -154,7 +170,8 @@ public class BlackJackController {
     private long nextDealAt;          // nanoTime the next card may start sliding
     private long shotClockDeadline;   // Speed mode (0 = not running)
     private boolean gameOverStaticDone;
-    private Outcome eyesOutcome;      // the dealer's eyes turn red when he wins
+    private boolean chestOpen;        // C or the mouse is held on the chest
+    private long chestChangedAt;      // nanoTime the chest last started opening or closing
 
     // ------------------------------------------------------------------ menus
     private record Choice(String label, String detail, Runnable action) { }
@@ -206,6 +223,20 @@ public class BlackJackController {
         loadSounds();
         canvas.setOnMouseMoved(this::onMouseMoved);
         canvas.setOnMouseClicked(this::onMouseClicked);
+        canvas.setOnMousePressed(e -> {
+            if (e.getButton() == MouseButton.SECONDARY) {
+                lowerHeld = true;
+            } else if (!menuOpen && onChest(e.getX(), e.getY())) {
+                setChest(true);
+            }
+        });
+        canvas.setOnMouseReleased(e -> {
+            if (e.getButton() == MouseButton.SECONDARY) {
+                lowerHeld = false;
+            } else {
+                setChest(false);
+            }
+        });
 
         root.sceneProperty().addListener((obs, oldScene, scene) -> {
             if (scene != null) {
@@ -221,6 +252,13 @@ public class BlackJackController {
 
     private void attachTo(Scene scene) {
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
+        scene.addEventFilter(KeyEvent.KEY_RELEASED, e -> {
+            if (e.getCode() == KeyCode.SHIFT) {
+                lowerHeld = false;
+            } else if (e.getCode() == KeyCode.C) {
+                setChest(false);
+            }
+        });
         scene.windowProperty().addListener((obs, oldWin, win) -> {
             if (win == null) {
                 loop.stop();
@@ -239,7 +277,6 @@ public class BlackJackController {
         nextDealAt = 0;
         shotClockDeadline = 0;
         gameOverStaticDone = false;
-        eyesOutcome = null;
         bet = clampBet(Math.max(game.minimumBet(), 25));
     }
 
@@ -264,7 +301,6 @@ public class BlackJackController {
         } catch (IllegalArgumentException | IllegalStateException e) {
             return;
         }
-        eyesOutcome = null;
         syncCards(System.nanoTime(), true);
     }
 
@@ -292,7 +328,6 @@ public class BlackJackController {
     private void afterAction() {
         shotClockDeadline = 0;
         syncCards(System.nanoTime(), false);
-        eyesOutcome = game.lastOutcome();
     }
 
     /** Speed mode: a fresh shot clock for each decision, once the cards have landed. */
@@ -402,6 +437,14 @@ public class BlackJackController {
 
     private void onKey(KeyEvent e) {
         e.consume();
+        if (e.getCode() == KeyCode.SHIFT) {
+            lowerHeld = true;
+            return;
+        }
+        if (e.getCode() == KeyCode.C) {
+            setChest(true);
+            return;
+        }
         if (tv.isStaticRunning()) {
             return;
         }
@@ -467,7 +510,7 @@ public class BlackJackController {
     }
 
     private void onMouseClicked(MouseEvent e) {
-        if (tv.isStaticRunning()) {
+        if (e.getButton() == MouseButton.SECONDARY || tv.isStaticRunning()) {
             return;
         }
         if (menuOpen) {
@@ -503,7 +546,7 @@ public class BlackJackController {
     /** Which card in your hand is at this low-res point (-1 for none): the one whose angle is closest. */
     private int heldCardAt(double x, double y) {
         int n = playerShown.size();
-        double py = lh + HELD_PIVOT;
+        double py = lh + HELD_PIVOT + handDown * LOWER_BY;
         double reach = Math.hypot(x - lw / 2.0, py - y);
         if (n == 0 || reach > HELD_REACH || reach < HELD_REACH - HELD_H) {
             return -1;
@@ -531,6 +574,8 @@ public class BlackJackController {
     private void drawFrame(long now) {
         double flicker = 0.88 + 0.12 * Math.random() * Math.random();   // candle flames aren't steady
 
+        double target = lowerHeld ? 1 : 0;              // ease the hand down / back up
+        handDown += (target - handDown) * 0.25;
         drawFlatTable(now);
         tiltTable();
         drawScene(now);
@@ -553,8 +598,10 @@ public class BlackJackController {
 
     // ---- layout (low-resolution pixels)
 
-    private int candleX() { return lw - 100; }
-    private int candleBase() { return horizon + 108; }
+    private int candleX() { return lw - 100; }      // the middle of the candle
+    private int chestX() { return lw - 60; }       // the middle of the chest
+    private int chestBase() { return lh - 22; }    // where the chest sits on the table
+    private int candleBase() { return horizon + 90; }
     private int dealerX() { return lw / 2 - 75; }
     private int dealerY() { return horizon - 104; }
 
@@ -572,6 +619,27 @@ public class BlackJackController {
         g.fillRect(0, 0, FLAT_W, 2);
 
         // the dealer's mat, where his cards go
+        Image mat = prop("mat.png");
+        if (mat != null) {
+            g.drawImage(mat, MAT_X, MAT_Y, MAT_W, MAT_H);
+        } else {
+            drawMat(g);
+        }
+
+        // the deck, a little stack of card backs
+        for (int i = 3; i >= 0; i--) {
+            g.drawImage(cardBack(), DECK_X + i, DECK_Y - i);
+        }
+
+        // a hand lying on the table at the left, its arm coming in from off the screen
+        Image hand = image("props/hand.png");
+        g.drawImage(hand, HAND_U, FLAT_H - hand.getHeight());
+
+        drawDealerRow(g, now);
+    }
+
+    /** A plain mat with an orange border (used when there's no mat.png). */
+    private void drawMat(GraphicsContext g) {
         g.setFill(Color.web("#3a1a0e"));
         g.fillRect(MAT_X, MAT_Y, MAT_W, MAT_H);
         g.setFill(Color.web("#c0662c"));
@@ -584,14 +652,6 @@ public class BlackJackController {
         g.fillRect(MAT_X + 5, MAT_Y + MAT_H - 6, MAT_W - 10, 1);
         g.fillRect(MAT_X + 5, MAT_Y + 5, 1, MAT_H - 10);
         g.fillRect(MAT_X + MAT_W - 6, MAT_Y + 5, 1, MAT_H - 10);
-
-        // the deck, a little stack of card backs
-        for (int i = 3; i >= 0; i--) {
-            g.drawImage(cardBack(), DECK_X + i, DECK_Y - i);
-        }
-
-        drawDealerRow(g, now);
-        drawCoins(g);
     }
 
     /** The dealer's cards on his mat, each sliding out of the deck when it's dealt. */
@@ -637,27 +697,6 @@ public class BlackJackController {
             Image img = showFace ? cardFace(c.card) : cardBack();
             double w = CARD_W * widthScale;
             g.drawImage(img, Math.round(x + (CARD_W - w) / 2), Math.round(y), Math.max(1, Math.round(w)), CARD_H);
-        }
-    }
-
-    /** Your bet as little stacks of gold coins in front of you. */
-    private void drawCoins(GraphicsContext g) {
-        int amount = game.currentBet() > 0 ? game.currentBet() : canBet() ? bet : 0;
-        if (amount <= 0) {
-            return;
-        }
-        int coins = Math.max(1, Math.min(40, amount / 10));
-        int stacks = (coins + 7) / 8;
-        for (int s = 0; s < stacks; s++) {
-            double x = COINS_X - (stacks - 1) * 9 + s * 18;
-            int inStack = Math.min(8, coins - s * 8);
-            for (int k = 0; k < inStack; k++) {
-                double y = COINS_Y - k * 2;
-                g.setFill(Color.web("#6e4a14"));
-                g.fillOval(x - 7, y + 1, 14, 6);
-                g.setFill(Color.web("#d9a441"));
-                g.fillOval(x - 7, y, 14, 5);
-            }
         }
     }
 
@@ -715,74 +754,69 @@ public class BlackJackController {
         g.setFill(Color.BLACK);
         g.fillRect(0, 0, lw, lh);
 
-        Image wall = image("wall.png");
-        g.setFill(new ImagePattern(wall, 0, 0, wall.getWidth(), wall.getHeight(), false));
-        g.fillRect(0, 0, lw, horizon);
-        g.drawImage(image("dealer.png"), dealerX(), dealerY());
-
+        // the dealer: a mask in the dark, barely lit by the candle (see makeLightMaps)
+        // he breathes: the mask rises and sinks slowly (the light stays put, so it moves through it)
+        Image mask = image("props/mask.png");
+        double breath = Math.sin(now / 1e9 * 2 * Math.PI / BREATH_SECONDS);
+        g.drawImage(mask, Math.round(lw / 2.0 - mask.getWidth() / 2),
+                horizon + 6 - mask.getHeight() + Math.round(breath * BREATH_PIXELS));
         g.drawImage(tableImage, 0, 0);
 
-        g.drawImage(image("hand-left.png"), dealerX() - 4, horizon - 4);
-        g.drawImage(image("hand-right.png"), dealerX() + 150 - 26, horizon - 4);
+        Image skull = image("props/skull.png");
+        standing(g, skull, 80, horizon + 46, skull.getHeight() * 2);
+        standing(g, image("props/bottle-1.png"), lw - 117, horizon + 64, 52);
+        standing(g, image("props/bottle-2.png"), lw - 81, horizon + 58, 52);
 
-        drawScale(g, 80, horizon + 46);
-        drawJar(g, lw - 130, horizon + 64);
-        drawJar(g, lw - 94, horizon + 58);
-        g.drawImage(image("candle.png"), candleX(), candleBase() - 34);
+        // the candle: 6 frames side by side in candle.png, drawn twice their size
+        Image candle = image("props/candle.png");
+        int frame = (int) (now / (CANDLE_FRAME_MS * 1_000_000L) % 6);
+        int cs = CANDLE_SIZE;
+        g.drawImage(candle, frame * 32, 0, 32, 32, candleX() - cs / 2.0, candleBase() - cs, cs, cs);
 
+        drawChest(g, now);
         drawHeldCards(g, now);
     }
 
-    /** A brass balance scale, standing on the table. */
-    private void drawScale(GraphicsContext g, int x, int y) {
-        Color brass = Color.web("#c99a3e");
-        Color dark = Color.web("#6b4a1c");
-        Color shine = Color.web("#f0d080");
-        g.setFill(dark);
-        g.fillRect(x - 16, y - 4, 32, 4);
-        g.setFill(brass);
-        g.fillRect(x - 12, y - 8, 24, 4);
-        g.fillRect(x - 1, y - 72, 3, 64);                  // the post
-        g.fillRect(x - 3, y - 79, 7, 7);                   // the knob on top
-        g.fillRect(x - 36, y - 70, 73, 2);                 // the beam
-        g.fillRect(x - 38, y - 72, 4, 5);
-        g.fillRect(x + 35, y - 72, 4, 5);
-        g.setFill(shine);
-        g.fillRect(x - 1, y - 72, 1, 64);
-        g.fillRect(x - 2, y - 78, 2, 2);
+    /**
+     * Your chips are kept in a chest beside you. Hold C (or hold the mouse on it) and it opens
+     * to show how much you have; let go and it slams shut. chest.png has two rows of 48x48
+     * frames: closing (6 frames) and opening (10 frames).
+     */
+    private void drawChest(GraphicsContext g, long now) {
+        int frames = (int) ((now - chestChangedAt) / (CHEST_FRAME_MS * 1_000_000L));
+        int col = chestOpen ? Math.min(9, frames) : Math.min(5, frames);
+        int row = chestOpen ? 1 : 0;
+        int k = CHEST_SCALE;
+        g.drawImage(image("props/chest.png"), col * 48, row * 48, 48, 48,
+                chestX() - 24 * k, chestBase() - 41 * k, 48 * k, 48 * k);
+    }
 
-        g.setStroke(dark);                                 // chains down to the pans
-        g.setLineWidth(1);
-        for (int side : new int[] {-36, 37}) {
-            g.strokeLine(x + side, y - 67, x + side - 10, y - 36);
-            g.strokeLine(x + side, y - 67, x + side + 10, y - 36);
-            g.setFill(brass);
-            g.fillRect(x + side - 12, y - 36, 25, 2);      // the pan
-            g.setFill(dark);
-            g.fillRect(x + side - 9, y - 34, 19, 2);
-            g.fillRect(x + side - 5, y - 32, 11, 1);
+    /** True once the chest's lid is fully open (so the money shows). */
+    private boolean chestShowsMoney(long now) {
+        return chestOpen && (now - chestChangedAt) / (CHEST_FRAME_MS * 1_000_000L) >= 6;
+    }
+
+    private void setChest(boolean open) {
+        if (open != chestOpen) {
+            chestOpen = open;
+            chestChangedAt = System.nanoTime();
+            if (open) {
+                playCardSound();
+            }
         }
     }
 
-    /** A corked glass jar with a bone on its label. */
-    private void drawJar(GraphicsContext g, int x, int y) {
-        Color glass = Color.web("#1f2a26");
-        g.setFill(glass);
-        g.fillRect(x, y - 36, 26, 36);
-        g.fillRect(x + 4, y - 40, 18, 4);
-        g.fillRect(x + 9, y - 46, 8, 6);
-        g.setFill(Color.web("#4a6a5a"));
-        g.fillRect(x + 3, y - 33, 2, 28);
-        g.setFill(Color.web("#8a5a30"));                   // cork
-        g.fillRect(x + 8, y - 52, 10, 6);
-        g.setFill(Color.web("#e8d6a8"));                   // label
-        g.fillRect(x + 3, y - 28, 20, 16);
-        g.setFill(Color.web("#3a2010"));                   // a bone
-        g.fillRect(x + 8, y - 21, 10, 2);
-        g.fillRect(x + 6, y - 23, 3, 2);
-        g.fillRect(x + 6, y - 19, 3, 2);
-        g.fillRect(x + 17, y - 23, 3, 2);
-        g.fillRect(x + 17, y - 19, 3, 2);
+    private boolean onChest(double x, double y) {
+        int s = PIXEL_SIZE;
+        int k = CHEST_SCALE;
+        return x >= (chestX() - 18 * k) * s && x <= (chestX() + 18 * k) * s
+                && y >= (chestBase() - 28 * k) * s && y <= chestBase() * s;
+    }
+
+    /** Draws a picture standing on the table: bottom-centered at (x, y), this many pixels tall. */
+    private static void standing(GraphicsContext g, Image img, double x, double y, double height) {
+        double w = img.getWidth() * height / img.getHeight();
+        g.drawImage(img, Math.round(x - w / 2), Math.round(y - height), Math.round(w), height);
     }
 
     /** Your cards, held up in a fan in front of you; the one under the mouse lifts a little. */
@@ -791,9 +825,10 @@ public class BlackJackController {
         if (n == 0 || now < playerShown.get(0).dealtAt) {
             return;
         }
+        double down = handDown * LOWER_BY;                 // held key: your hand drops out of the way
         Color skin = Color.web("#4a2c1c");
         g.setFill(skin);                                   // your palm, behind the cards
-        g.fillOval(lw / 2.0 - 78, lh - 46, 150, 120);
+        g.fillOval(lw / 2.0 - 78, lh - 46 + down, 150, 120);
 
         double step = heldStep(n);
         for (int i = 0; i < n; i++) {
@@ -811,19 +846,29 @@ public class BlackJackController {
             double angle = (i - (n - 1) / 2.0) * step;
 
             g.save();
-            g.translate(lw / 2.0, lh + HELD_PIVOT);
+            g.translate(lw / 2.0, lh + HELD_PIVOT + down);
             g.rotate(angle);
             g.drawImage(cardFace(c.card), -HELD_W / 2.0, -HELD_REACH + rise - lift, HELD_W, HELD_H);
             g.restore();
         }
 
         g.save();                                          // your thumb, in front
-        g.translate(lw / 2.0 + 40, lh - 30);
-        g.rotate(-28);
-        g.setFill(skin);
-        g.fillRoundRect(-13, -26, 26, 60, 18, 18);
-        g.setFill(Color.web("#5a3420"));
-        g.fillRect(-8, -30, 7, 3);
+        Image thumb = prop("thumb.png");
+        if (thumb != null) {
+            // thumb.png points left; turned 30 degrees it reaches up-left onto the cards
+            double tw = thumb.getWidth() * 2;
+            double th = thumb.getHeight() * 2;
+            g.translate(lw / 2.0 + 58, lh - 2 + down);
+            g.rotate(30);
+            g.drawImage(thumb, -tw, -th * 0.6, tw, th);
+        } else {
+            g.translate(lw / 2.0 + 40, lh - 30 + down);
+            g.rotate(-28);
+            g.setFill(skin);
+            g.fillRoundRect(-13, -26, 26, 60, 18, 18);
+            g.setFill(Color.web("#5a3420"));
+            g.fillRect(-8, -30, 7, 3);
+        }
         g.restore();
     }
 
@@ -890,16 +935,21 @@ public class BlackJackController {
     private void makeLightMaps() {
         candleLight = new float[lw * lh];
         roomLight = new float[lw * lh];
-        double cx = candleX() + 7;
-        double cy = candleBase() - 40;
+        double cx = candleX();
+        double cy = candleBase() - CANDLE_SIZE + 8;           // the flame
         for (int y = 0; y < lh; y++) {
             for (int x = 0; x < lw; x++) {
                 double candle = falloff(Math.hypot(x - cx, y - cy), lw * 0.55, 1.5) * (y < horizon ? 0.4 : 0.85);
                 double pool = falloff(Math.hypot((x - lw / 2.0) * 0.7, y - (horizon + 45)), lw * 0.42, 1.4) * 0.85;
-                double hand = falloff(Math.hypot((x - lw / 2.0) * 0.8, y - (lh + 40)), lh * 0.8, 1.3) * 0.75;
-                double dealer = falloff(Math.hypot(x - lw / 2.0, (y - (horizon - 55)) * 1.3), lw * 0.17, 2) * 0.5;
-                candleLight[y * lw + x] = (float) candle;
-                roomLight[y * lw + x] = (float) (pool + hand + dealer);
+                double hand = falloff(Math.hypot((x - lw / 2.0) * 0.8, y - (lh + 40)), lh * 0.8, 1.3) * 0.75
+                        + falloff(Math.hypot(x - lw * 0.15, y - lh * 0.78), lw * 0.3, 1.2) * 0.4;   // the hand on the table
+                // just enough light from the fire to make out the dealer's mask
+                double mask = falloff(Math.hypot(x - lw / 2.0, y - (horizon - 50)), lw * 0.18, 1.3) * MASK_LIGHT;
+                candleLight[y * lw + x] = (float) (candle + mask);
+                // the lights hang over the table, so they barely reach the dealer behind it
+                // (things standing on the table, like the skull and bottles, still get lit)
+                double behind = y < horizon ? Math.min(1, Math.max(0.08, (Math.abs(x - lw / 2.0) - 55) / 30)) : 1;
+                roomLight[y * lw + x] = (float) ((pool + hand) * behind);
             }
         }
     }
@@ -910,34 +960,14 @@ public class BlackJackController {
 
     // ---- on top of the darkness, at full size
 
-    /** The candle flame, the dealer's eyes and drifting embers, drawn bright so they glow. */
+    /** The glow around the candle and drifting embers, drawn bright over the darkness. */
     private void drawGlows(GraphicsContext g, long now, double flicker) {
         int s = PIXEL_SIZE;
-        // candle flame: a soft halo, an orange flame and a yellow-white core, swaying a little
-        double fx = (candleX() + 7) * s + Math.sin(now / 1.7e8) * s;
-        double fy = (candleBase() - 35) * s;
-        g.setFill(Color.rgb(255, 150, 50, 0.12 * flicker));
-        g.fillOval(fx - 22 * s / 2.0, fy - 26 * s / 2.0, 22 * s, 22 * s);
-        g.setFill(Color.rgb(255, 130, 30, 0.9));
-        g.fillOval(fx - 3 * s, fy - 9 * s * flicker, 6 * s, 9 * s * flicker);
-        g.setFill(Color.rgb(255, 230, 160));
-        g.fillOval(fx - 1.5 * s, fy - 6 * s * flicker, 3 * s, 5 * s * flicker);
-
-        // the dealer's eyes: blink now and then, look toward the newest card, red when he wins
-        boolean blink = (now / 1_000_000L) % 4200 < 140;
-        if (!blink) {
-            boolean settled = !dealing(now) && game.state() != State.PLAYER_TURN && game.state() != State.BETTING;
-            boolean dealerWon = settled && (eyesOutcome == Outcome.DEALER_WIN || eyesOutcome == Outcome.PLAYER_BUST);
-            Color eye = dealerWon ? BLOOD : Color.web("#ffe0b0");
-            int look = playerShown.size() > dealerShown.size() ? 1 : 0;
-            double ex = (dealerX() + 75) * s;
-            double ey = (dealerY() + 40) * s;
-            g.setFill(Color.rgb((int) (eye.getRed() * 255), (int) (eye.getGreen() * 255), (int) (eye.getBlue() * 255), 0.2));
-            g.fillOval(ex - 16 * s, ey - 4 * s, 32 * s, 8 * s);
-            g.setFill(eye);
-            g.fillRect(ex - 9 * s, ey + look * s, 4 * s, 2 * s);
-            g.fillRect(ex + 5 * s, ey + look * s, 4 * s, 2 * s);
-        }
+        // a soft halo around the candle's flame
+        double fx = candleX() * s;
+        double fy = (candleBase() - CANDLE_SIZE + 8) * s;
+        g.setFill(Color.rgb(255, 150, 50, 0.10 * flicker));
+        g.fillOval(fx - 24 * s, fy - 24 * s, 48 * s, 48 * s);
 
         // embers drifting up through the light
         double w = canvas.getWidth();
@@ -962,6 +992,15 @@ public class BlackJackController {
         double h = canvas.getHeight();
         boolean landed = !dealing(now);
 
+        // your chips, shown inside the chest while it's open
+        g.setFont(pixelFont(16));
+        g.setTextAlign(TextAlignment.CENTER);
+        if (chestShowsMoney(now)) {
+            shadow(g, "$" + game.chips(), chestX() * s, (chestBase() - 22 * CHEST_SCALE) * s + 6, GOOD);
+        } else if (!chestOpen) {
+            shadow(g, "HOLD C", chestX() * s, (chestBase() - 26 * CHEST_SCALE) * s, DIM);
+        }
+
         // dark strip at the bottom so the keys read over your cards
         g.setFill(new javafx.scene.paint.LinearGradient(0, 0, 0, 1, true, javafx.scene.paint.CycleMethod.NO_CYCLE,
                 new javafx.scene.paint.Stop(0, Color.TRANSPARENT), new javafx.scene.paint.Stop(1, Color.rgb(0, 0, 0, 0.85))));
@@ -975,7 +1014,6 @@ public class BlackJackController {
             top += "  GOAL $" + BlackJackMechanics.SURVIVAL_TARGET;
         }
         shadow(g, top, 16, 28, DIM);
-        shadow(g, "CHIPS $" + game.chips(), 16, 54, FLAME);
 
         boolean betting = canBet() && landed;
         g.setTextAlign(TextAlignment.RIGHT);
@@ -1037,7 +1075,7 @@ public class BlackJackController {
             var hand = game.playerHand();
             String pv = "YOU " + (hand.isSoft() && !hand.isBlackjack() ? "SOFT " : "") + hand.value();
             g.setTextAlign(TextAlignment.LEFT);
-            shadow(g, pv, 24, h - 110, CREAM);
+            shadow(g, pv, 24, (horizon + 62) * s, CREAM);
         }
 
         List<String[]> keys = new ArrayList<>();
@@ -1059,6 +1097,9 @@ public class BlackJackController {
                 case GAME_OVER, WON -> keys.add(new String[] {"new", "ENTER: NEW GAME"});
             }
         }
+        if (!playerShown.isEmpty()) {
+            keys.add(new String[] {"", "SHIFT: LOWER"});
+        }
         keys.add(new String[] {"menu", "ESC: MENU"});
         drawKeys(g, keys, h - 22);
     }
@@ -1068,7 +1109,7 @@ public class BlackJackController {
         Font font = pixelFont(16);
         g.setFont(font);
         g.setTextAlign(TextAlignment.LEFT);
-        double gap = 40;
+        double gap = 28;
         double total = -gap;
         for (String[] k : keys) {
             total += textWidth(k[1], font) + gap;
@@ -1149,6 +1190,19 @@ public class BlackJackController {
 
     private Image cardBack() {
         return image("cards/backs/red.png");
+    }
+
+    private static final Map<String, java.util.Optional<Image>> PROPS = new HashMap<>();
+
+    /**
+     * An optional picture from BlackJackGraphics/props/ (mat, candle, bottle, scale, thumb,
+     * coin, eyes). Null when it isn't there, and the game draws its own version instead.
+     */
+    private static Image prop(String name) {
+        return PROPS.computeIfAbsent(name, n -> {
+            InputStream in = BlackJackController.class.getResourceAsStream(GRAPHICS + "props/" + n);
+            return in == null ? java.util.Optional.empty() : java.util.Optional.of(new Image(in));
+        }).orElse(null);
     }
 
     private static Image image(String name) {

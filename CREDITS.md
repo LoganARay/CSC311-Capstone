@@ -52,7 +52,13 @@ Played inside the same TV as Snake, so it also uses the TV picture (`SnakeGraphi
 |---|---|---|---|
 | Card faces and backs (`BlackJackGraphics/cards/`) | jfredd | ["Pixel Cards" on itch.io](https://jfredd.itch.io/pixel-cards) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain) |
 | Card sounds (`BlackJackSounds/card-1.wav` … `card-7.wav`): split into seven single snaps, converted to WAV, padded with a little silence and evened out in volume | freesound_community | [Pixabay](https://pixabay.com/users/freesound_community-46691455/), "sd card sounds", ID 38745 | Pixabay Content License (free to use, credit not required) |
-| Wall, table, dealer, hands, candle (`BlackJackGraphics/`), and the scale, jars, coins and your hand (drawn in code) | Made for this project | — | — |
+| Candle, 6-frame flame (`BlackJackGraphics/props/candle.png`) | tapatilorenzo | ["Animated candle" on OpenGameArt](https://opengameart.org/content/animated-candle) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Bottles (`props/bottle-1.png`, `bottle-2.png`): two bottles cut from the sheet and shrunk to pixel art | varkalandar | ["Isometric potion bottles" on OpenGameArt](https://opengameart.org/content/isometric-potion-bottles) | TODO: check the license on the page |
+| Dealer's mask (`props/mask.png`): first frame of the GIF | Charlie, from StumpyStrust's "Creepy Thing" | ["Animated Creepy Thing" on OpenGameArt](https://opengameart.org/content/animated-creepy-thing) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Skull (`props/skull.png`), drawn twice its size | TODO: author | [itch.io free skull assets](https://itch.io/game-assets/free/tag-skull) (TODO: link to the exact asset page) | TODO: check the license on the page |
+| Hand lying on the table (`props/hand.png`, flipped and shrunk to pixel art) and your thumb (`props/thumb.png`, cropped from the same photo) | Ragnar Random | ["Fantasy FPS Hands" on OpenGameArt](https://opengameart.org/content/fantasy-fps-hands) | CC0 (TODO: confirm on the page) |
+| Chest (`props/chest.png`): "wooden-chest_48px_scroller_outline_lit" sheet | Frakassets | ["Free Wooden Chest" on itch.io](https://frakassets.itch.io/free-wooden-chest) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): credit "Frakassets" |
+| Table, the dealer's mat, your palm behind the cards (drawn in code) | Made for this project | — | — |
 
 The look (dark cabin, candlelight, hooded dealer) is inspired by the game *Inscryption*; nothing from that game is used.
 
