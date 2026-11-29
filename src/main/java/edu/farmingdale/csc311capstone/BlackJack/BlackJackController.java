@@ -286,9 +286,9 @@ public class BlackJackController {
         bet = clampBet(Math.max(game.minimumBet(), 25));
     }
 
+    /** Keeps a bet between the table minimum and the chips you have (you can't bet more than that). */
     private int clampBet(int b) {
-        int max = Math.max(game.minimumBet(), game.chips());
-        return Math.max(game.minimumBet(), Math.min(max, b));
+        return Math.max(game.minimumBet(), Math.min(game.chips(), b));
     }
 
     private boolean canBet() {
@@ -301,7 +301,9 @@ public class BlackJackController {
     }
 
     private void deal() {
-        bet = clampBet(bet);
+        if (bet > game.chips()) {
+            return;                     // never bet more than you have
+        }
         try {
             game.deal(bet);
         } catch (IllegalArgumentException | IllegalStateException e) {
@@ -629,11 +631,12 @@ public class BlackJackController {
             g.drawImage(cardBack(), DECK_X + i, DECK_Y - i);
         }
 
+        drawDealerRow(g, now);
+
         // a hand lying on the table at the left, its arm coming in from off the screen
         Image hand = image("props/hand.png");
         g.drawImage(hand, HAND_U, FLAT_H - hand.getHeight());
 
-        drawDealerRow(g, now);
     }
 
     /** A plain mat with an orange border (used when there's no mat.png). */
@@ -1060,6 +1063,9 @@ public class BlackJackController {
         if (!playerShown.isEmpty()) {
             double[] box = fancyButton(g, "", 12, h - 18 - 19 * 2, lowerHeld ? 2 : 0, CREAM);
             drawDownArrow(g, box[0] + box[2] / 2, box[1] + box[3] / 2, lowerHeld ? CREAM : DIM);
+            g.setFont(pixelFont(8));
+            g.setTextAlign(TextAlignment.CENTER);
+            shadow(g, "SHIFT", box[0] + box[2] / 2, box[1] - 20, DIM);   // above the gold crest
             buttons.put("lower", box);
         }
     }
@@ -1147,6 +1153,9 @@ public class BlackJackController {
 
     /** Which buttons the bar at the bottom has right now. Picks the main one when they change. */
     private void updateButtonBar() {
+        if (canBet()) {
+            bet = clampBet(bet);        // after a loss, the bet drops to what you still have
+        }
         List<String[]> list = new ArrayList<>();
         switch (game.state()) {
             case BETTING, ROUND_OVER -> {
