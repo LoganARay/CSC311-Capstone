@@ -1110,7 +1110,12 @@ public class BlackJackController {
 
     /** How wide a fancy button with this text is (full-size pixels). */
     private double fancyWidth(String text) {
-        return Math.max(32 * 2, textWidth(text, pixelFont(16)) + 28 * 2);
+        return fancyWidth(text, 16, 2);
+    }
+
+    /** ...with text this size, and the button drawn k times the sheet's size. */
+    private double fancyWidth(String text, double fontSize, int k) {
+        return Math.max(32 * k, textWidth(text, pixelFont(fontSize)) + 28 * k);
     }
 
     /**
@@ -1118,10 +1123,15 @@ public class BlackJackController {
      * 1 hover, 2 selected (blue, with a gold crest). x, y is the body's top left. Returns {x, y, w, h}.
      */
     private double[] fancyButton(GraphicsContext g, String text, double x, double y, int row, Color color) {
+        return fancyButton(g, text, x, y, row, color, 16, 2);
+    }
+
+    /** The same, with text this size and the button drawn k times the sheet's size (for titles). */
+    private double[] fancyButton(GraphicsContext g, String text, double x, double y, int row, Color color,
+                                 double fontSize, int k) {
         Image sheet = image("ui/buttons.png");
-        int k = 2;
         double bodyH = 19 * k;
-        double bw = fancyWidth(text);
+        double bw = fancyWidth(text, fontSize, k);
         double sy = row * 27 + 8;
         g.drawImage(sheet, 0, sy, 12, 19, x, y, 12 * k, bodyH);          // left end
         g.drawImage(sheet, 31, sy, 2, 19, x + 12 * k, y, bw - 24 * k, bodyH);   // stretched middle
@@ -1129,9 +1139,9 @@ public class BlackJackController {
         if (row == 2) {
             g.drawImage(sheet, 18, row * 27, 28, 8, x + bw / 2 - 14 * k, y - 8 * k, 28 * k, 8 * k);
         }
-        g.setFont(pixelFont(16));
+        g.setFont(pixelFont(fontSize));
         g.setTextAlign(TextAlignment.CENTER);
-        shadow(g, text, x + bw / 2, y + bodyH / 2 + 8, color);
+        shadow(g, text, x + bw / 2, y + bodyH / 2 + fontSize / 2, color);
         return new double[] {x, y, bw, bodyH};
     }
 
@@ -1271,9 +1281,10 @@ public class BlackJackController {
         g.setFill(Color.rgb(0, 0, 0, 0.62));
         g.fillRect(0, 0, w, h);
 
+        // the title, in white on a big Dark Ages button
+        double titleW = fancyWidth(menuTitle, 40, 4);
+        fancyButton(g, menuTitle, w / 2 - titleW / 2, h * 0.22 - 52, 0, Color.WHITE, 40, 4);
         g.setTextAlign(TextAlignment.CENTER);
-        g.setFont(pixelFont(40));
-        shadow(g, menuTitle, w / 2, h * 0.22, FLAME);
 
         choiceBoxes.clear();
         Font font = pixelFont(24);
@@ -1295,7 +1306,6 @@ public class BlackJackController {
             shadow(g, line, w / 2, y, Color.web("#d8b48a"));
             y += 26;
         }
-        shadow(g, "W/S or arrows: choose   Enter: select", w / 2, h - 28, DIM);
     }
 
     // ------------------------------------------------------------------ helpers
