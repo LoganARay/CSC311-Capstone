@@ -21,6 +21,8 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.StackPane;
 import javafx.scene.media.AudioClip;
+import javafx.scene.media.Media;
+import javafx.scene.media.MediaPlayer;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.ImagePattern;
 import javafx.scene.text.Font;
@@ -89,8 +91,18 @@ public class BlackJackController {
     private static final long CHEST_FRAME_MS = 60;
     // the ending when you lose all your chips (times in ms)
     private static final long ENDING_LINE_MS = 1800;   // each of the dealer's two lines
-    private static final long ENDING_HANDS_MS = 2600;  // the hands reaching toward you
+    private static final long ENDING_SLAM_MS = 2200;   // the slam, start to static
+    private static final long SLAM_RAISE_MS = 800;     // his hand rising out of the dark
+    private static final long SLAM_DROP_MS = 140;      // ...and coming down
+    private static final long SHAKE_MS = 350;          // the screen shakes when it hits
+    private static final double MUSIC_VOLUME = 0.45;
+    private static final int MUSIC_TRACKS = 5;
     private static final long ENDING_STATIC_MS = 2500; // static at full strength
+    private static final int REACH_HAND_X = 151;       // where the hand sits in hand-reach.png
+    private static final int REACH_HAND_W = 84;
+    private static final int REACH_HAND_H = 73;
+    /** Which way the fingers point in hand-reach.png (degrees, 0 = right, 90 = down), and mirrored. */
+    private static final double REACH_FINGERS_DEG = Math.toDegrees(Math.atan2(-0.81, 0.58));
     private static final int GRAVE_W = 456;            // one frame of graveyard.png
     private static final int GRAVE_FRAMES = 8;
     private static final long GRAVE_FRAME_MS = 80;
@@ -182,6 +194,11 @@ public class BlackJackController {
     private boolean gameOverStaticDone;   // the losing ending has started for this game
     private Ending ending = Ending.NONE;
     private long endingAt;                // nanoTime the current part of the ending started
+    private boolean slamDone;             // his hand has hit the table
+    private long shakeUntil;              // nanoTime the screen stops shaking
+    private AudioClip slamSound;
+    private MediaPlayer music;            // the music playing now
+    private int track;                    // which of the table's tracks it is (0-4)
     private final List<String[]> barButtons = new ArrayList<>();   // {id, label} along the bottom
     private int barSelected;          // which of them arrows/WASD have picked
     private double betX = Double.NaN; // where the bet's button is now (it glides to its spot)
@@ -266,6 +283,7 @@ public class BlackJackController {
         newGame(Mode.CLASSIC);
         showStartMenu();
         tv.staticBurst(0, 250, 700, null, null);   // the TV switching on
+        playGameMusic(0);
         loop.start();
     }
 
@@ -282,6 +300,7 @@ public class BlackJackController {
             if (win == null) {
                 loop.stop();
                 tv.stop();
+                stopMusic();
             }
         });
     }
@@ -410,6 +429,7 @@ public class BlackJackController {
     private void quitToMainMenu() {
         loop.stop();
         tv.stop();
+        stopMusic();
         SceneSwitcher.showMenu(root);
     }
 
@@ -611,7 +631,13 @@ public class BlackJackController {
         g.setImageSmoothing(false);
         g.setFill(Color.BLACK);
         g.fillRect(0, 0, canvas.getWidth(), canvas.getHeight());
-        g.drawImage(lit, 0, 0, lw * PIXEL_SIZE, lh * PIXEL_SIZE);
+        double sx = 0;
+        double sy = 0;
+        if (now < shakeUntil) {                          // the slam shakes everything
+            sx = (Math.random() * 2 - 1) * 4 * PIXEL_SIZE;
+            sy = (Math.random() * 2 - 1) * 4 * PIXEL_SIZE;
+        }
+        g.drawImage(lit, sx, sy, lw * PIXEL_SIZE, lh * PIXEL_SIZE);
 
         drawGlows(g, now, flicker);     // the candle's glow and the embers, over the darkness
         buttons.clear();
@@ -631,10 +657,11 @@ public class BlackJackController {
 
     /**
      * When you run out of chips (in any mode): the dealer says "No more chips." then "You lose.",
-     * hands reach out of the darkness toward you, the TV fills with static, and you're left
-     * in a graveyard until you press NEW GAME.
+     * his black hand comes out of the darkness and slams down on the hand lying on the table
+     * (the music cuts out), the TV fills with static, and you're left in a graveyard, with its
+     * own music, until you press NEW GAME.
      */
-    private enum Ending { NONE, TALKING, HANDS, STATIC, GRAVEYARD }
+    private enum Ending { NONE, TALKING, SLAM, STATIC, GRAVEYARD }
 
     private void runEnding(long now) {
         if (ending == Ending.NONE && !menuOpen && !dealing(now) && game.state() == State.GAME_OVER
@@ -647,12 +674,23 @@ public class BlackJackController {
         }
         long ms = (now - endingAt) / 1_000_000L;
         if (ending == Ending.TALKING && ms >= 2 * ENDING_LINE_MS) {
-            ending = Ending.HANDS;
+            ending = Ending.SLAM;
             endingAt = now;
-        } else if (ending == Ending.HANDS && ms >= ENDING_HANDS_MS) {
+            slamDone = false;
+        } else if (ending == Ending.SLAM && !slamDone && ms >= SLAM_RAISE_MS + SLAM_DROP_MS) {
+            slamDone = true;                              // it hits the table
+            stopMusic();
+            if (slamSound != null) {
+                slamSound.play(1.0);
+            }
+            shakeUntil = now + SHAKE_MS * 1_000_000L;
+        } else if (ending == Ending.SLAM && ms >= ENDING_SLAM_MS) {
             ending = Ending.STATIC;
             endingAt = now;
-            tv.staticBurst(300, ENDING_STATIC_MS, 600, () -> ending = Ending.GRAVEYARD, null);
+            tv.staticBurst(300, ENDING_STATIC_MS, 600, () -> {
+                ending = Ending.GRAVEYARD;
+                playGameOverMusic();
+            }, null);
         }
     }
 
@@ -670,25 +708,44 @@ public class BlackJackController {
     }
 
     /**
-     * Two hands reaching out of the darkness behind the table toward you, growing as they come.
-     * They're drawn before the lighting, so they start in the dark and come into the light.
+     * The dealer's black hand: it rises out of the darkness above the hand lying on the table,
+     * then comes down hard on it. Its arm always points back up at the dealer.
      */
-    private void drawReachingHands(GraphicsContext g, long now) {
-        double p = ending == Ending.HANDS
-                ? Math.min(1, (now - endingAt) / (ENDING_HANDS_MS * 1e6)) : 1;
-        double ease = p * p * (3 - 2 * p);
-        Image hand = image("props/hand.png");
-        for (int side = -1; side <= 1; side += 2) {
-            double x = lw / 2.0 + side * (30 + 100 * ease) + Math.sin(now / 9e7 + side) * 1.5;   // trembling
-            double y = horizon - 30 + (lh - 80 - horizon + 30) * ease;
-            double size = 0.5 + 1.5 * ease;
-            g.save();
-            g.translate(x, y);
-            g.rotate(180);                                 // fingers pointing toward you
-            g.scale(side < 0 ? -size : size, size);        // the left hand is mirrored
-            g.drawImage(hand, -hand.getWidth() / 2, -hand.getHeight() / 2);
-            g.restore();
+    private void drawSlam(GraphicsContext g, long now) {
+        long ms = ending == Ending.SLAM ? (now - endingAt) / 1_000_000L : Long.MAX_VALUE;
+        double[] target = toScreen(HAND_U + 68, FLAT_H - 46);   // on the back of the hand lying on the table
+        double highY = horizon - 70;
+        double x;
+        double y;
+        double size;
+        if (ms < SLAM_RAISE_MS) {                          // rising out of the dark, winding up
+            double p = ms / (double) SLAM_RAISE_MS;
+            double ease = p * p * (3 - 2 * p);
+            x = target[0] + 10;
+            y = horizon - 20 - 50 * ease;
+            size = 0.7 + 0.4 * ease;
+        } else if (ms < SLAM_RAISE_MS + SLAM_DROP_MS) {    // down, fast
+            double p = (ms - SLAM_RAISE_MS) / (double) SLAM_DROP_MS;
+            double ease = p * p;
+            x = target[0] + 10 * (1 - ease);
+            y = highY + (target[1] - highY) * ease;
+            size = 1.1 + 0.35 * ease;
+        } else {                                           // pressed down on the table
+            x = target[0];
+            y = target[1];
+            size = 1.45;
         }
+        // fingers point away from the dealer, so the arm runs back up to his shoulder
+        double dealerX = lw / 2.0 - 40;
+        double dealerY = horizon - 10;
+        double pointing = Math.toDegrees(Math.atan2(y - dealerY, x - dealerX));
+        Image hand = image("props/hand-reach.png");
+        g.save();
+        g.translate(x, y);
+        g.rotate(pointing - REACH_FINGERS_DEG);
+        g.scale(size, size);
+        g.drawImage(hand, -REACH_HAND_X - REACH_HAND_W / 2.0, -REACH_HAND_H / 2.0);
+        g.restore();
     }
 
     /** The graveyard (8 frames side by side in graveyard.png), filling the screen, and NEW GAME. */
@@ -717,6 +774,7 @@ public class BlackJackController {
         tv.staticBurst(200, 400, 600, () -> {
             ending = Ending.NONE;
             newGame(mode);
+            playGameMusic(track + 1);
         }, null);
     }
 
@@ -901,8 +959,8 @@ public class BlackJackController {
         drawChest(g, now);
         drawCountPlaques(g, now);
         drawHeldCards(g, now);
-        if (ending == Ending.HANDS || ending == Ending.STATIC) {
-            drawReachingHands(g, now);
+        if (ending == Ending.SLAM || ending == Ending.STATIC) {
+            drawSlam(g, now);
         }
     }
 
@@ -1485,6 +1543,61 @@ public class BlackJackController {
             }
         }
         cardSounds = list.toArray(new AudioClip[0]);
+        URL slam = BlackJackController.class.getResource(SOUNDS + "slam.wav");
+        if (slam != null) {
+            try {
+                slamSound = new AudioClip(slam.toExternalForm());
+            } catch (RuntimeException e) {
+                System.err.println("Couldn't load the slam sound: " + e.getMessage());
+            }
+        }
+    }
+
+    /**
+     * The music at the table: music-1.mp3 to music-5.mp3, one after another, round and round.
+     * See CREDITS.md for who made each one.
+     */
+    private void playGameMusic(int which) {
+        stopMusic();
+        track = Math.floorMod(which, MUSIC_TRACKS);
+        music = musicPlayer("music-" + (track + 1) + ".mp3");
+        if (music != null) {
+            music.setVolume(MUSIC_VOLUME);
+            music.setOnEndOfMedia(() -> playGameMusic(track + 1));
+            music.play();
+        }
+    }
+
+    /** The graveyard's music, looping until you press NEW GAME. */
+    private void playGameOverMusic() {
+        stopMusic();
+        music = musicPlayer("music-game-over.mp3");
+        if (music != null) {
+            music.setVolume(MUSIC_VOLUME);
+            music.setCycleCount(MediaPlayer.INDEFINITE);
+            music.play();
+        }
+    }
+
+    private void stopMusic() {
+        if (music != null) {
+            music.stop();
+            music.dispose();
+            music = null;
+        }
+    }
+
+    private static MediaPlayer musicPlayer(String name) {
+        URL url = BlackJackController.class.getResource(SOUNDS + name);
+        if (url == null) {
+            return null;
+        }
+        try {
+            return new MediaPlayer(new Media(url.toExternalForm()));
+        } catch (RuntimeException e) {
+            System.err.println("Couldn't play " + name + ": " + e.getMessage());
+            return null;
+        }
     }
 
     /** A random card snap, so dealing doesn't sound the same every time. */
