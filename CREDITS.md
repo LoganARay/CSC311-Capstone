@@ -58,6 +58,7 @@ Played inside the same TV as Snake, so it also uses the TV picture (`SnakeGraphi
 | Skull (`props/skull.png`), drawn twice its size | TODO: author | [itch.io free skull assets](https://itch.io/game-assets/free/tag-skull) (TODO: link to the exact asset page) | TODO: check the license on the page |
 | Hand lying on the table (`props/hand.png`, flipped and shrunk to pixel art) and your thumb (`props/thumb.png`, cropped from the same photo) | Ragnar Random | ["Fantasy FPS Hands" on OpenGameArt](https://opengameart.org/content/fantasy-fps-hands) | CC0 (TODO: confirm on the page) |
 | Chest (`props/chest.png`): "wooden-chest_48px_scroller_outline_lit" sheet | Frakassets | ["Free Wooden Chest" on itch.io](https://frakassets.itch.io/free-wooden-chest) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): credit "Frakassets" |
+| Buttons and count plaques (`BlackJackGraphics/ui/buttons.png`): three buttons cut from the tilesheet (normal, hover, selected) | Hypnobius | ["Dark Ages UI" on itch.io](https://hypnobius.itch.io/dark-ages-ui) | Free for personal and commercial projects, editing allowed, credit appreciated; no reselling or redistributing the pack, no NFTs or AI training. Only the three buttons we use are included, not the pack. |
 | Table, the dealer's mat, your palm behind the cards (drawn in code) | Made for this project | — | — |
 
 The look (dark cabin, candlelight, hooded dealer) is inspired by the game *Inscryption*; nothing from that game is used.

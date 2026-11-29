@@ -87,6 +87,8 @@ public class BlackJackController {
     private static final int CANDLE_SIZE = 64;
     private static final long CANDLE_FRAME_MS = 120;
     private static final long CHEST_FRAME_MS = 60;
+    /** How far from the top the mode, round and bet buttons sit (full-size pixels). */
+    private static final double TOP_Y = 12;
     /** The chest's 48x48 frames are drawn this many times bigger. */
     private static final int CHEST_SCALE = 2;
     /** The mask rises and sinks this many low-res pixels, once every BREATH_SECONDS. */
@@ -170,6 +172,11 @@ public class BlackJackController {
     private long nextDealAt;          // nanoTime the next card may start sliding
     private long shotClockDeadline;   // Speed mode (0 = not running)
     private boolean gameOverStaticDone;
+    private final List<String[]> barButtons = new ArrayList<>();   // {id, label} along the bottom
+    private int barSelected;          // which of them arrows/WASD have picked
+    private double betX = Double.NaN; // where the bet's button is now (it glides to its spot)
+    private double betY;
+    private String barSignature = ""; // the ids, so we notice when the buttons change
     private boolean chestOpen;        // C or the mouse is held on the chest
     private long chestChangedAt;      // nanoTime the chest last started opening or closing
 
@@ -224,18 +231,17 @@ public class BlackJackController {
         canvas.setOnMouseMoved(this::onMouseMoved);
         canvas.setOnMouseClicked(this::onMouseClicked);
         canvas.setOnMousePressed(e -> {
-            if (e.getButton() == MouseButton.SECONDARY) {
+            double[] lower = buttons.get("lower");
+            if (e.getButton() == MouseButton.SECONDARY
+                    || (!menuOpen && lower != null && inside(lower, e.getX(), e.getY()))) {
                 lowerHeld = true;
             } else if (!menuOpen && onChest(e.getX(), e.getY())) {
                 setChest(true);
             }
         });
         canvas.setOnMouseReleased(e -> {
-            if (e.getButton() == MouseButton.SECONDARY) {
-                lowerHeld = false;
-            } else {
-                setChest(false);
-            }
+            lowerHeld = false;
+            setChest(false);
         });
 
         root.sceneProperty().addListener((obs, oldScene, scene) -> {
@@ -470,36 +476,38 @@ public class BlackJackController {
         if (dealing(System.nanoTime())) {
             return;                                   // wait for the cards to land
         }
-        switch (game.state()) {
-            case BETTING, ROUND_OVER -> {
-                switch (k) {
-                    case LEFT, A -> bet = clampBet(bet - 5);
-                    case RIGHT, D -> bet = clampBet(bet + 5);
-                    case DOWN, S -> bet = clampBet(bet - 25);
-                    case UP, W -> bet = clampBet(bet + 25);
-                    case ENTER, SPACE -> deal();
-                    default -> { }
+        switch (k) {
+            case LEFT, A -> barSelected = Math.floorMod(barSelected - 1, Math.max(1, barButtons.size()));
+            case RIGHT, D -> barSelected = Math.floorMod(barSelected + 1, Math.max(1, barButtons.size()));
+            case UP, W -> {
+                if (canBet()) {
+                    bet = clampBet(bet + 25);     // quick way to raise the bet
                 }
             }
-            case PLAYER_TURN -> {
-                switch (k) {
-                    case H, W, UP -> hit();
-                    case S, DOWN -> stand();
-                    case D -> doubleDown();
-                    default -> { }
+            case DOWN, S -> {
+                if (canBet()) {
+                    bet = clampBet(bet - 25);
                 }
             }
-            case GAME_OVER, WON -> {
-                if (k == KeyCode.ENTER || k == KeyCode.SPACE) {
-                    newGame(mode);
+            case ENTER, SPACE -> {
+                if (barSelected < barButtons.size()) {
+                    pressButton(barButtons.get(barSelected)[0]);
                 }
             }
+            case H -> hit();
+            default -> { }
         }
     }
 
     private void onMouseMoved(MouseEvent e) {
         if (!menuOpen) {
             hoveredCard = heldCardAt(e.getX() / PIXEL_SIZE, e.getY() / PIXEL_SIZE);
+            for (int i = 0; i < barButtons.size(); i++) {
+                double[] box = buttons.get(barButtons.get(i)[0]);
+                if (box != null && inside(box, e.getX(), e.getY())) {
+                    barSelected = i;
+                }
+            }
             return;
         }
         for (int i = 0; i < choiceBoxes.size(); i++) {
@@ -527,17 +535,7 @@ public class BlackJackController {
         }
         for (Map.Entry<String, double[]> b : buttons.entrySet()) {
             if (inside(b.getValue(), e.getX(), e.getY())) {
-                switch (b.getKey()) {
-                    case "deal" -> deal();
-                    case "less" -> bet = clampBet(bet - 5);
-                    case "more" -> bet = clampBet(bet + 5);
-                    case "hit" -> hit();
-                    case "stand" -> stand();
-                    case "double" -> doubleDown();
-                    case "new" -> newGame(mode);
-                    case "menu" -> showPauseMenu();
-                    default -> { }
-                }
+                pressButton(b.getKey());
                 return;
             }
         }
@@ -774,6 +772,7 @@ public class BlackJackController {
         g.drawImage(candle, frame * 32, 0, 32, 32, candleX() - cs / 2.0, candleBase() - cs, cs, cs);
 
         drawChest(g, now);
+        drawCountPlaques(g, now);
         drawHeldCards(g, now);
     }
 
@@ -1001,37 +1000,26 @@ public class BlackJackController {
             shadow(g, "HOLD C", chestX() * s, (chestBase() - 26 * CHEST_SCALE) * s, DIM);
         }
 
-        // dark strip at the bottom so the keys read over your cards
+        // dark strip at the bottom so the buttons read over your cards
         g.setFill(new javafx.scene.paint.LinearGradient(0, 0, 0, 1, true, javafx.scene.paint.CycleMethod.NO_CYCLE,
                 new javafx.scene.paint.Stop(0, Color.TRANSPARENT), new javafx.scene.paint.Stop(1, Color.rgb(0, 0, 0, 0.85))));
-        g.fillRect(0, h - 70, w, 70);
+        g.fillRect(0, h - 80, w, 80);
 
-        // top corners: mode, round and chips; the bet and the shot clock
-        g.setFont(pixelFont(16));
-        g.setTextAlign(TextAlignment.LEFT);
-        String top = mode.displayName().toUpperCase() + "  ROUND " + (game.roundsCompleted() + 1);
+        // top left: the mode and the round (and the goal in Survival), each on its own button
+        double tx = 12;
+        tx += fancyButton(g, mode.displayName().toUpperCase(), tx, TOP_Y, 0, CREAM)[2] + 10;
+        tx += fancyButton(g, "ROUND " + (game.roundsCompleted() + 1), tx, TOP_Y, 0, CREAM)[2] + 10;
         if (mode == Mode.SURVIVAL) {
-            top += "  GOAL $" + BlackJackMechanics.SURVIVAL_TARGET;
+            fancyButton(g, "GOAL $" + BlackJackMechanics.SURVIVAL_TARGET, tx, TOP_Y, 0, FLAME);
         }
-        shadow(g, top, 16, 28, DIM);
-
-        boolean betting = canBet() && landed;
-        g.setTextAlign(TextAlignment.RIGHT);
-        if (betting) {
-            String b = "BET  <  $" + bet + "  >";
-            shadow(g, b, w - 16, 28, CREAM);
-            double bw = textWidth(b, pixelFont(16));
-            buttons.put("less", new double[] {w - 16 - bw + textWidth("BET  ", pixelFont(16)) - 6, 10, 26, 24});
-            buttons.put("more", new double[] {w - 16 - 22, 10, 26, 24});
-        } else if (game.currentBet() > 0) {
-            shadow(g, "BET $" + game.currentBet() + (game.isDoubled() ? " x2" : ""), w - 16, 28, CREAM);
-        }
+        // top right: the shot clock in Speed mode (under where the bet goes)
         if (game.usesShotClock() && game.state() == State.PLAYER_TURN && shotClockDeadline != 0) {
             double left = Math.max(0, (shotClockDeadline - now) / 1e9);
-            shadow(g, String.format("TIME %.1f", left), w - 16, 54, left < 3 ? BLOOD : FLAME);
+            String time = String.format("TIME %.1f", left);
+            fancyButton(g, time, w - 12 - fancyWidth(time), TOP_Y + 19 * 2 + 12, 0, left < 3 ? BLOOD : FLAME);
         }
 
-        // the prompt, or how the hand went
+        // how the hand went
         g.setTextAlign(TextAlignment.CENTER);
         boolean result = landed && game.state() != State.PLAYER_TURN && game.state() != State.BETTING;
         if (result) {
@@ -1056,73 +1044,202 @@ public class BlackJackController {
                     tv.staticBurst(300, 500, 900, null, null);   // broke: the TV fuzzes out
                 }
             }
-        } else {
-            String prompt = !landed ? "" : game.state() == State.PLAYER_TURN ? "TAKE YOUR TURN." : "PLACE YOUR BET.";
+        } else if (landed && game.state() == State.BETTING) {
             g.setFont(pixelFont(24));
-            shadow(g, prompt, w / 2, 104, FLAME);
+            shadow(g, "PLACE YOUR BET.", w / 2, 104, FLAME);
             g.setFont(pixelFont(16));
         }
 
-        // hand values, once the cards have landed
-        if (landed && !dealerShown.isEmpty()) {
-            String dv = game.isDealerHoleCardHidden()
-                    ? "DEALER " + game.dealerHand().cards().get(0).rank().value() + " + ?"
-                    : "DEALER " + game.dealerHand().value();
-            double[] at = toScreen(FLAT_W / 2.0, MAT_Y);
-            shadow(g, dv, w / 2, at[1] * s - 8, DIM);
+        if (landed) {
+            updateButtonBar();
         }
-        if (landed && !playerShown.isEmpty()) {
-            var hand = game.playerHand();
-            String pv = "YOU " + (hand.isSoft() && !hand.isBlackjack() ? "SOFT " : "") + hand.value();
-            g.setTextAlign(TextAlignment.LEFT);
-            shadow(g, pv, 24, (horizon + 62) * s, CREAM);
-        }
+        drawButtonBar(g, h - 18);
+        drawBet(g, landed);
 
-        List<String[]> keys = new ArrayList<>();
-        if (!landed) {
-            keys.add(new String[] {"", "..."});
-        } else {
-            switch (game.state()) {
-                case BETTING, ROUND_OVER -> {
-                    keys.add(new String[] {"deal", game.state() == State.ROUND_OVER ? "ENTER: NEXT HAND" : "ENTER: DEAL"});
-                    keys.add(new String[] {"", "A/D: BET"});
-                }
-                case PLAYER_TURN -> {
-                    keys.add(new String[] {"hit", "H: HIT"});
-                    keys.add(new String[] {"stand", "S: STAND"});
-                    if (game.canDoubleDown()) {
-                        keys.add(new String[] {"double", "D: DOUBLE"});
-                    }
-                }
-                case GAME_OVER, WON -> keys.add(new String[] {"new", "ENTER: NEW GAME"});
-            }
-        }
+        // bottom left: hold to lower your hand (same as holding SHIFT)
         if (!playerShown.isEmpty()) {
-            keys.add(new String[] {"", "SHIFT: LOWER"});
+            double[] box = fancyButton(g, "", 12, h - 18 - 19 * 2, lowerHeld ? 2 : 0, CREAM);
+            drawDownArrow(g, box[0] + box[2] / 2, box[1] + box[3] / 2, lowerHeld ? CREAM : DIM);
+            buttons.put("lower", box);
         }
-        keys.add(new String[] {"menu", "ESC: MENU"});
-        drawKeys(g, keys, h - 22);
     }
 
-    /** A row of key hints, spread out and centered; each one is also a button. */
-    private void drawKeys(GraphicsContext g, List<String[]> keys, double y) {
-        Font font = pixelFont(16);
-        g.setFont(font);
-        g.setTextAlign(TextAlignment.LEFT);
-        double gap = 28;
+    /**
+     * The bet, on its own button. While you're betting it sits above DEAL; once the cards are
+     * dealt it slides up to the top right corner.
+     */
+    private void drawBet(GraphicsContext g, boolean landed) {
+        boolean betting = canBet() && landed;
+        int amount = betting ? bet : game.currentBet();
+        if (amount <= 0) {
+            return;
+        }
+        String text = "BET $" + amount + (!betting && game.isDoubled() ? " x2" : "");
+        double bw = fancyWidth(text);
+        double tx;
+        double ty;
+        double[] deal = buttons.get("deal");
+        if (betting && deal != null) {
+            tx = deal[0] + deal[2] / 2 - bw / 2;
+            ty = deal[1] - 19 * 2 - 26;                   // above DEAL (and its gold crest)
+        } else {
+            tx = canvas.getWidth() - 12 - bw;
+            ty = TOP_Y;
+        }
+        if (Double.isNaN(betX)) {
+            betX = tx;
+            betY = ty;
+        }
+        betX += (tx - betX) * 0.18;                        // glide toward where it belongs
+        betY += (ty - betY) * 0.18;
+        fancyButton(g, text, betX, betY, 0, GOOD);
+    }
+
+    /** A chunky pixel arrow pointing down, centered at (cx, cy), with a drop shadow. */
+    private static void drawDownArrow(GraphicsContext g, double cx, double cy, Color color) {
+        for (int pass = 0; pass < 2; pass++) {
+            double o = pass == 0 ? 2 : 0;                  // shadow first, then the arrow
+            g.setFill(pass == 0 ? Color.rgb(0, 0, 0, 0.85) : color);
+            g.fillRect(cx - 3 + o, cy - 10 + o, 6, 10);     // the shaft
+            for (int row = 0; row < 5; row++) {             // the head, narrowing in 2-pixel steps
+                double half = 10 - row * 2;
+                g.fillRect(cx - half + o, cy + row * 2 + o, half * 2, 2);
+            }
+        }
+    }
+
+    /** How wide a fancy button with this text is (full-size pixels). */
+    private double fancyWidth(String text) {
+        return Math.max(32 * 2, textWidth(text, pixelFont(16)) + 28 * 2);
+    }
+
+    /**
+     * Draws one Dark Ages button (at twice the sheet's size) with its text: row 0 normal,
+     * 1 hover, 2 selected (blue, with a gold crest). x, y is the body's top left. Returns {x, y, w, h}.
+     */
+    private double[] fancyButton(GraphicsContext g, String text, double x, double y, int row, Color color) {
+        Image sheet = image("ui/buttons.png");
+        int k = 2;
+        double bodyH = 19 * k;
+        double bw = fancyWidth(text);
+        double sy = row * 27 + 8;
+        g.drawImage(sheet, 0, sy, 12, 19, x, y, 12 * k, bodyH);          // left end
+        g.drawImage(sheet, 31, sy, 2, 19, x + 12 * k, y, bw - 24 * k, bodyH);   // stretched middle
+        g.drawImage(sheet, 52, sy, 12, 19, x + bw - 12 * k, y, 12 * k, bodyH);  // right end
+        if (row == 2) {
+            g.drawImage(sheet, 18, row * 27, 28, 8, x + bw / 2 - 14 * k, y - 8 * k, 28 * k, 8 * k);
+        }
+        g.setFont(pixelFont(16));
+        g.setTextAlign(TextAlignment.CENTER);
+        shadow(g, text, x + bw / 2, y + bodyH / 2 + 8, color);
+        return new double[] {x, y, bw, bodyH};
+    }
+
+    /** Which buttons the bar at the bottom has right now. Picks the main one when they change. */
+    private void updateButtonBar() {
+        List<String[]> list = new ArrayList<>();
+        switch (game.state()) {
+            case BETTING, ROUND_OVER -> {
+                list.add(new String[] {"less", "-"});
+                list.add(new String[] {"deal", game.state() == State.ROUND_OVER ? "NEXT HAND" : "DEAL"});
+                list.add(new String[] {"more", "+"});
+            }
+            case PLAYER_TURN -> {
+                list.add(new String[] {"hit", "HIT"});
+                list.add(new String[] {"stand", "STAND"});
+                if (game.canDoubleDown()) {
+                    list.add(new String[] {"double", "DOUBLE"});
+                }
+            }
+            case GAME_OVER, WON -> list.add(new String[] {"new", "NEW GAME"});
+        }
+        list.add(new String[] {"menu", "MENU"});
+
+        StringBuilder signature = new StringBuilder();
+        for (String[] b : list) {
+            signature.append(b[0]).append(',');
+        }
+        if (!signature.toString().equals(barSignature)) {
+            barSignature = signature.toString();
+            barButtons.clear();
+            barButtons.addAll(list);
+            barSelected = 0;
+            for (int i = 0; i < list.size(); i++) {
+                String id = list.get(i)[0];
+                if (id.equals("deal") || id.equals("hit") || id.equals("new")) {
+                    barSelected = i;
+                }
+            }
+        }
+    }
+
+    /**
+     * The buttons along the bottom (Dark Ages UI by Hypnobius): the selected one is blue with
+     * a gold crest. buttons.png holds three 64x27 buttons stacked: normal, hover, selected;
+     * each has an 8-pixel crest strip on top and a 19-pixel body.
+     */
+    private void drawButtonBar(GraphicsContext g, double bottom) {
+        double gap = 14;
         double total = -gap;
-        for (String[] k : keys) {
-            total += textWidth(k[1], font) + gap;
+        for (String[] b : barButtons) {
+            total += fancyWidth(b[1]) + gap;
         }
         double x = canvas.getWidth() / 2 - total / 2;
-        for (String[] k : keys) {
-            double tw = textWidth(k[1], font);
-            shadow(g, k[1], x, y, k[0].isEmpty() ? DIM : CREAM);
-            if (!k[0].isEmpty()) {
-                buttons.put(k[0], new double[] {x - 6, y - 20, tw + 12, 28});
-            }
-            x += tw + gap;
+        double y = bottom - 19 * 2;
+        for (int i = 0; i < barButtons.size(); i++) {
+            String[] b = barButtons.get(i);
+            boolean on = i == barSelected;
+            double[] box = fancyButton(g, b[1], x, y, on ? 2 : 0, on ? CREAM : DIM);
+            buttons.put(b[0], box);
+            x += box[2] + gap;
         }
+    }
+
+    /** Presses one of the bottom buttons (by click, or Enter on the selected one). */
+    private void pressButton(String id) {
+        switch (id) {
+            case "deal" -> deal();
+            case "less" -> bet = clampBet(bet - 5);
+            case "more" -> bet = clampBet(bet + 5);
+            case "hit" -> hit();
+            case "stand" -> stand();
+            case "double" -> doubleDown();
+            case "new" -> newGame(mode);
+            case "menu" -> showPauseMenu();
+            default -> { }
+        }
+    }
+
+    /**
+     * Your hand's total and the dealer's, on little plaques on the table. They sit behind your
+     * cards, so you only see them while you lower your hand (SHIFT).
+     */
+    private void drawCountPlaques(GraphicsContext g, long now) {
+        if (playerShown.isEmpty() || dealing(now)) {
+            return;
+        }
+        String dealer = game.isDealerHoleCardHidden()
+                ? "DEALER " + game.dealerHand().cards().get(0).rank().value() + "+?"
+                : "DEALER " + game.dealerHand().value();
+        var hand = game.playerHand();
+        String you = "YOU " + (hand.isSoft() && !hand.isBlackjack() ? "SOFT " : "") + hand.value();
+        plaque(g, dealer, horizon + 70);
+        plaque(g, you, horizon + 95);
+    }
+
+    /** A dark button-shaped plaque with text, centered, at low resolution. */
+    private void plaque(GraphicsContext g, String text, double top) {
+        Image sheet = image("ui/buttons.png");
+        Font font = pixelFont(8);
+        double w = textWidth(text, font) + 24;
+        double x = Math.round(lw / 2.0 - w / 2);
+        g.drawImage(sheet, 0, 8, 12, 19, x, top, 12, 19);
+        g.drawImage(sheet, 31, 8, 2, 19, x + 12, top, w - 24, 19);
+        g.drawImage(sheet, 52, 8, 12, 19, x + w - 12, top, 12, 19);
+        g.setFont(font);
+        g.setTextAlign(TextAlignment.CENTER);
+        g.setFill(Color.web("#f6e2b8"));
+        g.fillText(text, lw / 2.0, top + 13);
     }
 
     /** What the dealer says after a hand. */
