@@ -109,6 +109,32 @@ public class BlackJackController {
     private static final double FINGERS_DEG_MIRRORED = Math.toDegrees(Math.atan2(-0.81, -0.58));
     private static final int GRAVE_W = 456;            // one frame of graveyard.png
     private static final int GRAVE_FRAMES = 8;
+
+    // winning Survival (times in ms)
+    private static final String[] WIN_LINES = {"You're no fun.", "Leave.", "NOW."};
+    private static final long[] WIN_LINE_MS = {1900, 1500, 1300};
+    private static final long CANDLE_OUT_MS = 3600;    // blown out, then completely black for a few seconds
+    private static final double CANDLE_DIE_MS = 300;   // the flame gutters out
+    private static final double ROOM_DARKEN_MS = 450;
+    private static final double DARK_ROOM = 0;         // what's left of the light in the dark (0 = pitch black)
+    private static final double SMOKE_MS = 900;
+    private static final long DOOR_MS = 3000;          // the door, shut in the dark, then opening
+    private static final double DOOR_WAIT_MS = 400;    // ...it stays shut (unseen) this long first
+    private static final long WALK_MS = 3400;          // walking slowly into the light
+    private static final double WALK_STEPS_PER_SECOND = 1.4;
+    private static final long WHITE_MS = 1000;         // all white
+    private static final long SKY_FADE_MS = 1800;      // white fading into the night sky
+    private static final int DOOR_W = 96;              // one frame of door.png (4 frames: shut to open)
+    private static final int DOOR_H = 90;
+    private static final int DOOR_SCALE = 3;           // drawn this many times bigger, filling most of the view
+    private static final int SKY_W = 360;              // one frame of night-sky.png
+    private static final int SKY_H = 182;
+    private static final int SKY_COLS = 11;
+    private static final int SKY_FRAMES = 107;
+    private static final long SKY_FRAME_MS = 75;       // the GIF was 30 ms a frame: this is 2.5 times slower
+    private static final double CLOTH_VOLUME = 0.8;
+    private static final int CHEAT_PRESSES = 5;        // testing: press I this many times...
+    private static final long CHEAT_WINDOW_MS = 2000;  // ...within this long, for an instant win
     private static final long GRAVE_FRAME_MS = 80;
 
     /** How far from the top the mode, round and bet buttons sit (full-size pixels). */
@@ -158,6 +184,7 @@ public class BlackJackController {
     private int horizon;              // the table's far edge (low-res y)
     private float[] candleLight;      // how much each low-res pixel is lit by the candle (0-1)
     private float[] roomLight;        // ... and by the light over the table and on your hand
+    private float[] doorLight;        // ... and by the open door at the end of Survival
     private Canvas flat;              // the tabletop, flat, before it's tilted
     private WritableImage flatSnap;
     private int[] flatPixels;
@@ -203,6 +230,13 @@ public class BlackJackController {
     private long shakeUntil;              // nanoTime the screen stops shaking
     private AudioClip slamSound;
     private AudioClip beepSound;          // hovering, moving the selection, selecting
+    private AudioClip clothDown;          // lowering your hand
+    private AudioClip clothUp;            // raising it again
+    private AudioClip candleOutSound;     // the dealer blowing the candle out
+    private AudioClip doorSound;          // the door unlocking and opening
+    private boolean doorSoundPlayed;
+    private boolean iDown;
+    private final java.util.ArrayDeque<Long> cheatPresses = new java.util.ArrayDeque<>();   // recent I presses
     private boolean restartHovered;       // the mouse is on NEW GAME in the graveyard
     private MediaPlayer music;            // the music playing now
     private int track;                    // which of the table's tracks it is (0-4)
@@ -271,13 +305,13 @@ public class BlackJackController {
             double[] lower = buttons.get("lower");
             if (e.getButton() == MouseButton.SECONDARY
                     || (!menuOpen && lower != null && inside(lower, e.getX(), e.getY()))) {
-                lowerHeld = true;
+                setLower(true);
             } else if (!menuOpen && onChest(e.getX(), e.getY())) {
                 setChest(true);
             }
         });
         canvas.setOnMouseReleased(e -> {
-            lowerHeld = false;
+            setLower(false);
             setChest(false);
         });
 
@@ -297,8 +331,11 @@ public class BlackJackController {
     private void attachTo(Scene scene) {
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
         scene.addEventFilter(KeyEvent.KEY_RELEASED, e -> {
+            if (e.getCode() == KeyCode.I) {
+                iDown = false;
+            }
             if (e.getCode() == KeyCode.SHIFT) {
-                lowerHeld = false;
+                setLower(false);
             } else if (e.getCode() == KeyCode.C) {
                 setChest(false);
             }
@@ -491,8 +528,15 @@ public class BlackJackController {
             }
             return;                     // no menu, no way out but NEW GAME
         }
+        if (e.getCode() == KeyCode.I) {
+            if (!iDown && !menuOpen && !tv.isStaticRunning()) {
+                cheatKey();             // testing: I x5 quickly = instant win
+            }
+            iDown = true;               // holding it down only counts once
+            return;
+        }
         if (e.getCode() == KeyCode.SHIFT) {
-            lowerHeld = true;
+            setLower(true);             // (held keys repeat; setLower only reacts to a change)
             return;
         }
         if (e.getCode() == KeyCode.C) {
@@ -567,7 +611,7 @@ public class BlackJackController {
     private void onMouseMoved(MouseEvent e) {
         if (!menuOpen) {
             hoveredCard = heldCardAt(e.getX() / PIXEL_SIZE, e.getY() / PIXEL_SIZE);
-            if (ending == Ending.GRAVEYARD) {
+            if (endScreen()) {
                 double[] restart = buttons.get("restart");
                 boolean on = restart != null && inside(restart, e.getX(), e.getY());
                 if (on && !restartHovered) {
@@ -661,9 +705,13 @@ public class BlackJackController {
 
         double target = lowerHeld ? 1 : 0;              // ease the hand down / back up
         handDown += (target - handDown) * 0.25;
-        drawFlatTable(now);
-        tiltTable();
-        drawScene(now);
+        if (ending == Ending.DOOR || ending == Ending.WALK) {
+            drawDoorScene(now);         // just the door, in the dark
+        } else {
+            drawFlatTable(now);
+            tiltTable();
+            drawScene(now);
+        }
         lightAndGrade(flicker);
 
         GraphicsContext g = canvas.getGraphicsContext2D();
@@ -676,12 +724,26 @@ public class BlackJackController {
             sx = (Math.random() * 2 - 1) * 4 * PIXEL_SIZE;
             sy = (Math.random() * 2 - 1) * 4 * PIXEL_SIZE;
         }
-        g.drawImage(lit, sx, sy, lw * PIXEL_SIZE, lh * PIXEL_SIZE);
+        if (ending == Ending.WALK) {
+            drawWalk(g, now);           // walking into the light
+        } else {
+            g.drawImage(lit, sx, sy, lw * PIXEL_SIZE, lh * PIXEL_SIZE);
+        }
 
-        drawGlows(g, now, flicker);     // the candle's glow and the embers, over the darkness
+        if (candleLevel(now) > 0.5) {
+            drawGlows(g, now, flicker); // the candle's glow and the embers, over the darkness
+        }
+        drawSmoke(g, now);
         buttons.clear();
         if (ending == Ending.GRAVEYARD) {
             drawGraveyard(g, now);
+        } else if (ending == Ending.WHITE) {
+            g.setFill(Color.WHITE);
+            g.fillRect(0, 0, canvas.getWidth(), canvas.getHeight());
+        } else if (ending == Ending.SKY) {
+            drawSky(g, now);
+        } else if (ending == Ending.WIN_TALKING) {
+            drawWinText(g, now);
         } else if (ending != Ending.NONE) {
             drawEndingText(g, now);
         } else if (menuOpen) {
@@ -700,7 +762,16 @@ public class BlackJackController {
      * (the music cuts out), the TV fills with static, and you're left in a graveyard, with its
      * own music, until you press NEW GAME.
      */
-    private enum Ending { NONE, TALKING, SLAM, STATIC, GRAVEYARD }
+    private enum Ending {
+        NONE,
+        TALKING, SLAM, STATIC, GRAVEYARD,                    // you lost everything
+        WIN_TALKING, CANDLE_OUT, DOOR, WALK, WHITE, SKY      // you won Survival
+    }
+
+    /** The screens at the very end, which you can only leave with NEW GAME. */
+    private boolean endScreen() {
+        return ending == Ending.GRAVEYARD || ending == Ending.SKY;
+    }
 
     private void runEnding(long now) {
         if (ending == Ending.NONE && !menuOpen && !dealing(now) && game.state() == State.GAME_OVER
@@ -712,7 +783,12 @@ public class BlackJackController {
             lowerHeld = false;
             setChest(false);
         }
+        if (ending == Ending.NONE && !menuOpen && !dealing(now) && game.state() == State.WON
+                && !gameOverStaticDone) {
+            startWinEnding(now);                          // you won Survival: he wants you gone
+        }
         long ms = (now - endingAt) / 1_000_000L;
+        runWinEnding(now, ms);
         if (ending == Ending.TALKING && ms >= 2 * ENDING_LINE_MS) {
             ending = Ending.SLAM;
             endingAt = now;
@@ -732,6 +808,226 @@ public class BlackJackController {
                 playGameOverMusic();
             }, null);
         }
+    }
+
+    // ------------------------------------------------------------------ winning Survival
+
+    /*
+     * When you reach the Survival goal: the dealer says "You're no fun.", "Leave.", "NOW.",
+     * blows the candle out (darkness), a door opens behind him with a bright light, you walk
+     * slowly into it until everything is white, and that fades into a night sky (with the
+     * graveyard's music) until you press NEW GAME.
+     */
+
+    private void runWinEnding(long now, long ms) {
+        if (ending == Ending.WIN_TALKING && ms >= winTalkMs()) {
+            ending = Ending.CANDLE_OUT;
+            endingAt = now;
+            stopMusic();
+            if (candleOutSound != null) {
+                candleOutSound.play(1.0);
+            }
+        } else if (ending == Ending.CANDLE_OUT && ms >= CANDLE_OUT_MS) {
+            ending = Ending.DOOR;
+            endingAt = now;
+            doorSoundPlayed = false;
+        } else if (ending == Ending.DOOR && !doorSoundPlayed && ms >= DOOR_WAIT_MS) {
+            doorSoundPlayed = true;                       // it starts to open
+            if (doorSound != null) {
+                doorSound.play(1.0);
+            }
+        }
+        if (ending == Ending.DOOR && ms >= DOOR_MS) {
+            ending = Ending.WALK;
+            endingAt = now;
+        } else if (ending == Ending.WALK && ms >= WALK_MS) {
+            ending = Ending.WHITE;
+            endingAt = now;
+        } else if (ending == Ending.WHITE && ms >= WHITE_MS) {
+            ending = Ending.SKY;
+            endingAt = now;
+            playGameOverMusic();
+        }
+    }
+
+    private void startWinEnding(long now) {
+        gameOverStaticDone = true;
+        ending = Ending.WIN_TALKING;
+        endingAt = now;
+        lowerHeld = false;
+        setChest(false);
+        shotClockDeadline = 0;
+    }
+
+    /**
+     * FOR TESTING: press I five times quickly (within CHEAT_WINDOW_MS) to jump straight to the
+     * win ending, in any mode. Remove this before handing the game in, if you like.
+     */
+    private void cheatKey() {
+        long now = System.nanoTime();
+        cheatPresses.addLast(now);
+        while (!cheatPresses.isEmpty() && now - cheatPresses.peekFirst() > CHEAT_WINDOW_MS * 1_000_000L) {
+            cheatPresses.removeFirst();
+        }
+        if (cheatPresses.size() >= CHEAT_PRESSES) {
+            cheatPresses.clear();
+            startWinEnding(now);
+        }
+    }
+
+    private static long winTalkMs() {
+        long total = 0;
+        for (long t : WIN_LINE_MS) {
+            total += t;
+        }
+        return total;
+    }
+
+    /** "You're no fun." "Leave." "NOW." - the last one big, and shaking. */
+    private void drawWinText(GraphicsContext g, long now) {
+        long ms = (now - endingAt) / 1_000_000L;
+        int line = 0;
+        long until = WIN_LINE_MS[0];
+        while (line < WIN_LINES.length - 1 && ms >= until) {
+            line++;
+            until += WIN_LINE_MS[line];
+        }
+        boolean last = line == WIN_LINES.length - 1;
+        g.setFont(pixelFont(last ? 40 : 24));
+        g.setTextAlign(TextAlignment.CENTER);
+        double shake = last ? (Math.random() * 2 - 1) * 3 * PIXEL_SIZE : (Math.random() < 0.2 ? PIXEL_SIZE : 0);
+        shadow(g, WIN_LINES[line], canvas.getWidth() / 2 + shake, (dealerY() + 64) * PIXEL_SIZE, BLOOD);
+    }
+
+    /** How bright the candle is: 1 normally; once he blows it out it gutters and dies. */
+    private double candleLevel(long now) {
+        if (ending.ordinal() < Ending.CANDLE_OUT.ordinal()) {
+            return 1;
+        }
+        if (ending != Ending.CANDLE_OUT) {
+            return 0;
+        }
+        double ms = (now - endingAt) / 1e6;
+        if (ms > CANDLE_DIE_MS) {
+            return 0;
+        }
+        return (1 - ms / CANDLE_DIE_MS) * (0.5 + 0.5 * Math.random());   // a last flicker
+    }
+
+    /** How much of the room's light is left (the candle lit it): fades to almost nothing. */
+    private double roomLevel(long now) {
+        if (ending.ordinal() < Ending.CANDLE_OUT.ordinal()) {
+            return 1;
+        }
+        double ms = ending == Ending.CANDLE_OUT ? (now - endingAt) / 1e6 : 1e9;
+        return Math.max(DARK_ROOM, 1 - ms / ROOM_DARKEN_MS);
+    }
+
+    /** 0-1: how far open the door is (0 while it's still shut in the dark). */
+    private double doorOpen(long now) {
+        if (ending == Ending.DOOR) {
+            double ms = (now - endingAt) / 1e6;
+            return Math.max(0, Math.min(1, (ms - DOOR_WAIT_MS) / (DOOR_MS - DOOR_WAIT_MS - 300)));
+        }
+        return ending == Ending.WALK ? 1 : 0;
+    }
+
+    /** How strong the light through the door is: grows as it opens, and as you walk toward it. */
+    private double doorLevel(long now) {
+        double open = doorOpen(now);
+        if (ending == Ending.WALK) {
+            double p = (now - endingAt) / (WALK_MS * 1e6);
+            return 1 + 1.5 * p;
+        }
+        return open;
+    }
+
+    /**
+     * After the dark: the table is gone, and a door stands right in front of you, alone in the
+     * black. Four frames from shut to open, with bright light behind it. It's only lit by its
+     * own light, so it can't be seen until it starts to open.
+     */
+    private void drawDoorScene(long now) {
+        GraphicsContext g = low.getGraphicsContext2D();
+        g.setImageSmoothing(false);
+        g.setFill(Color.BLACK);
+        g.fillRect(0, 0, lw, lh);
+        Image door = image("props/door.png");
+        double open = doorOpen(now);
+        int frame = (int) Math.min(3, Math.floor(open * 4));
+        double w = DOOR_W * DOOR_SCALE;
+        double h = DOOR_H * DOOR_SCALE;
+        double x = Math.round(doorX() - w / 2);
+        double y = doorBase() - h;
+        if (open > 0) {
+            g.drawImage(image("props/door-light.png"), x, y, w, h);
+        }
+        g.drawImage(door, frame * DOOR_W, 0, DOOR_W, DOOR_H, x, y, w, h);
+    }
+
+    private int doorX() { return lw / 2; }                                  // right in front of you
+    private int doorBase() { return (int) (lh / 2.0 + DOOR_H * DOOR_SCALE / 2.0); }   // its bottom
+
+    /** Walking into the light: the view moves toward the door and swells, bobbing with each step, then turns white. */
+    private void drawWalk(GraphicsContext g, long now) {
+        double w = canvas.getWidth();
+        double h = canvas.getHeight();
+        double p = Math.min(1, (now - endingAt) / (WALK_MS * 1e6));
+        double zoom = 1 + 5 * p * p;
+        double steps = now / 1e9 * 2 * Math.PI * WALK_STEPS_PER_SECOND;
+        double bob = Math.sin(steps) * 4 * PIXEL_SIZE * (1 - p);
+        double dx = doorX() * PIXEL_SIZE;
+        double dy = (doorBase() - DOOR_H * DOOR_SCALE / 2.0) * PIXEL_SIZE;
+        double toX = dx + (w / 2 - dx) * Math.min(1, p * 1.5);   // the door comes to the middle of the view
+        double toY = dy + (h / 2 - dy) * Math.min(1, p * 1.5);
+        g.drawImage(lit, toX - dx * zoom, toY - dy * zoom + bob, lw * PIXEL_SIZE * zoom, lh * PIXEL_SIZE * zoom);
+        double white = Math.max(0, Math.min(1, (p - 0.35) / 0.65));
+        g.setFill(Color.rgb(255, 255, 255, Math.pow(white, 1.5)));
+        g.fillRect(0, 0, w, h);
+    }
+
+    /** A thin wisp of smoke from the wick after the candle goes out. */
+    private void drawSmoke(GraphicsContext g, long now) {
+        if (ending != Ending.CANDLE_OUT) {
+            return;
+        }
+        double ms = (now - endingAt) / 1e6;
+        if (ms < CANDLE_DIE_MS || ms > CANDLE_DIE_MS + SMOKE_MS) {
+            return;
+        }
+        double life = (ms - CANDLE_DIE_MS) / SMOKE_MS;
+        int s = PIXEL_SIZE;
+        double baseX = candleX() * s;
+        double baseY = (candleBase() - CANDLE_SIZE + 9 * 2) * s;
+        for (int i = 0; i < 8; i++) {
+            double rise = (life * 60 + i * 6) % 60;           // low-res pixels above the wick
+            double sway = Math.sin(rise / 9 + i) * 3;
+            double alpha = 0.35 * (1 - rise / 60) * (1 - life);
+            g.setFill(Color.rgb(150, 140, 130, Math.max(0, alpha)));
+            g.fillRect(Math.floor(baseX / s + sway) * s, Math.floor(baseY / s - rise) * s, s, s);
+        }
+    }
+
+    /** The night sky (107 frames, 11 to a row in night-sky.png), played slowly, fading in from white, and NEW GAME. */
+    private void drawSky(GraphicsContext g, long now) {
+        Image sheet = image("night-sky.png");
+        double w = canvas.getWidth();
+        double h = canvas.getHeight();
+        int frame = (int) (now / (SKY_FRAME_MS * 1_000_000L) % SKY_FRAMES);
+        double sx = (frame % SKY_COLS) * SKY_W;
+        double sy = (frame / SKY_COLS) * SKY_H;
+        double k = Math.max(w / SKY_W, h / SKY_H);        // cover the whole screen
+        g.setImageSmoothing(false);
+        g.drawImage(sheet, sx, sy, SKY_W, SKY_H, (w - SKY_W * k) / 2, (h - SKY_H * k) / 2, SKY_W * k, SKY_H * k);
+        double fade = 1 - Math.min(1, (now - endingAt) / (SKY_FADE_MS * 1e6));
+        if (fade > 0) {
+            g.setFill(Color.rgb(255, 255, 255, fade));
+            g.fillRect(0, 0, w, h);
+        }
+        String label = "NEW GAME";
+        double bw = fancyWidth(label);
+        double[] box = fancyButton(g, label, w - 12 - bw, h - 18 - 19 * 2, 2, CREAM);
+        buttons.put("restart", box);
     }
 
     /** What the dealer says as you lose: one line, then the other. */
@@ -871,9 +1167,9 @@ public class BlackJackController {
         buttons.put("restart", box);
     }
 
-    /** NEW GAME in the graveyard: static, and you're back at the table with fresh chips. */
+    /** NEW GAME in the graveyard or under the night sky: static, and you're back at the table with fresh chips. */
     private void leaveGraveyard() {
-        if (ending != Ending.GRAVEYARD || tv.isStaticRunning()) {
+        if (!endScreen() || tv.isStaticRunning()) {
             return;
         }
         beep();
@@ -1056,7 +1352,12 @@ public class BlackJackController {
         Image candle = image("props/candle.png");
         int frame = (int) (now / (CANDLE_FRAME_MS * 1_000_000L) % 6);
         int cs = CANDLE_SIZE;
-        g.drawImage(candle, frame * 32, 0, 32, 32, candleX() - cs / 2.0, candleBase() - cs, cs, cs);
+        if (candleLevel(now) > 0) {
+            g.drawImage(candle, frame * 32, 0, 32, 32, candleX() - cs / 2.0, candleBase() - cs, cs, cs);
+        } else {                                           // blown out: just the candle, no flame (rows 0-8 are the flame)
+            int k = cs / 32;
+            g.drawImage(candle, 0, 9, 32, 23, candleX() - cs / 2.0, candleBase() - cs + 9 * k, cs, 23 * k);
+        }
 
         drawChest(g, now);
         drawCountPlaques(g, now);
@@ -1083,6 +1384,17 @@ public class BlackJackController {
     /** True once the chest's lid is fully open (so the money shows). */
     private boolean chestShowsMoney(long now) {
         return chestOpen && (now - chestChangedAt) / (CHEST_FRAME_MS * 1_000_000L) >= 6;
+    }
+
+    /** Lowers or raises your hand, with a rustle of cloth when it changes. */
+    private void setLower(boolean down) {
+        if (down != lowerHeld) {
+            lowerHeld = down;
+            AudioClip cloth = down ? clothDown : clothUp;
+            if (cloth != null) {
+                cloth.play(CLOTH_VOLUME);
+            }
+        }
     }
 
     private void setChest(boolean open) {
@@ -1116,7 +1428,8 @@ public class BlackJackController {
 
     /** How far the mask has risen (low-res pixels): 0 normally, up to MASK_RISE once you've lost. */
     private double maskRise(long now) {
-        if (ending == Ending.NONE || now < maskRiseFrom) {
+        boolean losing = ending == Ending.TALKING || ending == Ending.SLAM || ending == Ending.STATIC;
+        if (!losing || now < maskRiseFrom) {
             return 0;
         }
         double p = Math.min(1, (now - maskRiseFrom) / ((ENDING_LINE_MS + SLAM_RAISE_MS) * 1e6));
@@ -1193,6 +1506,10 @@ public class BlackJackController {
      * (in flat steps), with a little of the real color left so red and black suits still differ.
      */
     private void lightAndGrade(double flicker) {
+        long now = System.nanoTime();
+        double candle = candleLevel(now) * flicker;
+        double room = roomLevel(now);
+        double door = doorLevel(now);
         SnapshotParameters params = new SnapshotParameters();
         params.setFill(Color.BLACK);
         low.snapshot(params, snap);
@@ -1200,8 +1517,8 @@ public class BlackJackController {
 
         for (int i = 0; i < pixels.length; i++) {
             int p = pixels[i];
-            double c = candleLight[i] * flicker;
-            double light = Math.min(1.2, AMBIENT + c + roomLight[i]);
+            double c = candleLight[i] * candle;
+            double light = Math.min(1.2, (AMBIENT + roomLight[i]) * room + c + doorLight[i] * door);
             double r = ((p >> 16) & 0xFF) * light;
             double gr = ((p >> 8) & 0xFF) * light;
             double b = (p & 0xFF) * light;
@@ -1245,6 +1562,9 @@ public class BlackJackController {
     private void makeLightMaps() {
         candleLight = new float[lw * lh];
         roomLight = new float[lw * lh];
+        doorLight = new float[lw * lh];
+        double doorCx = doorX();
+        double doorCy = doorBase() - DOOR_H * DOOR_SCALE / 2.0;
         double cx = candleX();
         double cy = candleBase() - CANDLE_SIZE + 8;           // the flame
         for (int y = 0; y < lh; y++) {
@@ -1260,6 +1580,8 @@ public class BlackJackController {
                 // (things standing on the table, like the skull and bottles, still get lit)
                 double behind = y < horizon ? Math.min(1, Math.max(0.08, (Math.abs(x - lw / 2.0) - 55) / 30)) : 1;
                 roomLight[y * lw + x] = (float) ((pool + hand) * behind);
+                // light pouring out of the open door (strongest in the doorway itself)
+                doorLight[y * lw + x] = (float) (1.15 * falloff(Math.hypot(x - doorCx, (y - doorCy) * 0.8), lw * 0.75, 1.3));
             }
         }
     }
@@ -1669,6 +1991,10 @@ public class BlackJackController {
             }
         }
         cardSounds = list.toArray(new AudioClip[0]);
+        clothDown = clip("cloth-down.wav");
+        clothUp = clip("cloth-up.wav");
+        candleOutSound = clip("candle-out.wav");
+        doorSound = clip("door-open.wav");
         URL beep = BlackJackController.class.getResource(SOUNDS + "beep.wav");
         if (beep != null) {
             try {
@@ -1730,6 +2056,20 @@ public class BlackJackController {
             return new MediaPlayer(new Media(url.toExternalForm()));
         } catch (RuntimeException e) {
             System.err.println("Couldn't play " + name + ": " + e.getMessage());
+            return null;
+        }
+    }
+
+    /** A short sound from BlackJackSounds/, or null if it can't be loaded. */
+    private static AudioClip clip(String name) {
+        URL url = BlackJackController.class.getResource(SOUNDS + name);
+        if (url == null) {
+            return null;
+        }
+        try {
+            return new AudioClip(url.toExternalForm());
+        } catch (RuntimeException e) {
+            System.err.println("Couldn't load " + name + ": " + e.getMessage());
             return null;
         }
     }
