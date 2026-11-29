@@ -44,6 +44,19 @@ The rest are from [Pixabay](https://pixabay.com) under the Pixabay Content Licen
 | `door-creak.mp3` | Reaching the black market door | DRAGON-STUDIO | 472357 |
 
 
+## Blackjack
+
+Played inside the same TV as Snake, so it also uses the TV picture (`SnakeGraphics/tv.png`), the static sound (`SnakeSounds/static.mp3`) and the Press Start 2P font credited above.
+
+| Asset | Author | Source | License |
+|---|---|---|---|
+| Card faces and backs (`BlackJackGraphics/cards/`) | jfredd | ["Pixel Cards" on itch.io](https://jfredd.itch.io/pixel-cards) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain) |
+| Card sounds (`BlackJackSounds/card-1.wav` … `card-7.wav`): split into seven single snaps, converted to WAV, padded with a little silence and evened out in volume | freesound_community | [Pixabay](https://pixabay.com/users/freesound_community-46691455/), "sd card sounds", ID 38745 | Pixabay Content License (free to use, credit not required) |
+| Wall, table, dealer, hands, candle (`BlackJackGraphics/`), and the scale, jars, coins and your hand (drawn in code) | Made for this project | — | — |
+
+The look (dark cabin, candlelight, hooded dealer) is inspired by the game *Inscryption*; nothing from that game is used.
+
+
 ## Pong
 
 The neon court, paddles, ball, particles and interface are original JavaFX drawings made for this project. All eight cues in `PongSounds/` are original, mathematically synthesized sine-wave melodies and effects made for this project. No third-party game artwork or audio is used.
