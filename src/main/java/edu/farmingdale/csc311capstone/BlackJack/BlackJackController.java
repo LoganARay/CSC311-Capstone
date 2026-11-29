@@ -98,12 +98,14 @@ public class BlackJackController {
     private static final long SHAKE_MS = 350;          // the screen shakes when it hits
     private static final double MUSIC_VOLUME = 0.45;
     private static final int MUSIC_TRACKS = 5;
+    private static final double BEEP_VOLUME = 0.5;
     private static final long ENDING_STATIC_MS = 2500; // static at full strength
-    private static final int REACH_HAND_X = 151;       // where the hand sits in hand-reach.png
-    private static final int REACH_HAND_W = 84;
-    private static final int REACH_HAND_H = 73;
-    /** Which way the fingers point in hand-reach.png once it is mirrored (degrees, 0 = right, 90 = down). */
-    private static final double REACH_FINGERS_DEG_MIRRORED = Math.toDegrees(Math.atan2(-0.81, -0.58));
+    private static final double SHOULDER_FROM_MIDDLE = 95;  // the dealer's shoulder, left of the mask...
+    private static final double SHOULDER_ABOVE_TABLE = 50;  // ...and behind the table (low-res pixels)
+    private static final double ARM_SLACK = 1.28;      // arm length vs. shoulder-to-wrist when it lands (more = bendier)
+    private static final double WRIST_WIDTH = 52;      // the sleeve's width where it leaves hand-black.png
+    /** Which way the fingers point in hand-black.png once it is mirrored (degrees, 0 = right, 90 = down). */
+    private static final double FINGERS_DEG_MIRRORED = Math.toDegrees(Math.atan2(-0.81, -0.58));
     private static final int GRAVE_W = 456;            // one frame of graveyard.png
     private static final int GRAVE_FRAMES = 8;
     private static final long GRAVE_FRAME_MS = 80;
@@ -198,6 +200,8 @@ public class BlackJackController {
     private boolean slamDone;             // his hand has hit the table
     private long shakeUntil;              // nanoTime the screen stops shaking
     private AudioClip slamSound;
+    private AudioClip beepSound;          // hovering, moving the selection, selecting
+    private boolean restartHovered;       // the mouse is on NEW GAME in the graveyard
     private MediaPlayer music;            // the music playing now
     private int track;                    // which of the table's tracks it is (0-4)
     private final List<String[]> barButtons = new ArrayList<>();   // {id, label} along the bottom
@@ -499,9 +503,18 @@ public class BlackJackController {
         KeyCode k = e.getCode();
         if (menuOpen) {
             switch (k) {
-                case UP, W -> selected = Math.floorMod(selected - 1, choices.size());
-                case DOWN, S -> selected = Math.floorMod(selected + 1, choices.size());
-                case ENTER, SPACE -> choices.get(selected).action().run();
+                case UP, W -> {
+                    selected = Math.floorMod(selected - 1, choices.size());
+                    beep();
+                }
+                case DOWN, S -> {
+                    selected = Math.floorMod(selected + 1, choices.size());
+                    beep();
+                }
+                case ENTER, SPACE -> {
+                    beep();
+                    choices.get(selected).action().run();
+                }
                 case ESCAPE -> {
                     if ("PAUSED".equals(menuTitle)) {
                         closeMenu();
@@ -519,16 +532,24 @@ public class BlackJackController {
             return;                                   // wait for the cards to land
         }
         switch (k) {
-            case LEFT, A -> barSelected = Math.floorMod(barSelected - 1, Math.max(1, barButtons.size()));
-            case RIGHT, D -> barSelected = Math.floorMod(barSelected + 1, Math.max(1, barButtons.size()));
+            case LEFT, A -> {
+                barSelected = Math.floorMod(barSelected - 1, Math.max(1, barButtons.size()));
+                beep();
+            }
+            case RIGHT, D -> {
+                barSelected = Math.floorMod(barSelected + 1, Math.max(1, barButtons.size()));
+                beep();
+            }
             case UP, W -> {
                 if (canBet()) {
                     bet = clampBet(bet + 25);     // quick way to raise the bet
+                    beep();
                 }
             }
             case DOWN, S -> {
                 if (canBet()) {
                     bet = clampBet(bet - 25);
+                    beep();
                 }
             }
             case ENTER, SPACE -> {
@@ -544,17 +565,31 @@ public class BlackJackController {
     private void onMouseMoved(MouseEvent e) {
         if (!menuOpen) {
             hoveredCard = heldCardAt(e.getX() / PIXEL_SIZE, e.getY() / PIXEL_SIZE);
+            if (ending == Ending.GRAVEYARD) {
+                double[] restart = buttons.get("restart");
+                boolean on = restart != null && inside(restart, e.getX(), e.getY());
+                if (on && !restartHovered) {
+                    beep();
+                }
+                restartHovered = on;
+                return;
+            }
+            if (ending != Ending.NONE) {
+                return;
+            }
             for (int i = 0; i < barButtons.size(); i++) {
                 double[] box = buttons.get(barButtons.get(i)[0]);
-                if (box != null && inside(box, e.getX(), e.getY())) {
+                if (box != null && inside(box, e.getX(), e.getY()) && barSelected != i) {
                     barSelected = i;
+                    beep();
                 }
             }
             return;
         }
         for (int i = 0; i < choiceBoxes.size(); i++) {
-            if (inside(choiceBoxes.get(i), e.getX(), e.getY())) {
+            if (inside(choiceBoxes.get(i), e.getX(), e.getY()) && selected != i) {
                 selected = i;
+                beep();
             }
         }
     }
@@ -573,6 +608,7 @@ public class BlackJackController {
         if (menuOpen) {
             for (int i = 0; i < choiceBoxes.size() && i < choices.size(); i++) {
                 if (inside(choiceBoxes.get(i), e.getX(), e.getY())) {
+                    beep();
                     choices.get(i).action().run();
                     return;
                 }
@@ -710,14 +746,15 @@ public class BlackJackController {
 
     /**
      * The dealer's black hand (flipped): it comes out of the darkness beside his mask, rises
-     * above the hand lying on the table, then drops straight down onto it. It keeps the same
-     * angle the whole time (its arm pointing back up past the mask), so it doesn't spin.
+     * above the hand lying on the table, then drops straight down onto it. The hand keeps the
+     * same angle the whole time (so it doesn't spin), and its arm bends at the elbow on the way
+     * back to his shoulder, which is beside the mask, so the mask is never covered.
      */
     private void drawSlam(GraphicsContext g, long now) {
         long ms = ending == Ending.SLAM ? (now - endingAt) / 1_000_000L : Long.MAX_VALUE;
         double[] target = toScreen(HAND_U + 68, FLAT_H - 46);   // on the back of the hand lying on the table
-        double shoulderX = lw / 2.0 - 55;                  // the mask's right side (your left)
-        double shoulderY = horizon - 30;
+        double shoulderX = lw / 2.0 - SHOULDER_FROM_MIDDLE;      // the mask's right side (your left)
+        double shoulderY = horizon - SHOULDER_ABOVE_TABLE;
         double angle = Math.toDegrees(Math.atan2(target[1] - shoulderY, target[0] - shoulderX));
         double dx = Math.cos(Math.toRadians(angle));
         double dy = Math.sin(Math.toRadians(angle));
@@ -746,13 +783,71 @@ public class BlackJackController {
             y = target[1];
             size = 1.45;
         }
-        Image hand = image("props/hand-reach.png");
+        double turn = angle - FINGERS_DEG_MIRRORED;
+
+        // the arm: wrist -> elbow -> shoulder, a fixed length, so it bends more the closer the hand is
+        double[] wrist = handPoint(0, x, y, size, turn);
+        double[] wristAtEnd = handPoint(0, target[0], target[1], 1.45, turn);
+        double armLength = ARM_SLACK * Math.hypot(shoulderX - wristAtEnd[0], shoulderY - wristAtEnd[1]);
+        double d = Math.min(Math.hypot(shoulderX - wrist[0], shoulderY - wrist[1]), armLength * 0.999);
+        double bend = Math.sqrt(Math.max(0, armLength * armLength / 4 - d * d / 4));
+        double midX = (wrist[0] + shoulderX) / 2;
+        double midY = (wrist[1] + shoulderY) / 2;
+        double px = -(shoulderY - wrist[1]);               // sideways from the wrist-shoulder line...
+        double py = shoulderX - wrist[0];
+        double len = Math.max(1e-6, Math.hypot(px, py));
+        if (px > 0) {                                      // ...always out to the left, away from the mask
+            px = -px;
+            py = -py;
+        }
+        double elbowX = midX + px / len * bend;
+        double elbowY = midY + py / len * bend;
+        double cuff = WRIST_WIDTH * size;
+        g.setFill(Color.BLACK);
+        limb(g, wrist[0], wrist[1], elbowX, elbowY, cuff, cuff * 0.85);
+        limb(g, elbowX, elbowY, shoulderX, shoulderY, cuff * 0.85, cuff * 0.7);
+        g.fillOval(elbowX - cuff * 0.425, elbowY - cuff * 0.425, cuff * 0.85, cuff * 0.85);
+
+        // the hand itself, flipped, on top of the end of the arm
+        Image hand = image("props/hand-black.png");
         g.save();
         g.translate(x, y);
-        g.rotate(angle - REACH_FINGERS_DEG_MIRRORED);
-        g.scale(-size, size);                              // flipped
-        g.drawImage(hand, -REACH_HAND_X - REACH_HAND_W / 2.0, -REACH_HAND_H / 2.0);
+        g.rotate(turn);
+        g.scale(-size, size);
+        g.drawImage(hand, -hand.getWidth() / 2, -hand.getHeight() / 2);
         g.restore();
+
+        // the mask always stays in front of the arm
+        g.save();
+        g.beginPath();
+        g.rect(0, 0, lw, horizon);
+        g.clip();
+        drawMask(g, now);
+        g.restore();
+    }
+
+    /**
+     * Where the middle of the sleeve's cut end (bottom edge of hand-black.png, x 1-53) lands
+     * once the hand is flipped, turned and placed at (x, y). The offset says how far along the
+     * cut to go (0 = middle).
+     */
+    private static double[] handPoint(double offset, double x, double y, double size, double turn) {
+        double hx = -(27 + offset - 42);                   // flipped
+        double hy = 72 - 36.5;
+        double r = Math.toRadians(turn);
+        return new double[] {
+                x + size * (hx * Math.cos(r) - hy * Math.sin(r)),
+                y + size * (hx * Math.sin(r) + hy * Math.cos(r))};
+    }
+
+    /** A straight, tapering piece of arm from (ax, ay) to (bx, by). */
+    private static void limb(GraphicsContext g, double ax, double ay, double bx, double by, double wa, double wb) {
+        double len = Math.max(1e-6, Math.hypot(bx - ax, by - ay));
+        double nx = -(by - ay) / len;
+        double ny = (bx - ax) / len;
+        g.fillPolygon(
+                new double[] {ax + nx * wa / 2, bx + nx * wb / 2, bx - nx * wb / 2, ax - nx * wa / 2},
+                new double[] {ay + ny * wa / 2, by + ny * wb / 2, by - ny * wb / 2, ay - ny * wa / 2}, 4);
     }
 
     /** The graveyard (8 frames side by side in graveyard.png), filling the screen, and NEW GAME. */
@@ -778,6 +873,7 @@ public class BlackJackController {
         if (ending != Ending.GRAVEYARD || tv.isStaticRunning()) {
             return;
         }
+        beep();
         tv.staticBurst(200, 400, 600, () -> {
             ending = Ending.NONE;
             newGame(mode);
@@ -945,11 +1041,7 @@ public class BlackJackController {
         g.fillRect(0, 0, lw, lh);
 
         // the dealer: a mask in the dark, barely lit by the candle (see makeLightMaps)
-        // he breathes: the mask rises and sinks slowly (the light stays put, so it moves through it)
-        Image mask = image("props/mask.png");
-        double breath = Math.sin(now / 1e9 * 2 * Math.PI / BREATH_SECONDS);
-        g.drawImage(mask, Math.round(lw / 2.0 - mask.getWidth() / 2),
-                horizon + 6 - mask.getHeight() + Math.round(breath * BREATH_PIXELS));
+        drawMask(g, now);
         g.drawImage(tableImage, 0, 0);
 
         Image skull = image("props/skull.png");
@@ -1005,6 +1097,14 @@ public class BlackJackController {
         int k = CHEST_SCALE;
         return x >= (chestX() - 18 * k) * s && x <= (chestX() + 18 * k) * s
                 && y >= (chestBase() - 28 * k) * s && y <= chestBase() * s;
+    }
+
+    /** The dealer's mask. He breathes: it rises and sinks slowly (the light stays put, so it moves through it). */
+    private void drawMask(GraphicsContext g, long now) {
+        Image mask = image("props/mask.png");
+        double breath = Math.sin(now / 1e9 * 2 * Math.PI / BREATH_SECONDS);
+        g.drawImage(mask, Math.round(lw / 2.0 - mask.getWidth() / 2),
+                horizon + 6 - mask.getHeight() + Math.round(breath * BREATH_PIXELS));
     }
 
     /** Draws a picture standing on the table: bottom-centered at (x, y), this many pixels tall. */
@@ -1402,6 +1502,9 @@ public class BlackJackController {
 
     /** Presses one of the bottom buttons (by click, or Enter on the selected one). */
     private void pressButton(String id) {
+        if (!id.equals("lower")) {
+            beep();
+        }
         switch (id) {
             case "deal" -> deal();
             case "less" -> bet = clampBet(bet - 5);
@@ -1550,6 +1653,14 @@ public class BlackJackController {
             }
         }
         cardSounds = list.toArray(new AudioClip[0]);
+        URL beep = BlackJackController.class.getResource(SOUNDS + "beep.wav");
+        if (beep != null) {
+            try {
+                beepSound = new AudioClip(beep.toExternalForm());
+            } catch (RuntimeException e) {
+                System.err.println("Couldn't load the beep: " + e.getMessage());
+            }
+        }
         URL slam = BlackJackController.class.getResource(SOUNDS + "slam.wav");
         if (slam != null) {
             try {
@@ -1604,6 +1715,13 @@ public class BlackJackController {
         } catch (RuntimeException e) {
             System.err.println("Couldn't play " + name + ": " + e.getMessage());
             return null;
+        }
+    }
+
+    /** The menu beep (liecio on Pixabay), for hovering, moving the selection and selecting. */
+    private void beep() {
+        if (beepSound != null) {
+            beepSound.play(BEEP_VOLUME);
         }
     }
 
