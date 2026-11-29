@@ -118,8 +118,9 @@ public class BlackJackController {
     private static final double ROOM_DARKEN_MS = 450;
     private static final double DARK_ROOM = 0;         // what's left of the light in the dark (0 = pitch black)
     private static final double SMOKE_MS = 900;
-    private static final long DOOR_MS = 3000;          // the door, shut in the dark, then opening
-    private static final double DOOR_WAIT_MS = 400;    // ...it stays shut (unseen) this long first
+    private static final double DOOR_WAIT_MS = 400;    // the door stays shut (unseen) this long,
+    private static final double DOOR_OPEN_MS = 3200;   // ...opens slowly (with the sound),
+    private static final double DOOR_HOLD_MS = 900;    // ...and stands open this long before you walk in
     private static final long WALK_MS = 3400;          // walking slowly into the light
     private static final double WALK_STEPS_PER_SECOND = 1.4;
     private static final long WHITE_MS = 1000;         // all white
@@ -236,6 +237,8 @@ public class BlackJackController {
     private AudioClip doorSound;          // the door unlocking and opening
     private boolean doorSoundPlayed;
     private boolean iDown;
+    private Color skyTop;             // colors just above and below the night sky picture
+    private Color skyBottom;
     private final java.util.ArrayDeque<Long> cheatPresses = new java.util.ArrayDeque<>();   // recent I presses
     private boolean restartHovered;       // the mouse is on NEW GAME in the graveyard
     private MediaPlayer music;            // the music playing now
@@ -819,6 +822,7 @@ public class BlackJackController {
      * graveyard's music) until you press NEW GAME.
      */
 
+    /** Moves the win ending along: at most one step per frame, so each part gets its full time. */
     private void runWinEnding(long now, long ms) {
         if (ending == Ending.WIN_TALKING && ms >= winTalkMs()) {
             ending = Ending.CANDLE_OUT;
@@ -836,8 +840,7 @@ public class BlackJackController {
             if (doorSound != null) {
                 doorSound.play(1.0);
             }
-        }
-        if (ending == Ending.DOOR && ms >= DOOR_MS) {
+        } else if (ending == Ending.DOOR && ms >= DOOR_WAIT_MS + DOOR_OPEN_MS + DOOR_HOLD_MS) {
             ending = Ending.WALK;
             endingAt = now;
         } else if (ending == Ending.WALK && ms >= WALK_MS) {
@@ -927,7 +930,7 @@ public class BlackJackController {
     private double doorOpen(long now) {
         if (ending == Ending.DOOR) {
             double ms = (now - endingAt) / 1e6;
-            return Math.max(0, Math.min(1, (ms - DOOR_WAIT_MS) / (DOOR_MS - DOOR_WAIT_MS - 300)));
+            return Math.max(0, Math.min(1, (ms - DOOR_WAIT_MS) / DOOR_OPEN_MS));
         }
         return ending == Ending.WALK ? 1 : 0;
     }
@@ -1016,9 +1019,19 @@ public class BlackJackController {
         int frame = (int) (now / (SKY_FRAME_MS * 1_000_000L) % SKY_FRAMES);
         double sx = (frame % SKY_COLS) * SKY_W;
         double sy = (frame / SKY_COLS) * SKY_H;
-        double k = Math.max(w / SKY_W, h / SKY_H);        // cover the whole screen
+        // the whole picture fits across the screen; above and below it, its own top and bottom colors carry on
+        double k = Math.min(w / SKY_W, h / SKY_H);
+        double top = (h - SKY_H * k) / 2;
+        if (skyTop == null) {
+            skyTop = sheet.getPixelReader().getColor(SKY_W / 2, 0);
+            skyBottom = sheet.getPixelReader().getColor(SKY_W / 2, SKY_H - 1);
+        }
+        g.setFill(skyTop);
+        g.fillRect(0, 0, w, top + 1);
+        g.setFill(skyBottom);
+        g.fillRect(0, top + SKY_H * k - 1, w, h);
         g.setImageSmoothing(false);
-        g.drawImage(sheet, sx, sy, SKY_W, SKY_H, (w - SKY_W * k) / 2, (h - SKY_H * k) / 2, SKY_W * k, SKY_H * k);
+        g.drawImage(sheet, sx, sy, SKY_W, SKY_H, (w - SKY_W * k) / 2, top, SKY_W * k, SKY_H * k);
         double fade = 1 - Math.min(1, (now - endingAt) / (SKY_FADE_MS * 1e6));
         if (fade > 0) {
             g.setFill(Color.rgb(255, 255, 255, fade));
