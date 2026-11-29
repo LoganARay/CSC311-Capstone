@@ -87,6 +87,14 @@ public class BlackJackController {
     private static final int CANDLE_SIZE = 64;
     private static final long CANDLE_FRAME_MS = 120;
     private static final long CHEST_FRAME_MS = 60;
+    // the ending when you lose all your chips (times in ms)
+    private static final long ENDING_LINE_MS = 1800;   // each of the dealer's two lines
+    private static final long ENDING_HANDS_MS = 2600;  // the hands reaching toward you
+    private static final long ENDING_STATIC_MS = 2500; // static at full strength
+    private static final int GRAVE_W = 456;            // one frame of graveyard.png
+    private static final int GRAVE_FRAMES = 8;
+    private static final long GRAVE_FRAME_MS = 80;
+
     /** How far from the top the mode, round and bet buttons sit (full-size pixels). */
     private static final double TOP_Y = 12;
     /** The chest's 48x48 frames are drawn this many times bigger. */
@@ -171,7 +179,9 @@ public class BlackJackController {
     private final List<ShownCard> playerShown = new ArrayList<>();
     private long nextDealAt;          // nanoTime the next card may start sliding
     private long shotClockDeadline;   // Speed mode (0 = not running)
-    private boolean gameOverStaticDone;
+    private boolean gameOverStaticDone;   // the losing ending has started for this game
+    private Ending ending = Ending.NONE;
+    private long endingAt;                // nanoTime the current part of the ending started
     private final List<String[]> barButtons = new ArrayList<>();   // {id, label} along the bottom
     private int barSelected;          // which of them arrows/WASD have picked
     private double betX = Double.NaN; // where the bet's button is now (it glides to its spot)
@@ -231,6 +241,9 @@ public class BlackJackController {
         canvas.setOnMouseMoved(this::onMouseMoved);
         canvas.setOnMouseClicked(this::onMouseClicked);
         canvas.setOnMousePressed(e -> {
+            if (ending != Ending.NONE) {
+                return;
+            }
             double[] lower = buttons.get("lower");
             if (e.getButton() == MouseButton.SECONDARY
                     || (!menuOpen && lower != null && inside(lower, e.getX(), e.getY()))) {
@@ -445,6 +458,12 @@ public class BlackJackController {
 
     private void onKey(KeyEvent e) {
         e.consume();
+        if (ending != Ending.NONE) {
+            if (e.getCode() == KeyCode.ENTER || e.getCode() == KeyCode.SPACE) {
+                leaveGraveyard();
+            }
+            return;                     // no menu, no way out but NEW GAME
+        }
         if (e.getCode() == KeyCode.SHIFT) {
             lowerHeld = true;
             return;
@@ -523,6 +542,13 @@ public class BlackJackController {
         if (e.getButton() == MouseButton.SECONDARY || tv.isStaticRunning()) {
             return;
         }
+        if (ending != Ending.NONE) {
+            double[] restart = buttons.get("restart");
+            if (restart != null && inside(restart, e.getX(), e.getY())) {
+                leaveGraveyard();
+            }
+            return;
+        }
         if (menuOpen) {
             for (int i = 0; i < choiceBoxes.size() && i < choices.size(); i++) {
                 if (inside(choiceBoxes.get(i), e.getX(), e.getY())) {
@@ -587,13 +613,111 @@ public class BlackJackController {
         g.fillRect(0, 0, canvas.getWidth(), canvas.getHeight());
         g.drawImage(lit, 0, 0, lw * PIXEL_SIZE, lh * PIXEL_SIZE);
 
-        drawGlows(g, now, flicker);     // the candle flame, the dealer's eyes and the dust glow over the darkness
+        drawGlows(g, now, flicker);     // the candle's glow and the embers, over the darkness
         buttons.clear();
-        if (menuOpen) {
+        if (ending == Ending.GRAVEYARD) {
+            drawGraveyard(g, now);
+        } else if (ending != Ending.NONE) {
+            drawEndingText(g, now);
+        } else if (menuOpen) {
             drawMenu(g);
         } else {
             drawTableText(g, now);
         }
+        runEnding(now);
+    }
+
+    // ------------------------------------------------------------------ losing everything
+
+    /**
+     * When you run out of chips (in any mode): the dealer says "No more chips." then "You lose.",
+     * hands reach out of the darkness toward you, the TV fills with static, and you're left
+     * in a graveyard until you press NEW GAME.
+     */
+    private enum Ending { NONE, TALKING, HANDS, STATIC, GRAVEYARD }
+
+    private void runEnding(long now) {
+        if (ending == Ending.NONE && !menuOpen && !dealing(now) && game.state() == State.GAME_OVER
+                && !gameOverStaticDone) {
+            gameOverStaticDone = true;
+            ending = Ending.TALKING;
+            endingAt = now;
+            lowerHeld = false;
+            setChest(false);
+        }
+        long ms = (now - endingAt) / 1_000_000L;
+        if (ending == Ending.TALKING && ms >= 2 * ENDING_LINE_MS) {
+            ending = Ending.HANDS;
+            endingAt = now;
+        } else if (ending == Ending.HANDS && ms >= ENDING_HANDS_MS) {
+            ending = Ending.STATIC;
+            endingAt = now;
+            tv.staticBurst(300, ENDING_STATIC_MS, 600, () -> ending = Ending.GRAVEYARD, null);
+        }
+    }
+
+    /** What the dealer says as you lose: one line, then the other. */
+    private void drawEndingText(GraphicsContext g, long now) {
+        if (ending != Ending.TALKING) {
+            return;
+        }
+        long ms = (now - endingAt) / 1_000_000L;
+        String line = ms < ENDING_LINE_MS ? "No more chips." : "You lose.";
+        g.setFont(pixelFont(24));
+        g.setTextAlign(TextAlignment.CENTER);
+        double shake = Math.random() < 0.2 ? PIXEL_SIZE : 0;     // his voice trembles
+        shadow(g, line, canvas.getWidth() / 2 + shake, (dealerY() + 64) * PIXEL_SIZE, BLOOD);
+    }
+
+    /**
+     * Two hands reaching out of the darkness behind the table toward you, growing as they come.
+     * They're drawn before the lighting, so they start in the dark and come into the light.
+     */
+    private void drawReachingHands(GraphicsContext g, long now) {
+        double p = ending == Ending.HANDS
+                ? Math.min(1, (now - endingAt) / (ENDING_HANDS_MS * 1e6)) : 1;
+        double ease = p * p * (3 - 2 * p);
+        Image hand = image("props/hand.png");
+        for (int side = -1; side <= 1; side += 2) {
+            double x = lw / 2.0 + side * (30 + 100 * ease) + Math.sin(now / 9e7 + side) * 1.5;   // trembling
+            double y = horizon - 30 + (lh - 80 - horizon + 30) * ease;
+            double size = 0.5 + 1.5 * ease;
+            g.save();
+            g.translate(x, y);
+            g.rotate(180);                                 // fingers pointing toward you
+            g.scale(side < 0 ? -size : size, size);        // the left hand is mirrored
+            g.drawImage(hand, -hand.getWidth() / 2, -hand.getHeight() / 2);
+            g.restore();
+        }
+    }
+
+    /** The graveyard (8 frames side by side in graveyard.png), filling the screen, and NEW GAME. */
+    private void drawGraveyard(GraphicsContext g, long now) {
+        Image sheet = image("graveyard.png");
+        double fw = GRAVE_W;
+        double fh = sheet.getHeight();
+        int frame = (int) (now / (GRAVE_FRAME_MS * 1_000_000L) % GRAVE_FRAMES);
+        double w = canvas.getWidth();
+        double h = canvas.getHeight();
+        double k = Math.max(w / fw, h / fh);               // cover the whole screen
+        g.setImageSmoothing(false);
+        g.drawImage(sheet, frame * fw, 0, fw, fh, (w - fw * k) / 2, (h - fh * k) / 2, fw * k, fh * k);
+
+        String label = "NEW GAME";
+        double bw = fancyWidth(label);
+        double[] box = fancyButton(g, label, w - 12 - bw, h - 18 - 19 * 2, 2, CREAM);
+        buttons.put("restart", box);
+    }
+
+    /** NEW GAME in the graveyard: static, and you're back at the table with fresh chips. */
+    private void leaveGraveyard() {
+        if (ending != Ending.GRAVEYARD || tv.isStaticRunning()) {
+            return;
+        }
+        tv.staticBurst(200, 400, 600, () -> {
+            ending = Ending.NONE;
+            newGame(mode);
+        }, null);
     }
 
     // ---- layout (low-resolution pixels)
@@ -777,6 +901,9 @@ public class BlackJackController {
         drawChest(g, now);
         drawCountPlaques(g, now);
         drawHeldCards(g, now);
+        if (ending == Ending.HANDS || ending == Ending.STATIC) {
+            drawReachingHands(g, now);
+        }
     }
 
     /**
@@ -1040,12 +1167,6 @@ public class BlackJackController {
             if (quip != null) {
                 double shake = Math.random() < 0.15 ? s : 0;   // his voice trembles
                 shadow(g, quip, w / 2 + shake, (dealerY() + 64) * s, Color.web("#d8b48a"));
-            }
-            if (!gameOverStaticDone && game.isGameFinished()) {
-                gameOverStaticDone = true;
-                if (game.state() == State.GAME_OVER) {
-                    tv.staticBurst(300, 500, 900, null, null);   // broke: the TV fuzzes out
-                }
             }
         } else if (landed && game.state() == State.BETTING) {
             g.setFont(pixelFont(24));
