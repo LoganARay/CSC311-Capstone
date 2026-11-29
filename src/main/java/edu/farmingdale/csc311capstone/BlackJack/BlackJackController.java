@@ -94,6 +94,7 @@ public class BlackJackController {
     private static final long ENDING_SLAM_MS = 2200;   // the slam, start to static
     private static final long SLAM_RAISE_MS = 800;     // his hand rising out of the dark
     private static final long SLAM_DROP_MS = 140;      // ...and coming down
+    private static final double MASK_RISE = 14;        // how far the mask rises before the slam (low-res pixels)
     private static final double SLAM_LIFT = 70;        // how high it rises above your hand (low-res pixels)
     private static final long SHAKE_MS = 350;          // the screen shakes when it hits
     private static final double MUSIC_VOLUME = 0.45;
@@ -198,6 +199,7 @@ public class BlackJackController {
     private Ending ending = Ending.NONE;
     private long endingAt;                // nanoTime the current part of the ending started
     private boolean slamDone;             // his hand has hit the table
+    private long maskRiseFrom;            // nanoTime the mask starts rising up
     private long shakeUntil;              // nanoTime the screen stops shaking
     private AudioClip slamSound;
     private AudioClip beepSound;          // hovering, moving the selection, selecting
@@ -706,6 +708,7 @@ public class BlackJackController {
             gameOverStaticDone = true;
             ending = Ending.TALKING;
             endingAt = now;
+            maskRiseFrom = now + ENDING_LINE_MS * 1_000_000L;   // he starts rising on "You lose."
             lowerHeld = false;
             setChest(false);
         }
@@ -1099,12 +1102,25 @@ public class BlackJackController {
                 && y >= (chestBase() - 28 * k) * s && y <= chestBase() * s;
     }
 
-    /** The dealer's mask. He breathes: it rises and sinks slowly (the light stays put, so it moves through it). */
+    /**
+     * The dealer's mask. He breathes: it rises and sinks slowly. When you've lost everything he
+     * slowly rises up a little before his hand comes down. The light stays where it is, so the
+     * mask moves through it (a bit darker as it rises away from the fire).
+     */
     private void drawMask(GraphicsContext g, long now) {
         Image mask = image("props/mask.png");
         double breath = Math.sin(now / 1e9 * 2 * Math.PI / BREATH_SECONDS);
         g.drawImage(mask, Math.round(lw / 2.0 - mask.getWidth() / 2),
-                horizon + 6 - mask.getHeight() + Math.round(breath * BREATH_PIXELS));
+                horizon + 6 - mask.getHeight() + Math.round(breath * BREATH_PIXELS - maskRise(now)));
+    }
+
+    /** How far the mask has risen (low-res pixels): 0 normally, up to MASK_RISE once you've lost. */
+    private double maskRise(long now) {
+        if (ending == Ending.NONE || now < maskRiseFrom) {
+            return 0;
+        }
+        double p = Math.min(1, (now - maskRiseFrom) / ((ENDING_LINE_MS + SLAM_RAISE_MS) * 1e6));
+        return MASK_RISE * p * p * (3 - 2 * p);
     }
 
     /** Draws a picture standing on the table: bottom-centered at (x, y), this many pixels tall. */
