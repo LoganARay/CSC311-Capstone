@@ -44,6 +44,40 @@ The rest are from [Pixabay](https://pixabay.com) under the Pixabay Content Licen
 | `door-creak.mp3` | Reaching the black market door | DRAGON-STUDIO | 472357 |
 
 
+## Blackjack
+
+Played inside the same TV as Snake, so it also uses the TV picture (`SnakeGraphics/tv.png`), the static sound (`SnakeSounds/static.mp3`) and the Press Start 2P font credited above.
+
+| Asset | Author | Source | License |
+|---|---|---|---|
+| Card faces and backs (`BlackJackGraphics/cards/`) | jfredd | ["Pixel Cards" on itch.io](https://jfredd.itch.io/pixel-cards) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain) |
+| Card sounds (`BlackJackSounds/card-1.wav` … `card-7.wav`): split into seven single snaps, converted to WAV, padded with a little silence and evened out in volume | freesound_community | [Pixabay](https://pixabay.com/users/freesound_community-46691455/), "sd card sounds", ID 38745 | Pixabay Content License (free to use, credit not required) |
+| Candle, 6-frame flame (`BlackJackGraphics/props/candle.png`) | tapatilorenzo | ["Animated candle" on OpenGameArt](https://opengameart.org/content/animated-candle) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Bottles (`props/bottle-1.png`, `bottle-2.png`): two bottles cut from the sheet and shrunk to pixel art | varkalandar | ["Isometric potion bottles" on OpenGameArt](https://opengameart.org/content/isometric-potion-bottles) | TODO: check the license on the page |
+| Dealer's mask (`props/mask.png`): first frame of the GIF | Charlie, from StumpyStrust's "Creepy Thing" | ["Animated Creepy Thing" on OpenGameArt](https://opengameart.org/content/animated-creepy-thing) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Skull (`props/skull.png`), drawn twice its size | TODO: author | [itch.io free skull assets](https://itch.io/game-assets/free/tag-skull) (TODO: link to the exact asset page) | TODO: check the license on the page |
+| Hand lying on the table (`props/hand.png`, flipped and shrunk to pixel art; `props/hand-black.png` is the same hand in black, used for the dealer's slam) and your thumb (`props/thumb.png`, cropped from the same photo) | Ragnar Random | ["Fantasy FPS Hands" on OpenGameArt](https://opengameart.org/content/fantasy-fps-hands) | CC0 (TODO: confirm on the page) |
+| Chest (`props/chest.png`): "wooden-chest_48px_scroller_outline_lit" sheet | Frakassets | ["Free Wooden Chest" on itch.io](https://frakassets.itch.io/free-wooden-chest) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): credit "Frakassets" |
+| Buttons and count plaques (`BlackJackGraphics/ui/buttons.png`): three buttons cut from the tilesheet (normal, hover, selected) | Hypnobius | ["Dark Ages UI" on itch.io](https://hypnobius.itch.io/dark-ages-ui) | Free for personal and commercial projects, editing allowed, credit appreciated; no reselling or redistributing the pack, no NFTs or AI training. Only the three buttons we use are included, not the pack. |
+| Graveyard shown when you lose all your chips (`BlackJackGraphics/graveyard.png`, the 8 GIF frames side by side) | TODO: the original artist | Found on Pinterest ([board](https://se.pinterest.com/bokunounashi/)) | TODO: unknown. A Pinterest pin is usually a repost, not a license; find the original artist and check their terms |
+| Slam when you lose (`BlackJackSounds/slam.wav`): the first hit only, cut out, faded and padded | freesound_community | "Hit on table", Pixabay ID 43639 ([profile](https://pixabay.com/users/freesound_community-46691455/)) | Pixabay Content License (free to use, credit not required) |
+| Graveyard music (`BlackJackSounds/music-game-over.mp3`), loops | Universfield | "Dark Music Box Tension 30s", Pixabay ID 476685 ([profile](https://pixabay.com/users/universfield-28281460/)) | Pixabay Content License (free to use, credit not required) |
+| Table music, played in order and looped. All re-encoded to 96 kbps mono to keep the project small. Music 1 (`music-1.mp3`) | Universfield | "Horror Background Atmosphere 025", Pixabay ID 499631 | Pixabay Content License (free to use, credit not required) |
+| Table music 2 (`music-2.mp3`) | Universfield | "Horror Background Atmosphere 06", Pixabay ID 199279 | Pixabay Content License (free to use, credit not required) |
+| Table music 3 (`music-3.mp3`) | freesound_community | "Halloween Creepy Music Bed", Pixabay ID 25814 | Pixabay Content License (free to use, credit not required) |
+| Table music 4 (`music-4.mp3`) | freesound_community | "Creepy Antique German Music Box", Pixabay ID 56976 | Pixabay Content License (free to use, credit not required) |
+| Table music 5 (`music-5.mp3`) | Universfield | "Eerie Suspense Atmosphere", Pixabay ID 345816 | Pixabay Content License (free to use, credit not required) |
+| Menu beep (`BlackJackSounds/beep.wav`): hovering, moving the selection and selecting | liecio | "Menu Beep Short Tone B", Pixabay ID 533775 ([profile](https://pixabay.com/users/liecio-3298866/)) | Pixabay Content License (free to use, credit not required) |
+| Cloth rustle when you lower and raise your hand (`BlackJackSounds/cloth-down.wav`, `cloth-up.wav`): two grabs cut from the recording | soundque | "Cloth Grab Foley", Pixabay ID 445581 ([profile](https://pixabay.com/users/soundque-53414282/)) | Pixabay Content License (free to use, credit not required) |
+| Candle blown out when you win Survival (`BlackJackSounds/candle-out.wav`): one blow cut from the recording | freesound_community | "Man Blowing Candle Out", Pixabay ID 102026 | Pixabay Content License (free to use, credit not required) |
+| Door unlocking and opening (`BlackJackSounds/door-open.wav`) | Dragon Studio | "Heavy Door Unlocking", Pixabay ID 515258 ([profile](https://pixabay.com/users/dragon-studio-38165424/)) | Pixabay Content License (free to use, credit not required) |
+| Door that opens when you win Survival (`props/door.png`: the first door's 4 opening frames, shrunk to pixel art; `props/door-light.png`: the light inside it, made from the open frame) | JitsuKoan | ["Demon Door" on itch.io](https://jitsukoan.itch.io/demon-door) | Free download; TODO: confirm the terms on the itch.io page |
+| Night sky after you walk through the door (`BlackJackGraphics/night-sky.png`: the GIF's 107 frames at half size, played 2.5x slower) | TODO: the original artist | Found on Pinterest ([pin](https://www.pinterest.com/pin/173107179424812847/)) | TODO: unknown. A Pinterest pin is usually a repost, not a license; find the original artist and check their terms |
+| Table, the dealer's mat, your palm behind the cards (drawn in code) | Made for this project | — | — |
+
+The look (dark cabin, candlelight, hooded dealer) is inspired by the game *Inscryption*; nothing from that game is used.
+
+
 ## Pong
 
 The neon court, paddles, ball, particles and interface are original JavaFX drawings made for this project. All eight cues in `PongSounds/` are original, mathematically synthesized sine-wave melodies and effects made for this project. No third-party game artwork or audio is used.
