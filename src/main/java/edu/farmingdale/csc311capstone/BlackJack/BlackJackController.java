@@ -134,6 +134,9 @@ public class BlackJackController {
     private static final int SKY_FRAMES = 107;
     private static final long SKY_FRAME_MS = 75;       // the GIF was 30 ms a frame: this is 2.5 times slower
     private static final double CLOTH_VOLUME = 0.8;
+    private static final double LETTER_MS = 55;        // the dealer's words appear a letter every this long...
+    private static final double PUNCTUATION_PAUSE_MS = 220;   // ...pausing a little after . , ! ?
+    private static final double VOICE_VOLUME = 0.6;
     private static final int CHEAT_PRESSES = 5;        // testing: press I this many times...
     private static final long CHEAT_WINDOW_MS = 2000;  // ...within this long, for an instant win
     private static final long GRAVE_FRAME_MS = 80;
@@ -235,13 +238,18 @@ public class BlackJackController {
     private AudioClip clothUp;            // raising it again
     private AudioClip candleOutSound;     // the dealer blowing the candle out
     private AudioClip doorSound;          // the door unlocking and opening
+    private AudioClip voiceSound;         // the dealer's voice, a blip per letter
+    private String speechId = "";         // the line he's saying now
+    private long speechStart;             // nanoTime he started saying it
+    private int speechShown;              // how many of its letters are showing
     private boolean doorSoundPlayed;
     private boolean iDown;
     private Color skyTop;             // colors just above and below the night sky picture
     private Color skyBottom;
     private final java.util.ArrayDeque<Long> cheatPresses = new java.util.ArrayDeque<>();   // recent I presses
     private boolean restartHovered;       // the mouse is on NEW GAME in the graveyard
-    private MediaPlayer music;            // the music playing now
+    private MediaPlayer tableMusic;       // the table's music (paused during an ending)
+    private MediaPlayer endMusic;         // the graveyard / night sky music
     private int track;                    // which of the table's tracks it is (0-4)
     private final List<String[]> barButtons = new ArrayList<>();   // {id, label} along the bottom
     private int barSelected;          // which of them arrows/WASD have picked
@@ -781,6 +789,7 @@ public class BlackJackController {
                 && !gameOverStaticDone) {
             gameOverStaticDone = true;
             ending = Ending.TALKING;
+            pauseTableMusic();
             endingAt = now;
             maskRiseFrom = now + ENDING_LINE_MS * 1_000_000L;   // he starts rising on "You lose."
             lowerHeld = false;
@@ -798,7 +807,6 @@ public class BlackJackController {
             slamDone = false;
         } else if (ending == Ending.SLAM && !slamDone && ms >= SLAM_RAISE_MS + SLAM_DROP_MS) {
             slamDone = true;                              // it hits the table
-            stopMusic();
             if (slamSound != null) {
                 slamSound.play(1.0);
             }
@@ -827,7 +835,6 @@ public class BlackJackController {
         if (ending == Ending.WIN_TALKING && ms >= winTalkMs()) {
             ending = Ending.CANDLE_OUT;
             endingAt = now;
-            stopMusic();
             if (candleOutSound != null) {
                 candleOutSound.play(1.0);
             }
@@ -855,6 +862,7 @@ public class BlackJackController {
 
     private void startWinEnding(long now) {
         gameOverStaticDone = true;
+        pauseTableMusic();
         ending = Ending.WIN_TALKING;
         endingAt = now;
         lowerHeld = false;
@@ -899,7 +907,7 @@ public class BlackJackController {
         g.setFont(pixelFont(last ? 40 : 24));
         g.setTextAlign(TextAlignment.CENTER);
         double shake = last ? (Math.random() * 2 - 1) * 3 * PIXEL_SIZE : (Math.random() < 0.2 ? PIXEL_SIZE : 0);
-        shadow(g, WIN_LINES[line], canvas.getWidth() / 2 + shake, (dealerY() + 64) * PIXEL_SIZE, BLOOD);
+        speak(g, "win" + line, WIN_LINES[line], canvas.getWidth() / 2 + shake, (dealerY() + 64) * PIXEL_SIZE, BLOOD);
     }
 
     /** How bright the candle is: 1 normally; once he blows it out it gutters and dies. */
@@ -1053,7 +1061,7 @@ public class BlackJackController {
         g.setFont(pixelFont(24));
         g.setTextAlign(TextAlignment.CENTER);
         double shake = Math.random() < 0.2 ? PIXEL_SIZE : 0;     // his voice trembles
-        shadow(g, line, canvas.getWidth() / 2 + shake, (dealerY() + 64) * PIXEL_SIZE, BLOOD);
+        speak(g, "lose" + line, line, canvas.getWidth() / 2 + shake, (dealerY() + 64) * PIXEL_SIZE, BLOOD);
     }
 
     /**
@@ -1189,7 +1197,8 @@ public class BlackJackController {
         tv.staticBurst(200, 400, 600, () -> {
             ending = Ending.NONE;
             newGame(mode);
-            playGameMusic(track + 1);
+            stopEndMusic();
+            resumeTableMusic();
         }, null);
     }
 
@@ -1682,7 +1691,9 @@ public class BlackJackController {
             String quip = dealerLine();
             if (quip != null) {
                 double shake = Math.random() < 0.15 ? s : 0;   // his voice trembles
-                shadow(g, quip, w / 2 + shake, (dealerY() + 64) * s, Color.web("#d8b48a"));
+                g.setFont(pixelFont(16));
+                speak(g, "quip" + game.roundsCompleted() + game.state(), quip, w / 2 + shake,
+                        (dealerY() + 64) * s, Color.web("#d8b48a"));
             }
         } else if (landed && game.state() == State.BETTING) {
             g.setFont(pixelFont(24));
@@ -2008,6 +2019,7 @@ public class BlackJackController {
         clothUp = clip("cloth-up.wav");
         candleOutSound = clip("candle-out.wav");
         doorSound = clip("door-open.wav");
+        voiceSound = clip("voice.wav");
         URL beep = BlackJackController.class.getResource(SOUNDS + "beep.wav");
         if (beep != null) {
             try {
@@ -2031,32 +2043,61 @@ public class BlackJackController {
      * See CREDITS.md for who made each one.
      */
     private void playGameMusic(int which) {
-        stopMusic();
+        if (tableMusic != null) {
+            tableMusic.stop();
+            tableMusic.dispose();
+        }
         track = Math.floorMod(which, MUSIC_TRACKS);
-        music = musicPlayer("music-" + (track + 1) + ".mp3");
-        if (music != null) {
-            music.setVolume(MUSIC_VOLUME);
-            music.setOnEndOfMedia(() -> playGameMusic(track + 1));
-            music.play();
+        tableMusic = musicPlayer("music-" + (track + 1) + ".mp3");
+        if (tableMusic != null) {
+            tableMusic.setVolume(MUSIC_VOLUME);
+            tableMusic.setOnEndOfMedia(() -> playGameMusic(track + 1));
+            tableMusic.play();
         }
     }
 
-    /** The graveyard's music, looping until you press NEW GAME. */
+    /** When you lose or win, the table's music stops where it is... */
+    private void pauseTableMusic() {
+        if (tableMusic != null) {
+            tableMusic.pause();
+        }
+    }
+
+    /** ...and carries on from there when you start a new game. */
+    private void resumeTableMusic() {
+        if (tableMusic != null) {
+            tableMusic.play();
+        } else {
+            playGameMusic(track);
+        }
+    }
+
+    /** The end screens' music (graveyard or night sky), looping until you press NEW GAME. */
     private void playGameOverMusic() {
-        stopMusic();
-        music = musicPlayer("music-game-over.mp3");
-        if (music != null) {
-            music.setVolume(MUSIC_VOLUME);
-            music.setCycleCount(MediaPlayer.INDEFINITE);
-            music.play();
+        stopEndMusic();
+        endMusic = musicPlayer("music-game-over.mp3");
+        if (endMusic != null) {
+            endMusic.setVolume(MUSIC_VOLUME);
+            endMusic.setCycleCount(MediaPlayer.INDEFINITE);
+            endMusic.play();
         }
     }
 
+    private void stopEndMusic() {
+        if (endMusic != null) {
+            endMusic.stop();
+            endMusic.dispose();
+            endMusic = null;
+        }
+    }
+
+    /** Stops all music (leaving Blackjack). */
     private void stopMusic() {
-        if (music != null) {
-            music.stop();
-            music.dispose();
-            music = null;
+        stopEndMusic();
+        if (tableMusic != null) {
+            tableMusic.stop();
+            tableMusic.dispose();
+            tableMusic = null;
         }
     }
 
@@ -2085,6 +2126,45 @@ public class BlackJackController {
             System.err.println("Couldn't load " + name + ": " + e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * The dealer talking, like in Undertale: his words appear left to right, a letter at a time,
+     * with a short pause after punctuation, and a voice blip (gastervoice on Pixabay) for each
+     * letter. The line stays where its full width would be, so it doesn't slide as it grows.
+     * id says which line this is, so the same words said again later start over.
+     * Uses the font that's already set.
+     */
+    private void speak(GraphicsContext g, String id, String text, double centerX, double y, Color color) {
+        long now = System.nanoTime();
+        if (!id.equals(speechId)) {
+            speechId = id;
+            speechStart = now;
+            speechShown = 0;
+        }
+        double elapsed = (now - speechStart) / 1e6;
+        int shown = 0;
+        double t = 0;
+        while (shown < text.length() && t <= elapsed) {
+            char c = text.charAt(shown);
+            t += LETTER_MS + (".,!?".indexOf(c) >= 0 && shown < text.length() - 1 ? PUNCTUATION_PAUSE_MS : 0);
+            shown++;
+        }
+        boolean newLetter = false;
+        for (int i = speechShown; i < shown; i++) {
+            if (Character.isLetterOrDigit(text.charAt(i))) {
+                newLetter = true;
+            }
+        }
+        if (newLetter && voiceSound != null) {
+            voiceSound.play(VOICE_VOLUME);              // one blip per frame, however many letters appeared
+        }
+        speechShown = shown;
+        Font font = g.getFont();
+        double left = centerX - textWidth(text, font) / 2;
+        g.setTextAlign(TextAlignment.LEFT);
+        shadow(g, text.substring(0, shown), left, y, color);
+        g.setTextAlign(TextAlignment.CENTER);
     }
 
     /** The menu beep (liecio on Pixabay), for hovering, moving the selection and selecting. */
