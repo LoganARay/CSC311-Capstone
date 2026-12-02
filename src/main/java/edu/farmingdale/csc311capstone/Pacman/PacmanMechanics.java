@@ -1,5 +1,6 @@
 package edu.farmingdale.csc311capstone.Pacman;
 
+import static edu.farmingdale.csc311capstone.Pacman.PacmanMaze.DIRECTIONS;
 import static edu.farmingdale.csc311capstone.Pacman.PacmanMode.*;
 
 import java.util.*;
@@ -58,45 +59,11 @@ public class PacmanMechanics {
 
     public record Cell(int row, int col) {}
 
-    private static final Direction[] DIRECTIONS = {
-        Direction.UP, Direction.LEFT, Direction.DOWN, Direction.RIGHT
-    };
-    // Original maze retained; row seven now has a horizontal wrap tunnel.
-    private static final String[] MAZE_LAYOUT = {
-        "#################",
-        "#P..............#",
-        "#.###.###.###.#.#",
-        "#...............#",
-        "###.###.#.###.###",
-        "#.....#...#.....#",
-        "#.###.#.#.#.###.#",
-        "......#...#......",
-        "###.###.#.###.###",
-        "#...............#",
-        "#.###.###.###.#.#",
-        "#...............#",
-        "#################"
-    };
-    private static final Cell[] GHOST_STARTS = {
-        new Cell(5, 7), new Cell(5, 8), new Cell(5, 9), new Cell(7, 8)
-    };
-    private static final Cell[] POWERS = {
-        new Cell(1, 5), new Cell(3, 15), new Cell(11, 1), new Cell(11, 15)
-    };
-    private static final Cell[] CORNERS = {
-        new Cell(1, 15), new Cell(1, 1), new Cell(11, 15), new Cell(11, 1)
-    };
-    private static final Cell FRUIT_CELL = new Cell(9, 8);
-
     private static final class Actor {
         int row, col, toRow, toCol;
         double progress;
         boolean moving;
         Direction direction = Direction.NONE;
-
-        Actor(Cell cell) {
-            reset(cell);
-        }
 
         void reset(Cell cell) {
             row = toRow = cell.row;
@@ -129,10 +96,10 @@ public class PacmanMechanics {
             return row + (toRow - row) * progress;
         }
 
-        double x(int columns) {
-            int dx = toCol - col;
-            if (Math.abs(dx) > 1) dx = dx > 0 ? -1 : 1;
-            return col + dx * progress;
+        double x() {
+            int delta = toCol - col;
+            if (Math.abs(delta) > 1) delta = -Integer.signum(delta); // One step through a side tunnel.
+            return col + delta * progress;
         }
     }
 
@@ -142,14 +109,15 @@ public class PacmanMechanics {
         GhostState state = GhostState.SCATTER;
         double release;
 
-        Ghost(Cell cell, Personality personality) {
-            actor = new Actor(cell);
+        Ghost(Personality personality) {
+            actor = new Actor();
             this.personality = personality;
         }
     }
 
-    private final char[][] maze = new char[MAZE_LAYOUT.length][MAZE_LAYOUT[0].length()];
-    private final Actor player = new Actor(new Cell(1, 1));
+    private PacmanMaze layout;
+    private char[][] maze;
+    private final Actor player = new Actor();
     private final Ghost[] ghosts = new Ghost[4];
     private final Random random;
     private final PacmanMode mode;
@@ -180,22 +148,9 @@ public class PacmanMechanics {
     public PacmanMechanics(PacmanMode mode, long seed) {
         this.mode = Objects.requireNonNull(mode);
         random = new Random(seed);
-        for (int i = 0; i < 4; i++) ghosts[i] = new Ghost(GHOST_STARTS[i], Personality.values()[i]);
-        for (String row : MAZE_LAYOUT)
-            if (row.length() != getColumns())
-                throw new IllegalArgumentException("Invalid maze width");
+        for (Personality personality : Personality.values())
+            ghosts[personality.ordinal()] = new Ghost(personality);
         resetGame();
-        validateMaze();
-    }
-
-    private void validateMaze() {
-        int[][] distance = distancesTo(player.cell());
-        for (int r = 0; r < getRows(); r++)
-            for (int c = 0; c < getColumns(); c++)
-                if (!isWall(r, c) && distance[r][c] == Integer.MAX_VALUE)
-                    throw new IllegalStateException("Unreachable maze tile");
-        for (Cell cell : GHOST_STARTS)
-            if (isWall(cell.row, cell.col)) throw new IllegalStateException("Invalid ghost spawn");
     }
 
     public void queueDirection(Direction direction) {
@@ -293,7 +248,7 @@ public class PacmanMechanics {
     public boolean movePlayer(int rowChange, int colChange) {
         if (state != State.PLAYING || player.moving) return false;
         Direction d =
-                Arrays.stream(DIRECTIONS)
+                DIRECTIONS.stream()
                         .filter(v -> v.row == rowChange && v.col == colChange)
                         .findFirst()
                         .orElse(Direction.NONE);
@@ -318,9 +273,10 @@ public class PacmanMechanics {
                 captureChain = 0;
                 frightened = getFrightenedDuration();
                 emit(Event.POWER);
-                for (int i = 0; i < POWERS.length; i++)
-                    if (POWERS[i].equals(player.cell()))
-                        powerRecharge[i] = CHALLENGE_RECHARGE_SECONDS;
+                if (mode == GHOST_CHALLENGE) {
+                    int index = layout.powerPellets().indexOf(player.cell());
+                    powerRecharge[index] = CHALLENGE_RECHARGE_SECONDS;
+                }
                 updateGhostStates();
             } else {
                 score += PELLET_POINTS;
@@ -331,7 +287,7 @@ public class PacmanMechanics {
                 fruitTime = FRUIT_SECONDS;
             }
         }
-        if (fruitTime > 0 && player.cell().equals(FRUIT_CELL)) {
+        if (fruitTime > 0 && player.cell().equals(layout.fruit())) {
             score += FRUIT_POINTS * level;
             fruitTime = 0;
             emit(Event.FRUIT);
@@ -348,11 +304,11 @@ public class PacmanMechanics {
 
     private void rechargePowers(double dt) {
         if (mode != GHOST_CHALLENGE) return;
-        for (int i = 0; i < POWERS.length; i++)
+        for (int i = 0; i < powerRecharge.length; i++)
             if (powerRecharge[i] > 0) {
                 powerRecharge[i] -= dt;
                 if (powerRecharge[i] <= 0) {
-                    Cell p = POWERS[i];
+                    Cell p = layout.powerPellets().get(i);
                     if (maze[p.row][p.col] == EMPTY) {
                         maze[p.row][p.col] = POWER;
                         remainingPellets++;
@@ -378,22 +334,22 @@ public class PacmanMechanics {
         double travel = dt * speed;
         while (travel > 1e-10) {
             if (!a.moving) {
-                if (ghost.state == GhostState.RETURNING && a.cell().equals(GHOST_STARTS[index])) {
+                if (ghost.state == GhostState.RETURNING && a.cell().equals(layout.ghostStarts().get(index))) {
                     ghost.state = normalGhostState();
                     ghost.release = 1.2;
                     return;
                 }
                 Cell target =
                         ghost.state == GhostState.RETURNING
-                                ? GHOST_STARTS[index]
+                                ? layout.ghostStarts().get(index)
                                 : ghost.state == GhostState.SCATTER
-                                        ? CORNERS[index]
+                                        ? layout.scatterTargets().get(index)
                                         : targetFor(index);
                 int[][] distances =
                         distancesTo(ghost.state == GhostState.FRIGHTENED ? player.cell() : target);
                 List<Direction> options = new ArrayList<>();
                 for (Direction d : DIRECTIONS) if (neighbor(a.cell(), d) != null) options.add(d);
-                if (options.size() > 1)
+                if (options.size() > 1 && ghost.state != GhostState.RETURNING)
                     options.removeIf(d -> d.row == -a.direction.row && d.col == -a.direction.col);
                 if (options.isEmpty()) return;
                 if (ghost.state == GhostState.FRIGHTENED) Collections.shuffle(options, random);
@@ -446,13 +402,14 @@ public class PacmanMechanics {
             }
             case CLYDE -> {
                 if (Math.abs(ghost.actor.row - row) + Math.abs(ghost.actor.col - col) < 7)
-                    return CORNERS[3];
+                    return layout.scatterTargets().get(index);
             }
         }
         return nearestWalkable(row, col);
     }
 
     private Cell nearestWalkable(int row, int col) {
+        if (!isWall(row, col)) return new Cell(row, col);
         Cell best = player.cell();
         int distance = Integer.MAX_VALUE;
         for (int r = 0; r < getRows(); r++)
@@ -468,39 +425,26 @@ public class PacmanMechanics {
     }
 
     public int[][] distancesTo(Cell target) {
-        target = nearestWalkable(target.row, target.col);
-        int[][] distance = new int[getRows()][getColumns()];
-        for (int[] row : distance) Arrays.fill(row, Integer.MAX_VALUE);
-        Queue<Cell> queue = new ArrayDeque<>();
-        distance[target.row][target.col] = 0;
-        queue.add(target);
-        while (!queue.isEmpty()) {
-            Cell current = queue.remove();
-            for (Direction d : DIRECTIONS) {
-                Cell n = neighbor(current, d);
-                if (n != null && distance[n.row][n.col] == Integer.MAX_VALUE) {
-                    distance[n.row][n.col] = distance[current.row][current.col] + 1;
-                    queue.add(n);
-                }
-            }
-        }
-        return distance;
+        return layout.distancesTo(nearestWalkable(target.row, target.col));
     }
 
     public Cell neighbor(Cell cell, Direction direction) {
-        if (direction == Direction.NONE) return null;
-        int row = cell.row + direction.row, col = cell.col + direction.col;
-        if (row == 7 && (col < 0 || col >= getColumns())) col = Math.floorMod(col, getColumns());
-        return isWall(row, col) ? null : new Cell(row, col);
+        return layout.neighbor(cell, direction);
+    }
+
+    public boolean isTunnelRow(int row) {
+        return layout.isTunnelRow(row);
     }
 
     public boolean checkGhostCollision() {
         if (state != State.PLAYING) return false;
         for (Ghost ghost : ghosts) {
             if (ghost.state == GhostState.RETURNING || ghost.release > 0) continue;
-            double dx = Math.abs(player.x(getColumns()) - ghost.actor.x(getColumns()));
-            if (player.row == 7 && ghost.actor.row == 7) dx = Math.min(dx, getColumns() - dx);
-            if (Math.hypot(dx, player.y() - ghost.actor.y()) > .65) continue;
+            double dx = Math.abs(player.x() - ghost.actor.x());
+            double row = player.y(), ghostRow = ghost.actor.y();
+            if (row == ghostRow && row == (int) row && isTunnelRow((int) row))
+                dx = Math.min(dx, Math.abs(getColumns() - dx));
+            if (Math.hypot(dx, row - ghostRow) > .65) continue;
             if (ghost.state == GhostState.FRIGHTENED) {
                 ghost.state = GhostState.RETURNING;
                 score += captureBonus(captureChain++);
@@ -510,7 +454,7 @@ public class PacmanMechanics {
                     finish(PacmanResult.Outcome.CHALLENGE_COMPLETED);
             } else {
                 deathRow = player.y();
-                deathCol = player.x(getColumns());
+                deathCol = player.x();
                 lives--;
                 frightened = 0;
                 emit(Event.LIFE_LOST);
@@ -531,31 +475,22 @@ public class PacmanMechanics {
     }
 
     private void resetPositions() {
-        player.reset(new Cell(1, 1));
+        player.reset(layout.playerStart());
         queued = Direction.NONE;
         for (int i = 0; i < 4; i++) {
-            ghosts[i].actor.reset(GHOST_STARTS[i]);
+            ghosts[i].actor.reset(layout.ghostStarts().get(i));
             ghosts[i].state = GhostState.SCATTER;
             ghosts[i].release = i * .65;
         }
     }
 
     private void buildMaze() {
-        remainingPellets = 0;
-        levelPellets = 0;
-        fruitStage = 0;
-        fruitTime = 0;
-        frightened = 0;
-        captureChain = 0;
+        layout = PacmanMazeCatalog.forLevel(level);
+        maze = layout.newTiles();
+        initialPellets = remainingPellets = layout.pelletCount();
+        levelPellets = fruitStage = captureChain = 0;
+        fruitTime = frightened = 0;
         Arrays.fill(powerRecharge, 0);
-        for (int r = 0; r < getRows(); r++)
-            for (int c = 0; c < getColumns(); c++) {
-                char tile = MAZE_LAYOUT[r].charAt(c);
-                maze[r][c] = tile == 'P' ? EMPTY : tile;
-                if (tile == PELLET) remainingPellets++;
-            }
-        for (Cell p : POWERS) maze[p.row][p.col] = POWER;
-        initialPellets = remainingPellets;
     }
 
     public void resetGame() {
@@ -626,11 +561,7 @@ public class PacmanMechanics {
     }
 
     public boolean isWall(int row, int col) {
-        return row < 0
-                || row >= getRows()
-                || col < 0
-                || col >= getColumns()
-                || maze[row][col] == WALL;
+        return layout.isWall(row, col);
     }
 
     public int getRows() {
@@ -642,11 +573,19 @@ public class PacmanMechanics {
     }
 
     public int getStartRow() {
-        return 1;
+        return layout.playerStart().row;
     }
 
     public int getStartCol() {
-        return 1;
+        return layout.playerStart().col;
+    }
+
+    public String getMazeName() {
+        return layout.name();
+    }
+
+    public String getNextMazeName() {
+        return PacmanMazeCatalog.forLevel(level + 1).name();
     }
 
     public int getPlayerRow() {
@@ -662,7 +601,7 @@ public class PacmanMechanics {
     }
 
     public double getPlayerVisualCol() {
-        return player.x(getColumns());
+        return player.x();
     }
 
     public Direction getDirection() {
@@ -686,7 +625,7 @@ public class PacmanMechanics {
     }
 
     public double getGhostVisualCol(int i) {
-        return ghosts[i].actor.x(getColumns());
+        return ghosts[i].actor.x();
     }
 
     public GhostState getGhostState(int i) {
@@ -777,7 +716,7 @@ public class PacmanMechanics {
     }
 
     public Cell getFruitCell() {
-        return FRUIT_CELL;
+        return layout.fruit();
     }
 
     public PacmanMode getMode() {

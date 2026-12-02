@@ -19,8 +19,9 @@
      <Label text="SCORE" styleClass="hud-key"/>
      <Label fx:id="scoreLabel" text="000000" minWidth="-Infinity" styleClass="score"/>
     </VBox>
-    <VBox alignment="CENTER" spacing="8" styleClass="hud-slot" HBox.hgrow="ALWAYS">
+    <VBox alignment="CENTER" spacing="6" styleClass="hud-slot" HBox.hgrow="ALWAYS">
      <Label fx:id="modeLabel" styleClass="hud-key" wrapText="true" textAlignment="CENTER"/>
+     <Label fx:id="mazeLabel" styleClass="hud-value" textAlignment="CENTER" visible="false" managed="false"/>
      <Label fx:id="objectiveLabel" styleClass="hud-value" wrapText="true" textAlignment="CENTER"/>
     </VBox>
     <VBox alignment="CENTER_RIGHT" spacing="7" styleClass="hud-slot, life-hud" prefWidth="120" minWidth="120">

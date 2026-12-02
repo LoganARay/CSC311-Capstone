@@ -11,6 +11,7 @@ import javafx.scene.text.TextAlignment;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 final class PacmanRenderer {
     private static final Color MATTE = Color.web("#0b0b1b");
@@ -104,7 +105,9 @@ final class PacmanRenderer {
         switch (m.getState()) {
             case READY -> status(g, width, height, "READY!", "START IN " + (int) Math.ceil(m.getTransitionSeconds()));
             case LIFE_LOST -> status(g, width, height, "LIFE LOST", "READY IN " + (int) Math.ceil(m.getTransitionSeconds()));
-            case LEVEL_COMPLETE -> status(g, width, height, "LEVEL CLEAR", "NEXT MAZE");
+            case LEVEL_COMPLETE -> status(g, width, height, "LEVEL CLEAR",
+                    String.format(Locale.ROOT, "LEVEL %02d / %s",
+                            m.getLevel() + 1, m.getNextMazeName().toUpperCase(Locale.ROOT)));
             default -> {}
         }
     }
@@ -167,21 +170,28 @@ final class PacmanRenderer {
 
     private void drawActors(GraphicsContext g, PacmanMechanics m, int width, int tile, int scale) {
         // Render tunnel copies in the opposing edge's clip without changing the model's positions.
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < m.getGhostCount(); i++) {
             double x = (m.getGhostVisualCol(i) + .5) * tile;
             double y = (m.getGhostVisualRow(i) + .5) * tile;
             var state = m.getGhostState(i);
             var direction = m.getGhostDirection(i);
             PacmanSprites.ghost(g, x, y, scale, i, state, direction, m.getFrightenedSeconds(), animation);
-            if (x < tile / 2.0 || x > width - tile / 2.0) {
-                double wrappedX = x < tile / 2.0 ? x + width : x - width;
-                PacmanSprites.ghost(g, wrappedX, y, scale, i, state, direction, m.getFrightenedSeconds(), animation);
-            }
+            int offset = tunnelSpriteOffset(m, m.getGhostVisualRow(i), x, width, tile);
+            if (offset != 0)
+                PacmanSprites.ghost(g, x + offset, y, scale, i, state, direction, m.getFrightenedSeconds(), animation);
         }
         double x = (m.getPlayerVisualCol() + .5) * tile, y = (m.getPlayerVisualRow() + .5) * tile;
         PacmanSprites.player(g, x, y, scale, m.getDirection(), animation);
-        if (x < tile / 2.0 || x > width - tile / 2.0)
-            PacmanSprites.player(g, x < tile / 2.0 ? x + width : x - width, y, scale, m.getDirection(), animation);
+        int offset = tunnelSpriteOffset(m, m.getPlayerVisualRow(), x, width, tile);
+        if (offset != 0)
+            PacmanSprites.player(g, x + offset, y, scale, m.getDirection(), animation);
+    }
+
+    private int tunnelSpriteOffset(PacmanMechanics m, double row, double x, int width, int tile) {
+        if (row != (int) row || !m.isTunnelRow((int) row)) return 0;
+        if (x < tile / 2.0) return width;
+        if (x > width - tile / 2.0) return -width;
+        return 0;
     }
 
     private void deathSparks(GraphicsContext g, PacmanMechanics m, int tile, int unit) {

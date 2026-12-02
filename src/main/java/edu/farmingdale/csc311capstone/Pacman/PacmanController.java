@@ -28,7 +28,7 @@ public class PacmanController {
     @FXML private Canvas canvas;
     @FXML private ScrollPane menuScroll;
     @FXML private VBox overlay;
-    @FXML private Label scoreLabel, levelLabel, modeLabel, objectiveLabel;
+    @FXML private Label scoreLabel, levelLabel, modeLabel, objectiveLabel, mazeLabel;
     @FXML private HBox livesDisplay;
     @FXML private FlowPane ghostLegend;
     @FXML private Button pauseButton, restartButton, muteButton;
@@ -395,6 +395,9 @@ public class PacmanController {
             livesDisplay.setAccessibleText("Lives: " + lives);
         }
         levelLabel.setText("LEVEL " + String.format("%02d", mechanics.getLevel()));
+        mazeLabel.setVisible(!menu);
+        mazeLabel.setManaged(!menu);
+        if (!menu) mazeLabel.setText(mechanics.getMazeName().toUpperCase(Locale.ROOT));
         modeLabel.setText(menu ? "MODE SELECT" : mechanics.getMode().title.toUpperCase(Locale.ROOT));
         String objective = mechanics.getRemainingPellets() + " PELLETS";
         if (mechanics.getMode().duration > 0)
