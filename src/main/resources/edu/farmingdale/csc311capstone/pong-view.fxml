@@ -3,21 +3,55 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.canvas.Canvas?>
 <?import javafx.geometry.Insets?>
-<BorderPane fx:id="root" xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1" fx:controller="edu.farmingdale.csc311capstone.Pong.PongController" prefWidth="1000" prefHeight="780" minWidth="580" minHeight="620" focusTraversable="true" styleClass="pong-root" stylesheets="@pong.css">
- <top><VBox spacing="14"><padding><Insets top="22" right="28" bottom="14" left="28"/></padding>
-  <HBox alignment="CENTER_LEFT" spacing="16"><Label text="PONG / NEON CIRCUIT" styleClass="brand"/><Pane HBox.hgrow="ALWAYS"/><Label text="CSC311 ARCADE" styleClass="eyebrow"/></HBox>
-  <HBox alignment="CENTER" spacing="40">
-   <VBox alignment="CENTER"><Label text="PLAYER ONE" styleClass="cyan"/><Label fx:id="leftScore" text="00" styleClass="score, cyan"/></VBox>
-   <VBox alignment="CENTER" spacing="8" HBox.hgrow="ALWAYS"><Label fx:id="modeLabel" styleClass="eyebrow"/><Label fx:id="detailLabel" styleClass="description"/></VBox>
-   <VBox alignment="CENTER"><Label fx:id="rightLabel" text="PLAYER TWO" styleClass="pink"/><Label fx:id="rightScore" text="00" styleClass="score, pink"/></VBox>
-  </HBox>
- </VBox></top>
- <center><StackPane fx:id="court" minWidth="0" minHeight="0"><BorderPane.margin><Insets left="24" right="24"/></BorderPane.margin>
-  <Canvas fx:id="canvas" width="952" height="520"/>
-  <VBox fx:id="overlay" alignment="CENTER" spacing="10" maxWidth="480" maxHeight="530" styleClass="panel"><padding><Insets top="22" right="30" bottom="22" left="30"/></padding></VBox>
- </StackPane></center>
- <bottom><VBox spacing="12"><padding><Insets top="16" right="24" bottom="20" left="24"/></padding>
-  <FlowPane alignment="CENTER" hgap="10" vgap="8"><Button fx:id="pauseButton" text="Pause" onAction="#togglePause"/><Button fx:id="restartButton" text="Restart" onAction="#restartGame"/><Button text="Pong menu" onAction="#showMenu"/><Button fx:id="muteButton" text="Sound: on" onAction="#toggleMute"/><Button text="Back to Arcade" onAction="#backToArcade"/></FlowPane>
-  <Label text="P1: W / S     P2: ↑ / ↓     SPACE: PAUSE     R: RESTART" styleClass="controls" maxWidth="Infinity" alignment="CENTER"/>
- </VBox></bottom>
+<BorderPane fx:id="root" xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="edu.farmingdale.csc311capstone.Pong.PongController"
+            prefWidth="1000" prefHeight="780" minWidth="580" minHeight="620" focusTraversable="true"
+            styleClass="pixel-cabinet, pong-root" stylesheets="@pong.css">
+ <top>
+  <VBox styleClass="masthead" spacing="12">
+   <HBox alignment="CENTER_LEFT" spacing="12" styleClass="top-rail">
+    <Label text="PONG" styleClass="brand"/>
+    <Label text="NEON CIRCUIT" styleClass="edition"/>
+    <Pane HBox.hgrow="ALWAYS"/>
+    <Label text="CSC311 ARCADE" styleClass="eyebrow"/>
+   </HBox>
+   <HBox alignment="CENTER" spacing="8">
+    <VBox alignment="CENTER" spacing="7" styleClass="hud-slot, left-hud" prefWidth="146">
+     <Label text="PLAYER ONE" styleClass="hud-key, cyan"/>
+     <Label fx:id="leftScore" text="00" styleClass="score, cyan"/>
+    </VBox>
+    <VBox alignment="CENTER" spacing="9" styleClass="hud-slot" HBox.hgrow="ALWAYS">
+     <Label fx:id="modeLabel" styleClass="hud-key"/>
+     <Label fx:id="detailLabel" styleClass="hud-value"/>
+    </VBox>
+    <VBox alignment="CENTER" spacing="7" styleClass="hud-slot, right-hud" prefWidth="146">
+     <Label fx:id="rightLabel" text="PLAYER TWO" styleClass="hud-key, pink"/>
+     <Label fx:id="rightScore" text="00" styleClass="score, pink"/>
+    </VBox>
+   </HBox>
+  </VBox>
+ </top>
+ <center>
+  <StackPane fx:id="court" minWidth="0" minHeight="0" styleClass="screen">
+   <BorderPane.margin><Insets left="24" right="24"/></BorderPane.margin>
+   <Canvas fx:id="canvas" width="952" height="520"/>
+   <ScrollPane fx:id="menuScroll" fitToWidth="true" fitToHeight="true" hbarPolicy="NEVER"
+               maxWidth="442" maxHeight="-Infinity" minWidth="0" minHeight="0" styleClass="panel-scroll">
+    <content><VBox fx:id="overlay" alignment="CENTER" spacing="9" styleClass="panel"/></content>
+   </ScrollPane>
+  </StackPane>
+ </center>
+ <bottom>
+  <VBox spacing="10" styleClass="console">
+   <FlowPane alignment="CENTER" hgap="8" vgap="6">
+    <Button fx:id="pauseButton" text="Pause" onAction="#togglePause"/>
+    <Button fx:id="restartButton" text="Restart" onAction="#restartGame"/>
+    <Button text="Pong Menu" onAction="#showMenu"/>
+    <Button fx:id="muteButton" text="Sound: On" onAction="#toggleMute"/>
+    <Button text="Back to Arcade" onAction="#backToArcade"/>
+   </FlowPane>
+   <Label text="P1 W / S     P2 ↑ / ↓     SPACE PAUSE     R RESTART"
+          styleClass="controls" maxWidth="Infinity" alignment="CENTER" wrapText="true"/>
+  </VBox>
+ </bottom>
 </BorderPane>

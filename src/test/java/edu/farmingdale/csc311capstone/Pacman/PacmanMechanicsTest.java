@@ -661,30 +661,7 @@ class PacmanMechanicsTest {
     @Test
     void completeMazeCanBeClearedThroughLegalBfsRoutes() {
         var m = playing();
-        for (int r = 0; r < m.getRows(); r++)
-            for (int c = 0; c < m.getColumns(); c++) {
-                if (m.getTile(r, c) != PELLET && m.getTile(r, c) != POWER) continue;
-                Cell target = new Cell(r, c);
-                int[][] distance = m.distancesTo(target);
-                while (m.getPlayerRow() != r || m.getPlayerCol() != c) {
-                    Cell current = new Cell(m.getPlayerRow(), m.getPlayerCol());
-                    boolean moved = false;
-                    for (Direction d :
-                            new Direction[] {
-                                Direction.UP, Direction.DOWN, Direction.LEFT, Direction.RIGHT
-                            }) {
-                        Cell next = m.neighbor(current, d);
-                        if (next != null
-                                && distance[next.row()][next.col()]
-                                        < distance[current.row()][current.col()]) {
-                            assertTrue(m.movePlayer(d.row, d.col));
-                            moved = true;
-                            break;
-                        }
-                    }
-                    assertTrue(moved, "Every pellet must admit a legal route");
-                }
-            }
+        clearMaze(m);
         assertEquals(0, m.getRemainingPellets());
         assertEquals(State.LEVEL_COMPLETE, m.getState());
         m.update(2.01);
@@ -746,5 +723,238 @@ class PacmanMechanicsTest {
     @Test
     void invalidTimingIsRejected() {
         assertThrows(IllegalArgumentException.class, () -> playing().update(Double.NaN));
+    }
+    @Test
+    void clearAllEightBoardsAndCycleToTheFirstWithRunProgressIntact() {
+        var m = playing();
+        int totalPellets = 0;
+        for (int level = 1; level <= 8; level++) {
+            var maze = PacmanMazeCatalog.forLevel(level);
+            assertLoaded(m, maze);
+            assertEquals(level, m.getLevel());
+            assertEquals(maze.pelletCount(), m.getRemainingPellets());
+
+            clearMaze(m);
+            totalPellets += maze.pelletCount();
+            assertEquals(0, m.getRemainingPellets());
+            assertEquals(totalPellets, m.getPelletsCollected());
+            assertEquals(State.LEVEL_COMPLETE, m.getState());
+            assertEquals(PacmanMazeCatalog.forLevel(level + 1).name(), m.getNextMazeName());
+            assertTrue(m.getResult().isEmpty());
+
+            int score = m.getScore();
+            double elapsed = m.getElapsedSeconds();
+            m.update(2);
+            assertEquals(State.PLAYING, m.getState());
+            assertEquals(level + 1, m.getLevel());
+            assertEquals(score, m.getScore());
+            assertEquals(elapsed + 2, m.getElapsedSeconds(), 1e-8);
+            assertEquals(3, m.getLives());
+            assertEquals(0, m.getFruitSeconds());
+            assertEquals(0, m.getFrightenedSeconds());
+        }
+        assertLoaded(m, PacmanMazeCatalog.forLevel(1));
+        assertEquals(111, m.getRemainingPellets());
+        assertTrue(m.getSpeedMultiplier() > 1.5);
+
+        set(m, "lives", 1);
+        ghostAt(m, 0, m.getPlayerRow(), m.getPlayerCol(), GhostState.CHASE);
+        assertTrue(m.checkGhostCollision());
+        var result = m.consumeResult().orElseThrow();
+        assertEquals(PacmanResult.Outcome.GAME_OVER, result.outcome());
+        assertEquals(9, result.levelReached());
+        assertEquals(8, result.levelsCompleted());
+        assertEquals(totalPellets, result.pelletsCollected());
+        assertEquals(32, result.powerPelletsCollected());
+        assertEquals(m.getScore(), result.score());
+        assertEquals(m.getElapsedSeconds(), result.durationSeconds());
+        assertSame(result, m.getResult().orElseThrow());
+        assertTrue(m.consumeResult().isEmpty());
+
+        m.resetGame();
+        assertLoaded(m, PacmanMazeCatalog.forLevel(1));
+        assertEquals(1, m.getLevel());
+        assertEquals(111, m.getRemainingPellets());
+        assertEquals(0, m.getScore());
+        assertTrue(m.getResult().isEmpty());
+    }
+
+    @Test
+    void everyModeKeepsItsRulesAndClockWhenLoadingTheNextBoard() {
+        for (PacmanMode mode : PacmanMode.values()) {
+            var m = playing(mode);
+            set(m, "elapsed", 8.0);
+            set(m, "captures", 2);
+            clearMaze(m);
+            int score = m.getScore();
+            m.update(2);
+
+            assertLoaded(m, PacmanMazeCatalog.forLevel(2));
+            assertSame(mode, m.getMode());
+            assertEquals(mode.startingLives, m.getLives());
+            assertEquals(score, m.getScore());
+            assertEquals(111, m.getPelletsCollected());
+            assertEquals(2, m.getCaptures());
+            assertEquals(10, m.getElapsedSeconds(), 1e-8);
+            assertEquals(Math.max(0, mode.duration - 10), m.getRemainingSeconds(), 1e-8);
+            assertTrue(m.getResult().isEmpty());
+        }
+    }
+
+    @Test
+    void losingALifeOnANewBoardRetainsCollectedPelletsAndScore() {
+        var m = playing();
+        clearMaze(m);
+        m.update(2);
+        assertTrue(m.movePlayer(0, 1)); // Left-to-right on Twin Loops' opening corridor.
+        Cell collected = new Cell(m.getPlayerRow(), m.getPlayerCol());
+        int score = m.getScore(), remaining = m.getRemainingPellets();
+        ghostAt(m, 0, collected.row(), collected.col(), GhostState.CHASE);
+        assertTrue(m.checkGhostCollision());
+        m.update(2);
+
+        assertEquals(2, m.getLevel());
+        assertEquals(2, m.getLives());
+        assertEquals(score, m.getScore());
+        assertEquals(remaining, m.getRemainingPellets());
+        assertEquals(EMPTY, m.getTile(collected.row(), collected.col()));
+        assertLoaded(m, PacmanMazeCatalog.forLevel(2));
+    }
+
+    @Test
+    void horizontalInterpolationAndCollisionFollowEachBoardsTunnelRows() {
+        for (int level = 1; level <= 8; level++) {
+            var m = playingAtLevel(level, CLASSIC);
+            int right = m.getColumns() - 1;
+            for (int row = 0; row < m.getRows(); row++) {
+                if (!m.isTunnelRow(row)) continue;
+                double halfTile = .5 / m.getPlayerSpeed();
+                player(m, row, right);
+                m.queueDirection(Direction.RIGHT);
+                m.update(halfTile);
+                assertEquals(right + .5, m.getPlayerVisualCol(), 1e-8, m.getMazeName());
+                assertEquals(row, m.getPlayerVisualRow());
+                assertEquals(right, m.getPlayerCol());
+                m.update(halfTile);
+                assertEquals(0, m.getPlayerCol());
+
+                player(m, row, 0);
+                m.queueDirection(Direction.LEFT);
+                m.update(halfTile);
+                assertEquals(-.5, m.getPlayerVisualCol(), 1e-8, m.getMazeName());
+                assertEquals(row, m.getPlayerVisualRow());
+                assertEquals(0, m.getPlayerCol());
+                ghostAt(m, 0, row, right, GhostState.CHASE);
+                assertTrue(m.checkGhostCollision(), m.getMazeName() + " collision through wrap");
+                m.update(2);
+                freeze(m);
+            }
+        }
+    }
+
+    @Test
+    void ghostsUseTheActiveScatterTargetsAndReturnToTheirOwnSpawns() {
+        for (int level = 1; level <= 8; level++) {
+            var m = playingAtLevel(level, CLASSIC);
+            var maze = PacmanMazeCatalog.forLevel(level);
+            for (int i = 0; i < 4; i++) {
+                freeze(m);
+                Cell start = maze.playerStart(), target = maze.scatterTargets().get(i);
+                if (start.equals(target)) start = maze.fruit();
+                ghostAt(m, i, start.row(), start.col(), GhostState.SCATTER);
+                int[][] distance = m.distancesTo(target);
+                m.moveGhosts();
+                assertEquals(distance[start.row()][start.col()] - 1,
+                        distance[m.getGhostRow(i)][m.getGhostCol(i)], maze.name());
+
+                ghostAt(m, i, start.row(), start.col(), GhostState.RETURNING);
+                for (int step = 0; step < 30 && m.getGhostState(i) == GhostState.RETURNING; step++) {
+                    m.moveGhosts();
+                    assertFalse(m.isWall(m.getGhostRow(i), m.getGhostCol(i)), maze.name());
+                }
+                assertNotEquals(GhostState.RETURNING, m.getGhostState(i), maze.name());
+                assertEquals(maze.ghostStarts().get(i), new Cell(m.getGhostRow(i), m.getGhostCol(i)));
+                assertTrue(m.getGhostRelease(i) > 0);
+            }
+        }
+    }
+
+    @Test
+    void fruitUsesTheCurrentBoardsLocationAndLevelForScoring() {
+        var m = playingAtLevel(5, CLASSIC);
+        Cell fruit = PacmanMazeCatalog.forLevel(5).fruit();
+        assertEquals(fruit, m.getFruitCell());
+        walkTo(m, fruit);
+        int score = m.getScore();
+        set(m, "fruitTime", 5.0);
+        collect(m);
+        assertEquals(score + FRUIT_POINTS * 5, m.getScore());
+        assertEquals(0, m.getFruitSeconds());
+    }
+
+    @Test
+    void ghostChallengeRechargesCurrentPowerTilesAndFinishesOnceAtSixCaptures() {
+        var m = playingAtLevel(3, GHOST_CHALLENGE);
+        Cell power = PacmanMazeCatalog.forLevel(3).powerPellets().getFirst();
+        walkTo(m, power);
+        assertEquals(EMPTY, m.getTile(power.row(), power.col()));
+        set(get(m, "player"), "direction", Direction.NONE);
+        m.update(12.01);
+        assertEquals(POWER, m.getTile(power.row(), power.col()));
+        collect(m);
+        set(m, "captures", CAPTURE_TARGET - 1);
+        ghostAt(m, 0, m.getPlayerRow(), m.getPlayerCol(), GhostState.FRIGHTENED);
+        assertTrue(m.checkGhostCollision());
+
+        var result = m.consumeResult().orElseThrow();
+        assertEquals(PacmanResult.Outcome.CHALLENGE_COMPLETED, result.outcome());
+        assertEquals(3, result.levelReached());
+        assertEquals(CAPTURE_TARGET, result.ghostsCaptured());
+        assertEquals(90 - 12.01, m.getRemainingSeconds(), 1e-8);
+        assertTrue(m.consumeResult().isEmpty());
+    }
+
+    private PacmanMechanics playingAtLevel(int level, PacmanMode mode) {
+        var m = playing(mode);
+        set(m, "level", level);
+        call(m, "buildMaze", new Class<?>[0]);
+        call(m, "resetPositions", new Class<?>[0]);
+        freeze(m);
+        return m;
+    }
+
+    private void assertLoaded(PacmanMechanics m, PacmanMaze maze) {
+        assertEquals(maze.name(), m.getMazeName());
+        assertEquals(maze.playerStart(), new Cell(m.getPlayerRow(), m.getPlayerCol()));
+        assertEquals(maze.fruit(), m.getFruitCell());
+        for (int i = 0; i < m.getGhostCount(); i++)
+            assertEquals(maze.ghostStarts().get(i), new Cell(m.getGhostRow(i), m.getGhostCol(i)));
+        char[][] tiles = maze.newTiles();
+        for (int row = 0; row < tiles.length; row++)
+            for (int col = 0; col < tiles[row].length; col++)
+                assertEquals(tiles[row][col] == WALL, m.isWall(row, col), maze.name());
+    }
+
+    private void clearMaze(PacmanMechanics m) {
+        for (int row = 0; row < m.getRows(); row++)
+            for (int col = 0; col < m.getColumns(); col++)
+                if (m.getTile(row, col) == PELLET || m.getTile(row, col) == POWER)
+                    walkTo(m, new Cell(row, col));
+    }
+
+    private void walkTo(PacmanMechanics m, Cell target) {
+        int[][] distances = m.distancesTo(target);
+        Cell current = new Cell(m.getPlayerRow(), m.getPlayerCol());
+        while (!current.equals(target)) {
+            final Cell from = current;
+            Direction direction = PacmanMaze.DIRECTIONS.stream()
+                    .filter(d -> {
+                        Cell next = m.neighbor(from, d);
+                        return next != null && distances[next.row()][next.col()] < distances[from.row()][from.col()];
+                    })
+                    .findFirst().orElseThrow(() -> new AssertionError("No route from " + from + " to " + target));
+            assertTrue(m.movePlayer(direction.row, direction.col));
+            current = new Cell(m.getPlayerRow(), m.getPlayerCol());
+        }
     }
 }

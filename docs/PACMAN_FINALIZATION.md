@@ -1,39 +1,54 @@
 # Pac-Man finalization
 
-Pac-Man opens through its existing arcade route on a dedicated five-mode homepage. The original maze and breadth-first search foundation remain; continuous/interpolated movement, ghost state rules and progression are now owned by the JavaFX-independent model.
+Pac-Man opens from the arcade dashboard with a Classic shortcut and a picker for all five modes. The JavaFX-independent model owns maze progression, buffered movement, ghost behavior and run results.
 
 ## Modes and balancing
 
 | Mode | Rules |
 |---|---|
-| Classic | Three lives; clear the maze to advance, preserving score and increasing speed. |
-| Time Attack | Score for 60 seconds or until all lives are lost. Life/level transitions count toward time; opening Ready does not. |
+| Classic | Three lives. Clear each maze to reach the next board. |
+| Time Attack | Score for 60 seconds or until all lives are lost. Clearing a board advances the maze while the clock continues. Life and level transitions count toward time. The opening Ready countdown is free. |
 | Speed-Up | Three lives; every 20 pellets adds 0.08× speed, with level progression and a 1.55× cap. |
 | Hard Mode | Two lives, 1.22× ghost speed, four-second initial power duration and shorter scatter phases. |
 | Ghost Challenge | Capture six ghosts within 90 seconds and three lives. Each consumed power pellet recharges after 12 active seconds. |
 
-Player speed starts at 5.2 tiles/second; normal ghost speed starts at 3.35. Speeds are capped at 8.1/6.6. Frightened ghosts move at 64% of normal speed, returning eyes move at 9, and ghosts wait 1.2 seconds at spawn before rejoining. Starting releases are staggered. These are centralized in `PacmanMode` and mechanics state rules, ready for later human balancing.
+Player speed starts at 5.2 tiles/second; normal ghost speed starts at 3.35. Speeds are capped at 8.1/6.6. Frightened ghosts move at 64% of normal speed, returning eyes move at 9, and ghosts wait 1.2 seconds at spawn before rejoining. Starting releases are staggered. These rules are centralized in `PacmanMode` and `PacmanMechanics`.
+
+## Maze catalog and progression
+
+Each entry in `PacmanMazeCatalog` is an immutable `PacmanMaze`. The 17×13 text layouts mark the player start with `P`, the four ghost spawns with `1`–`4` in Blinky, Pinky, Inky and Clyde order, power pellets with `o`, and fruit with `F`. Ordinary pellets sit under the initial ghost and fruit positions. Each definition declares four scatter targets and its horizontal wrap rows using zero-based coordinates.
+
+The catalog validates dimensions, tile symbols, spawn markers, scatter targets, paired tunnel openings and full BFS reachability when it loads. The same neighbors drive legal movement and BFS. Returning eyes can reverse through a junction to follow the shortest path back to their own spawn. Collision checks and sprite interpolation also use the active board's wrap rows.
+
+| Level | Maze | Collectibles | Layout |
+| --- | --- | ---: | --- |
+| 1 | Neon Junction | 111 | Original maze with the central wrap and three open cross-corridors |
+| 2 | Twin Loops | 115 | Wide loops around two wall clusters with multiple crossovers |
+| 3 | Crosswind | 113 | Offset passages with two different wrap routes |
+| 4 | Switchback | 107 | A staggered sequence of openings through the central bars |
+| 5 | Split Circuit | 107 | Two wrap lanes connected by narrow vertical routes |
+| 6 | Pinwheel | 102 | Offset bends that channel movement around a knot of inner walls |
+| 7 | Gridlock | 103 | Tight vertical channels and end-around routes |
+| 8 | The Gauntlet | 101 | Long stretches with sparse crossovers and a low wrap |
+
+Collecting the last pellet shows a two-second level-clear panel naming the upcoming board. The next level starts with fresh pellets and power pellets, reset actors, and fresh fruit and frightened timers. Score, lives, elapsed time and cumulative statistics carry over. Losing a life resets the actors on the current board and keeps the already collected pellets cleared. Restart returns to Level 1.
+
+Level 9 returns to Neon Junction, Level 10 uses Twin Loops, and the order repeats while level numbers and difficulty keep progressing within the existing speed and power-duration caps. All modes retain the existing clear transition. In Ghost Challenge, clearing a board advances the arena. Capturing six ghosts remains the win condition, and the timer and capture count carry over. Power pellets recharge at the current board's four designated locations.
 
 ## Gameplay and architecture
 
 - Single-tap continuous movement, buffered turns at intersections, direction-aware mouth animation and separate logical/interpolated positions. Unspent movement carries across tile boundaries. Collision checks run at steps no larger than 1/240 second and use visual positions, catching crossing paths.
-- The original 17×13 maze now includes a row-seven horizontal tunnel, four power pellets and four valid ghost spawns. Startup validates reachability of all walkable tiles.
 - Blinky targets the player; Pinky targets four tiles ahead; Inky reflects a point ahead of the player about Blinky; Clyde pursues from afar and retreats to a corner when near. Targets outside the maze or in walls are projected onto reachable walkable tiles before BFS. Ghosts avoid reversing in open corridors and retain valid paths through tunnels.
 - Ghosts alternate Chase and Scatter. Power pellets trigger Frightened, with a flashing warning in the final two seconds. Captures award 200/400/800/1,600, once per returning ghost, resetting the chain on each new power pellet. Returning ghosts cannot harm the player and route back to their individual spawn.
 - Normal pellets award 10; power pellets award 50. Fruit appears at 30% and 70% collection, lasts nine seconds and awards 300×level. Collection removes each item once. A complete legal BFS traversal is tested, including level completion and score preservation.
-- Life loss resets positions and input, preserves score and pellets, and gives a two-second transition. Level clears have a two-second transition and rebuild a progressively faster maze. Classic/Speed-Up/Hard continue until lives run out; clearing a level is not a final run result.
-- Original vector art, blue maze borders, four colored animated ghosts, frightened faces, returning eyes, animated fruit/power pellets, score feedback, life-loss rings and ready/level/result overlays. The board scales uniformly; menus scroll at small sizes.
+- Original pixel sprites, electric-blue maze walls, animated fruit and power pellets, scanlines, and Press Start 2P carry across all eight boards. The HUD shows the current maze and level. The board scales in whole-pixel tiles, and menus scroll at compact sizes.
 - Ten original synthesized WAV cues, controlled by a local mute/audio owner. Missing files or media support degrade to silence. Navigation and pause stop clips.
 - Controller listeners clear input, stop timers/audio and detach scene/window handlers on navigation or close. Losing focus pauses active gameplay. Full elapsed frame time is passed to the sub-stepped model so slow frames do not silently extend timed games.
-- `PacmanResult` freezes game/mode, score, levels completed/reached, captures, pellet/power counts, lives, duration, outcome and challenge target/time. `consumeResult()` returns it once per completed run. A future shared result service can consume that record without coupling the model to authentication, Derby or leaderboards.
+- `PacmanResult` freezes game/mode, score, levels completed/reached, captures, pellet/power counts, lives, duration, outcome and challenge target/time. `consumeResult()` returns it once per completed run. A future shared result service can consume that record without coupling the model to authentication, the database or leaderboards.
 
 ## Files and shared integration
 
-Game source: `PacmanMode`, `PacmanMechanics`, `PacmanController`, `PacmanRenderer`, `PacmanAudio`, `PacmanResult`. Resources: `pacman-view.fxml`, `pacman.css` and ten `PacmanSounds/` WAVs. Tests: `src/test/java/edu/farmingdale/csc311capstone/Pacman/PacmanMechanicsTest.java`.
-
-Shared edits are only an original-asset note appended to `CREDITS.md` and explicit Surefire 3.5.4/classpath test configuration in `pom.xml`. The production module and all existing arcade routes remain unchanged. Existing teammates' tests under `src/main/test/java` remain untouched and are not included in the new test count.
-
-Both finalization branches start independently at `72c6af8`. They contain identical Maven additions; those should coalesce. Their credits additions share the same end-of-file location, so preserve both game sections if Git requests a resolution. No game implementation paths overlap.
+Game source includes `PacmanMaze`, `PacmanMazeCatalog`, `PacmanMode`, `PacmanMechanics`, `PacmanController`, `PacmanRenderer`, `PacmanSprites`, `PacmanAudio` and `PacmanResult`. The game uses `pacman-view.fxml`, `pacman.css`, `PacmanGraphics/` and `PacmanSounds/`. The maze progression tests live in `PacmanMechanicsTest` and `PacmanMazeCatalogTest`.
 
 ## Build and launch
 
@@ -50,11 +65,9 @@ Java 25.0.4.1 and Maven 3.10.0 were verified. IntelliJ's existing configuration 
 
 ## Automated and rendered verification
 
-The 67-test suite covers maze/spawn validation, full reachability and legal maze clear, continuous/buffered/interpolated movement, walls/tunnels, normal/power collection and duplicate prevention, capture chains, frightened expiry/pause, returning and respawn, BFS/personality targets, scatter/chase transitions, crossing collisions, life loss/reset/game over, fruit spawning/collection/expiry, level/score progression, all mode configurations, speed caps, timed transitions/expiry/pause, challenge success/failure/recharge, restart, result statistics (including expiry during a just-cleared level transition) and single delivery.
+`mvn clean test` passed all 220 tests, including 78 Pac-Man tests and the dashboard probe’s 173 checks. The Pac-Man tests validate all eight boards and exercise legal BFS routes that clear all 859 collectibles across one complete cycle. They check spawn and pellet counts, tunnel interpolation and wrap collisions, ghost scatter and returns, fruit placement, lifetime statistics, life loss, restarts, all five modes and one-time result delivery.
 
-JavaFX probes exercise actual FXML/controller construction, every mode screen, frightened/returning ghosts, level transition, game-over and challenge-success results, pause/resume, mute toggles, restart and arcade cleanup. Scenario screenshots deliberately use controlled model fixtures for rare states; a level-clear screenshot alone does not claim a human cleared that maze. Screenshots and logs remain outside source control at `/private/tmp/csc311-verification/`.
-
-Desktop automation could inspect IntelliJ but could not target the standalone Java process. Rendered snapshots were visually inspected. Physical keyboard interaction, human difficulty/fun/fairness balancing and audible sound quality remain manual acceptance items. Audio resources loaded and mute/stop code paths were exercised; no claim is made that a person listened to them.
+The [maze screenshot gallery](screenshots/retro/pacman/mazes/README.md) shows all eight boards rendered in a live JavaFX window, plus Level 8 and its level-clear panel at 560×620. The capture driven by legal model moves provides reproducible visual review. Difficulty and route fairness still need human playtesting.
 
 ## Manual acceptance checklist
 
