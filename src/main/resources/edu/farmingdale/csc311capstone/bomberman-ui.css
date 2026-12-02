@@ -1,0 +1,25 @@
+.bomberman-ui { -fx-background-color: #0b0c17; -fx-font-size: 11px; -fx-text-fill: #f6e6bb; }
+.bomberman-ui .label, .bomberman-ui .check-box { -fx-text-fill: #f6e6bb; }
+.bomberman-ui .hud { -fx-padding: 8 10 5 10; -fx-alignment: center; }
+.bomberman-ui .hud-title { -fx-text-fill: #eab55b; -fx-font-size: 15px; }
+.bomberman-ui .menu-shade { -fx-background-color: rgba(4,5,13,.78); -fx-padding: 8; }
+.bomberman-ui .pixel-panel { -fx-background-color: #121521; -fx-border-color: #f1c26c #895c35 #895c35 #f1c26c; -fx-border-width: 4; -fx-background-insets: 0; -fx-padding: 26; }
+.bomberman-ui .menu-heading { -fx-font-size: 24px; -fx-text-fill: #f1c26c; -fx-text-alignment: center; }
+.bomberman-ui .menu-copy { -fx-font-size: 10px; -fx-line-spacing: 7px; -fx-text-alignment: center; }
+.bomberman-ui .button { -fx-font-size: 12px; -fx-padding: 15 10; -fx-background-color: #252339; -fx-background-radius: 0; -fx-border-radius: 0; -fx-border-width: 3; -fx-border-color: #685b64 #302635 #302635 #685b64; -fx-text-fill: #f6e6bb; -fx-cursor: hand; }
+.bomberman-ui .button:focused, .bomberman-ui .button:hover { -fx-background-color: #8d2635; -fx-border-color: #ffd06a; -fx-text-fill: #ffe8a1; }
+.bomberman-ui .button:pressed { -fx-background-color: #b23a42; }
+.bomberman-ui .close-button { -fx-padding: 8 10; -fx-max-width: 40; }
+.bomberman-ui .controls-guide { -fx-font-size: 10px; -fx-line-spacing: 8px; -fx-text-fill: #b5b5c6; }
+.bomberman-ui .slider .track { -fx-background-color: #403b51; -fx-background-radius: 0; }
+.bomberman-ui .slider .thumb { -fx-background-color: #f1c26c; -fx-background-radius: 0; }
+.bomberman-ui .check-box .box { -fx-background-color: #252339; -fx-background-radius: 0; -fx-border-color: #f1c26c; }
+.bomberman-ui .check-box:selected .mark { -fx-background-color: #f1c26c; }
+.bomberman-ui .progress-bar .bar { -fx-background-color: #bd3c4b; -fx-background-radius: 0; }
+
+.bomberman-ui .menu-scroll, .bomberman-ui .menu-scroll > .viewport { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
+.bomberman-ui .progress-bar { -fx-pref-height: 20; }
+.bomberman-ui.compact .pixel-panel { -fx-padding: 14; -fx-spacing: 9; }
+.bomberman-ui.compact .menu-heading { -fx-font-size: 18px; }
+.bomberman-ui.compact .button { -fx-padding: 10 8; -fx-font-size: 10px; }
+.bomberman-ui.compact .controls-guide { -fx-font-size: 8px; -fx-line-spacing: 4px; }
