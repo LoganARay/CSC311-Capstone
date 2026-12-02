@@ -36,18 +36,49 @@ public class DatabaseConnect {
     }
 
     public static boolean login(String username, String password) throws SQLException {
-        String sql = """
-            SELECT username FROM dbo.player, password FROM dbo.player
-            WHERE username = ? ?
-            """;
-        try (Connection conn = DatabaseConnect.connect();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
+        try (Connection conn = connect()) {
+            return login(conn, username, password);
+        }
+    }
 
+    static boolean login(Connection conn, String username, String password) throws SQLException {
+        String sql = """
+            SELECT passW FROM dbo.player
+            WHERE username = ?
+            """;
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setQueryTimeout(10);
+            stmt.setString(1, username);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    if (password.equals(rs.getString(1))) return true;
+                }
+                return false;
+            }
+        }
+    }
+
+    public static boolean register(String username, String password) throws SQLException {
+        try (Connection conn = connect()) {
+            return register(conn, username, password);
+        }
+    }
+
+    static boolean register(Connection conn, String username, String password) throws SQLException {
+        // The existing schema has no unique constraint on usernames. Serialize the check and insert.
+        String sql = """
+            INSERT INTO dbo.player (username, passW)
+            SELECT ?, ?
+            WHERE NOT EXISTS (
+                SELECT 1 FROM dbo.player WITH (UPDLOCK, HOLDLOCK) WHERE username = ?
+            )
+            """;
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setQueryTimeout(10);
             stmt.setString(1, username);
             stmt.setString(2, password);
-            try (ResultSet rs = stmt.executeQuery()) {
-                return rs.next();
-            }
+            stmt.setString(3, username);
+            return stmt.executeUpdate() == 1;
         }
     }
 }

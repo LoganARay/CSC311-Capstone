@@ -1,6 +1,5 @@
 package edu.farmingdale.csc311capstone.Log_Reg;
 
-import edu.farmingdale.csc311capstone.HelloApplication;
 import edu.farmingdale.csc311capstone.SceneSwitcher;
 import edu.farmingdale.csc311capstone.Database.DatabaseConnect;
 import javafx.event.ActionEvent;
@@ -39,8 +38,7 @@ public class LoginController {
     @FXML
     private void attempt(ActionEvent event) throws SQLException {
         if(DatabaseConnect.login(user.getText(),pass.getText())){
-            HelloApplication.username=user.getText();
-            SceneSwitcher.switchTo((Node) event.getSource(), "hello-view.fxml", "Hello!");
+            SceneSwitcher.showSignedInMenu((Node) event.getSource(), user.getText());
         }
     }
 }
