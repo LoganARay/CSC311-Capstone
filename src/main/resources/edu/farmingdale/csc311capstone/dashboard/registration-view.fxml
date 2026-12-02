@@ -8,8 +8,8 @@
                 <HBox fx:id="brand" spacing="12" alignment="CENTER_LEFT"/>
                 <Label text="THE CLASSICS. RELOADED." styleClass="tagline"/>
                 <StackPane fx:id="artwork" prefHeight="350" minHeight="240" VBox.vgrow="ALWAYS"/>
-                <Label text="Join the arcade." styleClass="auth-headline,purple" wrapText="true"/>
-                <Label text="A home for your scores, your progress, and your next personal best." styleClass="auth-subtitle" wrapText="true"/>
+                <Label text="Join the arcade." styleClass="auth-headline,purple" wrapText="true" minHeight="-Infinity"/>
+                <Label text="A home for your scores, your progress, and your next personal best." styleClass="auth-subtitle" wrapText="true" minHeight="-Infinity"/>
                 <FlowPane minWidth="0" hgap="10" vgap="10">
                     <Label text="Compete" styleClass="feature-chip"/>
                     <Label text="Track progress" styleClass="feature-chip"/>
@@ -18,8 +18,8 @@
             </VBox>
             <VBox minWidth="0" fx:id="formArea" styleClass="auth-form-area" prefWidth="720">
                 <VBox styleClass="auth-card" spacing="17">
-                    <Label text="Create your account" styleClass="auth-title" wrapText="true"/>
-                    <Label text="Your next chapter starts here." styleClass="auth-subtitle" wrapText="true"/>
+                    <Label text="Create your account" styleClass="auth-title" wrapText="true" minHeight="-Infinity"/>
+                    <Label text="Your next chapter starts here." styleClass="auth-subtitle" wrapText="true" minHeight="-Infinity"/>
                     <VBox spacing="8">
                         <Label text="Username" labelFor="$username" styleClass="field-label"/>
                         <TextField fx:id="username" promptText="Choose a username" onAction="#submit"/>
@@ -44,8 +44,8 @@
                             <Button fx:id="showConfirm" text="Show" styleClass="visibility-button"/>
                         </HBox>
                     </VBox>
-                    <Label text="All fields are required. Passwords must match. Account services, email requirements, and password policy will follow the team’s backend." styleClass="small,muted" wrapText="true"/>
-                    <ProgressIndicator fx:id="loading" visible="false" managed="false" prefWidth="24" prefHeight="24" maxWidth="24" maxHeight="24" accessibleText="Signing in"/>
+                    <Label text="Use 4–20 characters for your username and 8–20 for your password. Passwords must match." styleClass="small,muted" wrapText="true" minHeight="-Infinity"/>
+                    <ProgressIndicator fx:id="loading" visible="false" managed="false" prefWidth="24" prefHeight="24" maxWidth="24" maxHeight="24" accessibleText="Creating account"/>
                     <Label fx:id="feedback" styleClass="feedback" wrapText="true" minHeight="35"/>
                     <Button fx:id="submitButton" text="Create account  →" onAction="#submit" styleClass="primary" maxWidth="Infinity" defaultButton="true"/>
                     <Button text="Continue as guest" onAction="#guest" maxWidth="Infinity"/>

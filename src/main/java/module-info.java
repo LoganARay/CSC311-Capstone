@@ -7,9 +7,12 @@ module edu.farmingdale.csc311capstone {
     requires jbcrypt;
     requires jdk.httpserver;
     requires java.desktop;
+    requires java.prefs;
 
 
     opens edu.farmingdale.csc311capstone to javafx.fxml;
+    opens edu.farmingdale.csc311capstone.dashboard to javafx.fxml;
+    exports edu.farmingdale.csc311capstone.dashboard;
     opens edu.farmingdale.csc311capstone.Pacman to javafx.fxml;
     opens edu.farmingdale.csc311capstone.Pong to javafx.fxml;
     opens edu.farmingdale.csc311capstone.BlackJack to javafx.fxml;

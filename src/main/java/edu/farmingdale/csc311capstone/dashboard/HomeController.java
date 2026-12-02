@@ -34,7 +34,7 @@ public final class HomeController extends PageController {
             ToggleButton b = new ToggleButton(value);
             b.setToggleGroup(group);
             b.getStyleClass().add("filter");
-            b.setId("filter-" + value.toLowerCase().replace(' ', '-'));
+            b.setId("filter-" + value.toLowerCase(Locale.ROOT).replace(' ', '-'));
             b.setSelected(value.equals(category));
             b.setOnAction(
                     e -> {

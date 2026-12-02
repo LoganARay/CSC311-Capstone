@@ -4,71 +4,66 @@ import edu.farmingdale.csc311capstone.*;
 
 import javafx.animation.PauseTransition;
 import javafx.application.*;
-import javafx.fxml.FXMLLoader;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.*;
 import javafx.scene.control.*;
 import javafx.scene.image.*;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.stage.Screen;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 
 import java.awt.image.BufferedImage;
 import java.nio.file.*;
+import java.time.LocalDate;
 import java.util.*;
-import java.util.prefs.Preferences;
+import java.util.function.BooleanSupplier;
 
 import javax.imageio.ImageIO;
 
 /**
- * Runs in a separate JavaFX process: real Controls, CSS, Stage navigation and rendered snapshots.
- * It fires JavaFX actions programmatically; it does not claim physical mouse/keyboard testing.
+ * Runs real controls, CSS and scene transitions on an undisplayed stage in a separate JVM.
  */
 public final class DashboardSceneProbe {
     public static void main(String[] args) {
         Application.launch(ProbeApp.class, args);
+        if (ProbeApp.failed) System.exit(1);
     }
 
     public static final class ProbeApp extends Application {
         private Stage stage;
         private Parent dashboard;
         private ArcadeShellController shell;
-        private final Queue<Runnable> steps = new ArrayDeque<>();
-        private Preferences node;
+        private final Deque<Runnable> steps = new ArrayDeque<>();
+        private static boolean failed;
         private Path output;
         private int checks;
+        private int nextDelay = 220;
 
         @Override
         public void start(Stage stage) throws Exception {
             this.stage = stage;
             Platform.setImplicitExit(false);
-            Thread.setDefaultUncaughtExceptionHandler((t, e) -> fail(e));
-            output =
-                    Path.of(
-                            System.getProperty(
-                                    "arcade.screenshots",
-                                    System.getProperty("java.io.tmpdir")
-                                            + "/arcade-redesign/screenshots"));
-            Files.createDirectories(output);
-            node =
-                    Preferences.userRoot()
-                            .node("edu/farmingdale/csc311capstone/scene-test-" + UUID.randomUUID());
-            FXMLLoader loader =
-                    new FXMLLoader(HelloApplication.class.getResource("hello-view.fxml"));
-            loader.setControllerFactory(
-                    type -> {
-                        try {
-                            return type == ArcadeShellController.class
-                                    ? new ArcadeShellController(new DashboardPreferences(node))
-                                    : type.getDeclaredConstructor().newInstance();
-                        } catch (Exception e) {
-                            throw new RuntimeException(e);
-                        }
-                    });
-            dashboard = loader.load();
-            shell = loader.getController();
-            stage.setScene(new Scene(dashboard, 1440, 900));
-            stage.show();
+            Thread.currentThread().setUncaughtExceptionHandler((t, e) -> fail(e));
+            String screenshots = System.getProperty("arcade.screenshots");
+            if (screenshots != null) {
+                output = Path.of(screenshots);
+                Files.createDirectories(output);
+            }
+            new DashboardPreferences().save(
+                    new DashboardPreferences.Values(false, true, true, "1024 × 768"));
+            SceneSwitcher.showLogin(stage);
+            findButton(stage.getScene().getRoot(), "Continue as guest").fire();
+            dashboard = stage.getScene().getRoot();
+            shell = (ArcadeShellController) dashboard.getUserData();
+            check(!stage.isShowing(), "Stage is undisplayed");
+            check(stage.isMaximized(), "Saved maximize preference applied on entry");
+            stage.setMaximized(false);
+            check(Math.abs(stage.getWidth() - preferredWidth(1024)) < 3,
+                    "Saved windowed size applied on entry");
+            shell.preferences().reset();
             steps.add(
                     () -> {
                         shot(dashboard, "home", 1440, 900);
@@ -122,11 +117,11 @@ public final class DashboardSceneProbe {
             for (String page : List.of("Leaderboards", "Statistics", "Profile", "Settings")) {
                 steps.add(
                         () -> {
-                            fire("nav-" + page.toLowerCase());
+                            fire("nav-" + page.toLowerCase(Locale.ROOT));
                         });
                 steps.add(
                         () -> {
-                            shot(dashboard, page.toLowerCase(), 1440, 900);
+                            shot(dashboard, page.toLowerCase(Locale.ROOT), 1440, 900);
                             check(
                                     ((Label) dashboard.lookup("#pageTitle")).getText().equals(page),
                                     page + " navigation");
@@ -137,12 +132,12 @@ public final class DashboardSceneProbe {
                         });
                 steps.add(
                         () -> {
-                            shot(dashboard, page.toLowerCase() + "-1024", 1024, 768);
-                            fullPage(page.toLowerCase() + "-full");
+                            shot(dashboard, page.toLowerCase(Locale.ROOT) + "-1024", 1024, 768);
+                            fullPage(page.toLowerCase(Locale.ROOT) + "-full");
                         });
             }
             for (String tab : List.of("Account", "Display", "About", "General")) {
-                steps.add(() -> fire("settings-" + tab.toLowerCase()));
+                steps.add(() -> fire("settings-" + tab.toLowerCase(Locale.ROOT)));
                 steps.add(
                         () -> {
                             check(
@@ -158,9 +153,23 @@ public final class DashboardSceneProbe {
                                                                                     : tab
                                                                                             + " Settings")),
                                     "Settings tab content: " + tab);
-                            shot(dashboard, "settings-" + tab.toLowerCase(), 1440, 900);
+                            shot(dashboard, "settings-" + tab.toLowerCase(Locale.ROOT), 1440, 900);
                         });
             }
+            steps.add(() -> {
+                fire("nav-leaderboards");
+                var ranking = new DashboardData.Ranking(1, "probe-player", "pong", "Classic",
+                        50, LocalDate.of(2026, 1, 1));
+                shell.setData(new DashboardData(Optional.empty(), List.of(), List.of(ranking), false, true));
+                ComboBox<?> games = (ComboBox<?>) dashboard.lookup("#leaderboard-game");
+                games.getSelectionModel().select(games.getItems().indexOf("Pong"));
+                TableView<?> rankings = (TableView<?>) dashboard.lookup("#rankings");
+                check(rankings.getItems().equals(List.of(ranking)), "Game leaderboard renders a supplied ranking");
+                games.getSelectionModel().selectFirst();
+                check(rankings.getItems().isEmpty(), "Overall leaderboard requires a scoring contract");
+                shell.setData(DashboardData.unavailable());
+                fire("nav-settings");
+            });
             steps.add(
                     () -> {
                         fire("settings-display");
@@ -168,7 +177,13 @@ public final class DashboardSceneProbe {
                                 .getSelectionModel()
                                 .select(2);
                         fire("save");
-                        check(Math.abs(stage.getWidth() - 1024) < 3, "Saved window size applied");
+                        check(Math.abs(stage.getWidth() - preferredWidth(1024)) < 3, "Saved window size applied");
+                        fire("window-mode");
+                        check(stage.isMaximized(), "Settings maximizes the dashboard");
+                        fire("window-mode");
+                        check(!stage.isMaximized(), "Settings restores the dashboard");
+                        check(new DashboardPreferences().current().size().equals("1024 × 768"),
+                                "A new preferences instance reads the saved window size");
                         ((ToggleButton) dashboard.lookup("#start-maximized")).fire();
                         fire("save");
                         check(
@@ -202,6 +217,7 @@ public final class DashboardSceneProbe {
                             window[0] = stage.getWidth();
                             window[1] = stage.getHeight();
                             ((Button) dashboard.lookup("#play-" + game.id())).fire();
+                            if (game.id().equals("blackjack")) nextDelay = 1200;
                             check(
                                     stage.getTitle().equals(game.title()),
                                     "Launched " + game.title());
@@ -209,23 +225,24 @@ public final class DashboardSceneProbe {
                 steps.add(
                         () -> {
                             Parent gameRoot = stage.getScene().getRoot();
-                            // The native game return action where exposed; otherwise shared public
-                            // route.
-                            Optional<Button> back =
-                                    all(gameRoot).stream()
-                                            .filter(Button.class::isInstance)
-                                            .map(Button.class::cast)
-                                            .filter(
-                                                    b ->
-                                                            b.isVisible()
-                                                                    && (b.getText().equals("Back")
-                                                                            || b.getText()
-                                                                                    .toLowerCase()
-                                                                                    .contains(
-                                                                                            "arcade")))
-                                            .findFirst();
-                            if (back.isPresent()) back.get().fire();
-                            else SceneSwitcher.showMenu(gameRoot);
+                            if (game.id().equals("tetris")) {
+                                ((Button) gameRoot.lookup("#baseTetris")).fire();
+                                gameRoot = stage.getScene().getRoot();
+                                check(gameRoot.lookup("#tetris-back-to-arcade") != null, "Tetris gameplay loaded");
+                            }
+                            switch (game.id()) {
+                                case "invaders" -> {
+                                    key(gameRoot, KeyCode.UP);
+                                    key(gameRoot, KeyCode.SPACE);
+                                }
+                                case "blackjack", "snake" -> {
+                                    key(gameRoot, KeyCode.UP);
+                                    key(gameRoot, KeyCode.ENTER);
+                                }
+                                case "breakout", "bomberman" -> findButton(gameRoot, "Back").fire();
+                                case "tetris" -> ((Button) gameRoot.lookup("#tetris-back-to-arcade")).fire();
+                                default -> findButton(gameRoot, "Back to Arcade").fire();
+                            }
                             check(
                                     stage.getScene().getRoot() == dashboard,
                                     "Retained dashboard after " + game.title());
@@ -267,6 +284,8 @@ public final class DashboardSceneProbe {
                                         .anyMatch(g -> g.title().equals(stage.getTitle())),
                                 "Surprise Me launched an available game");
                         SceneSwitcher.showMenu(stage.getScene().getRoot());
+                    });
+            steps.add(() -> {
                         shot(dashboard, "home-returned", 1440, 900);
                         shell.openAccount();
                     });
@@ -289,6 +308,7 @@ public final class DashboardSceneProbe {
                         check(
                                 ((Label) r.lookup("#feedback")).getText().contains("Enter"),
                                 "Login required validation");
+                        auth.accountRequest = (name, secret, registering) -> false;
                         ((TextField) r.lookup("#username")).setText("probe-only");
                         ((TextField) r.lookup("#password")).setText("not-a-credential");
                         ((Button) r.lookup("#showPassword")).fire();
@@ -296,9 +316,13 @@ public final class DashboardSceneProbe {
                                 r.lookup("#visiblePassword").isVisible(),
                                 "Password visibility toggle");
                         findButton(r, "Log in  →").fire();
+                        check(r.lookup("#loading").isVisible(), "Login starts the background request");
+                    });
+            after(() -> !stage.getScene().getRoot().lookup("#loading").isVisible(), () -> {
+                        Parent r = stage.getScene().getRoot();
                         check(
-                                ((Label) r.lookup("#feedback")).getText().contains("not connected"),
-                                "No fake login");
+                                ((Label) r.lookup("#feedback")).getText().contains("incorrect"),
+                                "Rejected login shows feedback");
                         check(
                                 ((TextField) r.lookup("#password")).getText().isEmpty(),
                                 "Password cleared");
@@ -321,17 +345,38 @@ public final class DashboardSceneProbe {
                         check(
                                 ((Label) r.lookup("#feedback")).getText().contains("do not match"),
                                 "Confirmation validation");
-                        ((TextField) r.lookup("#confirm")).setText("test-value");
-                        findButton(r, "Create account  →").fire();
-                        check(
-                                ((Label) r.lookup("#feedback")).getText().contains("not connected"),
-                                "No fake registration");
                         shot(r, "registration-1024", 1024, 768);
                         shot(r, "registration-900", 900, 650);
-                        findButton(r, "Continue as guest").fire();
-                        check(
-                                stage.getScene().getRoot() == dashboard,
-                                "Guest returns to retained shell");
+                        ((TextField) r.lookup("#confirm")).setText("test-value");
+                        ((AuthController) r.getUserData()).accountRequest = (name, secret, registering) ->
+                                registering && name.equals("probe-only") && secret.equals("test-value");
+                        findButton(r, "Create account  →").fire();
+                    });
+            after(() -> stage.getScene().getRoot() == dashboard, () -> {
+                        check(stage.getScene().getRoot() == dashboard,
+                                "Successful registration returns to the retained dashboard");
+                        check(shell.data().player().orElseThrow().username().equals("probe-only"),
+                                "Successful registration displays the signed-in player");
+                        fire("nav-profile");
+                        check(((Label) dashboard.lookup("#playerName")).getText().equals("probe-only"),
+                                "Profile displays the authenticated player");
+                        fire("nav-settings");
+                        fire("settings-account");
+                        findButton(dashboard, "Sign out").fire();
+                        check(shell.data().player().isEmpty(), "Sign out clears the account session");
+                        shell.openAccount();
+                        Parent r = stage.getScene().getRoot();
+                        r.applyCss();
+                        ((TextField) r.lookup("#username")).setText("probe-only");
+                        ((TextField) r.lookup("#password")).setText("test-value");
+                        ((AuthController) r.getUserData()).accountRequest = (name, secret, registering) ->
+                                !registering && name.equals("probe-only") && secret.equals("test-value");
+                        findButton(r, "Log in  →").fire();
+                    });
+            after(() -> stage.getScene().getRoot() == dashboard, () -> {
+                        check(stage.getScene().getRoot() == dashboard
+                                        && shell.data().player().orElseThrow().username().equals("probe-only"),
+                                "Successful login returns to the retained dashboard");
                     });
             steps.add(
                     () -> {
@@ -343,15 +388,29 @@ public final class DashboardSceneProbe {
                                 dashboard.lookupAll(".game-card").size() == 8,
                                 "Repeated navigation has no duplicate cards");
                         System.out.println(
-                                "SCENE PROBE PASSED: " + checks + " checks; snapshots: " + output);
-                        finish(0);
+                                "SCENE PROBE PASSED: " + checks + " checks");
+                        Platform.exit();
                     });
             next();
         }
 
+        private void after(BooleanSupplier ready, Runnable action) {
+            steps.add(new Runnable() {
+                private int attempts;
+
+                @Override
+                public void run() {
+                    if (ready.getAsBoolean()) action.run();
+                    else if (++attempts == 20) throw new AssertionError("Authentication did not complete");
+                    else steps.addFirst(this);
+                }
+            });
+        }
+
         private void next() {
             if (steps.isEmpty()) return;
-            PauseTransition pause = new PauseTransition(Duration.millis(220));
+            PauseTransition pause = new PauseTransition(Duration.millis(nextDelay));
+            nextDelay = 220;
             pause.setOnFinished(
                     e -> {
                         try {
@@ -362,6 +421,15 @@ public final class DashboardSceneProbe {
                         }
                     });
             pause.play();
+        }
+
+        private static void key(Parent root, KeyCode code) {
+            root.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, false, false, false));
+            root.fireEvent(new KeyEvent(KeyEvent.KEY_RELEASED, "", "", code, false, false, false, false));
+        }
+
+        private static double preferredWidth(int width) {
+            return Math.min(width, Screen.getPrimary().getVisualBounds().getWidth());
         }
 
         private int columns(TilePane grid) {
@@ -378,6 +446,7 @@ public final class DashboardSceneProbe {
         }
 
         private static Button findButton(Parent root, String text) {
+            root.applyCss();
             return all(root).stream()
                     .filter(Button.class::isInstance)
                     .map(Button.class::cast)
@@ -420,7 +489,9 @@ public final class DashboardSceneProbe {
             }
             for (Node n : all(root))
                 if (n instanceof Labeled l && treeVisible(l) && l.isTextTruncated())
-                    throw new AssertionError("Truncated text [" + name + "]: " + l.getText());
+                    throw new AssertionError("Truncated text [" + name + "]: " + l.getText()
+                            + " (" + l.getWidth() + "×" + l.getHeight() + ", preferred "
+                            + l.prefWidth(-1) + "×" + l.prefHeight(l.getWidth()) + ")");
             write(root, name, width, height);
         }
 
@@ -442,6 +513,7 @@ public final class DashboardSceneProbe {
         }
 
         private void write(Parent root, String name, int w, int h) {
+            if (output == null) return;
             try {
                 SnapshotParameters params = new SnapshotParameters();
                 params.setViewport(new Rectangle2D(0, 0, w, h));
@@ -458,19 +530,16 @@ public final class DashboardSceneProbe {
         }
 
         private void fail(Throwable error) {
+            failed = true;
             error.printStackTrace();
-            finish(1);
+            Platform.exit();
         }
 
-        private void finish(int code) {
-            try {
-                node.removeNode();
-                node.flush();
-            } catch (Exception ignored) {
-            }
+        @Override
+        public void stop() {
+            if (shell != null) shell.suspend();
+            stage.setScene(null);
             stage.close();
-            Platform.exit();
-            System.exit(code);
         }
     }
 }

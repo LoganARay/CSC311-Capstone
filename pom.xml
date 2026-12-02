@@ -94,6 +94,9 @@
                         <id>default-cli</id>
                         <configuration>
                             <mainClass>edu.farmingdale.csc311capstone/edu.farmingdale.csc311capstone.HelloApplication</mainClass>
+                            <options>
+                                <option>--enable-native-access=javafx.graphics,javafx.media</option>
+                            </options>
                             <launcher>app</launcher>
                             <jlinkZipName>app</jlinkZipName>
                             <jlinkImageName>app</jlinkImageName>

@@ -7,6 +7,7 @@ import javafx.fxml.FXML;
 public final class LoginController extends AuthController {
     @FXML
     private void register() {
+        if (isSubmitting()) return;
         clearSecrets();
         SceneSwitcher.switchTo(root, "dashboard/registration-view.fxml", "Arcade · Create account");
     }

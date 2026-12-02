@@ -14,19 +14,22 @@ public final class LeaderboardController extends PageController {
     @FXML private StackPane trophy;
     @FXML private TilePane podium;
     @FXML private TableView<DashboardData.Ranking> rankings;
+    @FXML private Label rankingCount;
+    private ComboBox<String> game;
 
     @FXML
     private void initialize() {
         Label art = Ui.label("", "avatar");
         art.setGraphic(Icons.of("trophy"));
         trophy.getChildren().add(art);
-        ComboBox<String> game =
+        game =
                 Ui.combo(
                         java.util.stream.Stream.concat(
                                         java.util.stream.Stream.of("Overall · unavailable"),
                                         GameCatalog.GAMES.stream().map(GameDefinition::title))
                                 .toList());
         game.setId("leaderboard-game");
+        game.valueProperty().addListener((observable, previous, selected) -> onShown());
         ComboBox<String> mode = Ui.combo(List.of("All modes · unavailable"));
         mode.setDisable(true);
         ComboBox<String> period = Ui.combo(List.of("All time · unavailable"));
@@ -66,7 +69,19 @@ public final class LeaderboardController extends PageController {
     }
 
     @Override
-    protected void onShown() {}
+    protected void onShown() {
+        if (shell == null) return;
+        var data = shell.data();
+        var selected = GameCatalog.GAMES.stream().filter(definition -> definition.title().equals(game.getValue()))
+                .findFirst();
+        rankings.getItems().setAll(data.rankingsAvailable() && selected.isPresent()
+                ? data.rankings().stream()
+                        .filter(row -> selected.get().id().equals(row.gameId()))
+                        .toList()
+                : List.of());
+        int count = rankings.getItems().size();
+        rankingCount.setText(count + (count == 1 ? " ranking" : " rankings"));
+    }
 
     @FXML
     private void statistics() {

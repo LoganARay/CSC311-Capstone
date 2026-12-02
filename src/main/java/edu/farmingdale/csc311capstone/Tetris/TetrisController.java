@@ -133,6 +133,13 @@ public class TetrisController {
 
         root.sceneProperty().addListener(
                 (observable, oldScene, newScene) -> {
+                    if (newScene == null) {
+                        at.stop();
+                        return;
+                    }
+                    newScene.windowProperty().addListener((obs, oldWindow, window) -> {
+                        if (window == null) at.stop();
+                    });
                     newScene.addEventFilter(
                             KeyEvent.KEY_PRESSED,
                             this::keyPressed

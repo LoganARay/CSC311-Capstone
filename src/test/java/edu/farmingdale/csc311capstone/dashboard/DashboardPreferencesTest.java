@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.*;
 
-import java.util.UUID;
 import java.util.prefs.Preferences;
 
 class DashboardPreferencesTest {
@@ -12,15 +11,7 @@ class DashboardPreferencesTest {
 
     @BeforeEach
     void setup() {
-        node =
-                Preferences.userRoot()
-                        .node("edu/farmingdale/csc311capstone/test-" + UUID.randomUUID());
-    }
-
-    @AfterEach
-    void cleanup() throws Exception {
-        node.removeNode();
-        node.flush();
+        node = new InMemoryPreferencesFactory().userRoot();
     }
 
     @Test

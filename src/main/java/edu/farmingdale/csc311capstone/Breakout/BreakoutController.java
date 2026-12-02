@@ -85,6 +85,11 @@ public class BreakoutController {
                 updateBallPosition();
             }
         };
+        gameArea.sceneProperty().addListener((obs, oldScene, scene) -> {
+            if (scene != null) scene.windowProperty().addListener((windowProperty, oldWindow, window) -> {
+                if (window == null) gameLoop.stop();
+            });
+        });
     }
 
 

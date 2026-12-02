@@ -1,14 +1,17 @@
 package edu.farmingdale.csc311capstone.dashboard;
 
 import edu.farmingdale.csc311capstone.SceneSwitcher;
+import edu.farmingdale.csc311capstone.Database.DatabaseConnect;
 
+import javafx.concurrent.Task;
 import javafx.fxml.FXML;
+import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
+import java.sql.SQLException;
 import java.util.List;
 
-/** Forms are usable previews, with no credentials stored or fake authentication success. */
 public abstract class AuthController {
     @FXML protected ScrollPane root;
     @FXML private HBox layout, brand;
@@ -20,6 +23,16 @@ public abstract class AuthController {
     @FXML protected Label feedback;
     @FXML private Button showPassword, showConfirm, submitButton;
     @FXML private ProgressIndicator loading;
+    private Task<Boolean> request;
+
+    @FunctionalInterface
+    interface AccountRequest {
+        boolean submit(String username, String password, boolean registration) throws SQLException;
+    }
+
+    AccountRequest accountRequest = (name, secret, registration) -> registration
+            ? DatabaseConnect.register(name, secret)
+            : DatabaseConnect.login(name, secret);
 
     @FXML
     private void initialize() {
@@ -61,7 +74,6 @@ public abstract class AuthController {
                 });
     }
 
-    /** Backend integration can use this while an actual request is pending. */
     public void setBusy(boolean busy) {
         submitButton.setDisable(busy);
         loading.setVisible(busy);
@@ -84,29 +96,62 @@ public abstract class AuthController {
 
     @FXML
     protected void submit() {
-        List<String> errors =
-                confirm == null
-                        ? FormValidation.login(username.getText(), password.getText())
-                        : FormValidation.registration(
-                                username.getText(), password.getText(), confirm.getText());
+        if (request != null) return;
+        String name = username.getText();
+        String secret = password.getText();
+        boolean registration = confirm != null;
+        List<String> errors = registration
+                ? FormValidation.registration(name, secret, confirm.getText())
+                : FormValidation.login(name, secret);
         feedback.getStyleClass().remove("error");
         if (!errors.isEmpty()) {
-            feedback.getStyleClass().add("error");
-            feedback.setText(String.join("\n", errors));
+            showAuthenticationError(String.join("\n", errors));
             return;
         }
-        // No backend contract exists. Do not send, persist, or accept credentials.
-        password.clear();
-        if (confirm != null) confirm.clear();
-        feedback.setText(
-                "Account services are not connected yet. Continue as a guest to explore the"
-                    + " arcade.");
+        if (registration && (name.length() < 4 || name.length() > 20
+                || secret.length() < 8 || secret.length() > 20)) {
+            showAuthenticationError("Use 4–20 characters for your username and 8–20 for your password.");
+            return;
+        }
+
+        Scene scene = root.getScene();
+        Task<Boolean> task = new Task<>() {
+            @Override
+            protected Boolean call() throws SQLException {
+                return accountRequest.submit(name, secret, registration);
+            }
+        };
+        request = task;
+        setBusy(true);
+        feedback.setText(registration ? "Creating your account…" : "Signing in…");
+        task.setOnSucceeded(event -> {
+            request = null;
+            if (scene.getWindow() == null) return;
+            setBusy(false);
+            clearSecrets();
+            if (task.getValue()) SceneSwitcher.showSignedInMenu(root, name);
+            else showAuthenticationError(registration
+                    ? "That username is already taken."
+                    : "The username or password was incorrect.");
+        });
+        task.setOnFailed(event -> {
+            request = null;
+            if (scene.getWindow() == null) return;
+            clearSecrets();
+            showAuthenticationError("Could not reach account services. Try again or continue as a guest.");
+        });
+        Thread.ofVirtual().name("arcade-authentication").start(task);
     }
 
     @FXML
     protected void guest() {
+        if (request != null) return;
         clearSecrets();
         SceneSwitcher.showMenu(root);
+    }
+
+    protected boolean isSubmitting() {
+        return request != null;
     }
 
     protected void clearSecrets() {
