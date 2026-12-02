@@ -1,0 +1,93 @@
+.pixel-cabinet {
+    -fx-font-family: "System";
+    -fx-font-size: 13px;
+    -fx-background-color: -cab-base;
+}
+.pixel-cabinet .label { -fx-text-fill: -cab-text; }
+.pixel-cabinet .masthead { -fx-padding: 18 24 12 24; }
+.pixel-cabinet .top-rail {
+    -fx-border-color: -cab-edge;
+    -fx-border-width: 0 0 2 0;
+    -fx-padding: 0 0 12 0;
+}
+.pixel-cabinet .hud-slot {
+    -fx-background-color: -cab-panel;
+    -fx-border-color: -cab-edge;
+    -fx-border-width: 2 0 0 0;
+    -fx-padding: 9 11 8 11;
+    -fx-min-height: 67;
+}
+.pixel-cabinet .eyebrow,
+.pixel-cabinet .hud-key,
+.pixel-cabinet .life-label,
+.pixel-cabinet .edition,
+.pixel-cabinet .brand,
+.pixel-cabinet .score,
+.pixel-cabinet .hud-value,
+.pixel-cabinet .panel-title,
+.pixel-cabinet .panel-kicker,
+.pixel-cabinet .controls,
+.pixel-cabinet .button {
+    -fx-font-family: "Press Start 2P";
+}
+.pixel-cabinet .brand { -fx-text-fill: -cab-primary; -fx-font-size: 22px; }
+.pixel-cabinet .edition { -fx-text-fill: -cab-secondary; -fx-font-size: 9px; }
+.pixel-cabinet .eyebrow { -fx-text-fill: -cab-muted; -fx-font-size: 8px; }
+.pixel-cabinet .hud-key { -fx-text-fill: -cab-muted; -fx-font-size: 8px; }
+.pixel-cabinet .hud-value { -fx-font-size: 8px; }
+.pixel-cabinet .score { -fx-font-size: 26px; -fx-text-fill: -cab-primary; }
+.pixel-cabinet .score:score-flash { -fx-text-fill: #ffffff; }
+.pixel-cabinet .life-label { -fx-font-size: 7px; -fx-text-fill: -cab-primary; }
+.pixel-cabinet .screen { -fx-border-color: -cab-edge; -fx-border-width: 1; }
+.pixel-cabinet .panel-scroll {
+    -fx-background-color: -cab-panel-edge, -cab-panel;
+    -fx-background-insets: 0, 2;
+    -fx-shape: "M 12 0 H 508 V 5 H 515 V 12 H 520 V 388 H 515 V 395 H 508 V 400 H 12 V 395 H 5 V 388 H 0 V 12 H 5 V 5 H 12 Z";
+    -fx-padding: 4;
+}
+.pixel-cabinet .panel-scroll > .viewport,
+.pixel-cabinet .panel { -fx-background-color: transparent; }
+.pixel-cabinet .panel { -fx-padding: 23 25 22 25; }
+.pixel-cabinet .panel-title {
+    -fx-text-fill: -cab-primary;
+    -fx-font-size: 22px;
+    -fx-text-alignment: center;
+    -fx-line-spacing: 6;
+}
+.pixel-cabinet .menu-title { -fx-font-size: 32px; }
+.pixel-cabinet .panel-kicker {
+    -fx-text-fill: -cab-secondary;
+    -fx-font-size: 8px;
+    -fx-text-alignment: center;
+    -fx-padding: 3 0 2 0;
+}
+.pixel-cabinet .description {
+    -fx-text-fill: -cab-muted;
+    -fx-font-size: 13px;
+    -fx-text-alignment: center;
+    -fx-line-spacing: 2;
+}
+.pixel-cabinet .console { -fx-padding: 12 24 15 24; }
+.pixel-cabinet .controls { -fx-text-fill: -cab-muted; -fx-font-size: 8px; -fx-text-alignment: center; }
+.pixel-cabinet .button {
+    -fx-text-fill: -cab-text;
+    -fx-background-color: -cab-edge, -cab-button;
+    -fx-background-insets: 0, 2;
+    -fx-shape: "M 5 0 H 395 V 4 H 400 V 36 H 395 V 40 H 5 V 36 H 0 V 4 H 5 Z";
+    -fx-padding: 10 13;
+    -fx-font-size: 8px;
+    -fx-cursor: hand;
+}
+.pixel-cabinet .panel .button { -fx-font-size: 9px; -fx-padding: 11 13; }
+.pixel-cabinet .button.primary { -fx-background-color: -cab-primary, -cab-button; -fx-text-fill: -cab-primary; }
+.pixel-cabinet .button:hover,
+.pixel-cabinet .button:focused {
+    -fx-background-color: -cab-primary, -cab-hover;
+    -fx-text-fill: -cab-primary;
+}
+.pixel-cabinet .button:pressed { -fx-background-color: -cab-primary, -cab-base; }
+.pixel-cabinet .button:disabled { -fx-opacity: .46; }
+.pixel-cabinet .scroll-bar:vertical { -fx-background-color: -cab-panel; -fx-pref-width: 12; }
+.pixel-cabinet .scroll-bar:vertical .thumb { -fx-background-color: -cab-edge; -fx-background-radius: 0; }
+.pixel-cabinet .scroll-bar .increment-button,
+.pixel-cabinet .scroll-bar .decrement-button { -fx-padding: 2; }
