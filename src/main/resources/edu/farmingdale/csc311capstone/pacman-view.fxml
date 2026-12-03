@@ -1,95 +1,60 @@
 <?xml version="1.0" encoding="UTF-8"?>
-
-<?import javafx.scene.control.Button?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.layout.AnchorPane?>
-<?import javafx.scene.layout.Pane?>
-<?import javafx.scene.text.Font?>
-
-<AnchorPane xmlns="http://javafx.com/javafx/25"
-            xmlns:fx="http://javafx.com/fxml/1"
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.canvas.Canvas?>
+<?import javafx.geometry.Insets?>
+<BorderPane fx:id="root" xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="edu.farmingdale.csc311capstone.Pacman.PacmanController"
-            prefWidth="600.0"
-            prefHeight="540.0"
-            style="-fx-background-color: black;">
-
-    <children>
-
-        <Label layoutX="62"
-               layoutY="18"
-               text="PAC-MAN"
-               textFill="YELLOW">
-            <font>
-                <Font size="26"/>
-            </font>
-        </Label>
-
-        <Label layoutX="375"
-               layoutY="28"
-               text="ARROW KEYS TO MOVE"
-               textFill="WHITE"/>
-
-        <Pane fx:id="mazePane"
-              layoutX="62"
-              layoutY="70"
-              prefWidth="476"
-              prefHeight="364"
-              style="-fx-background-color: black;"/>
-
-        <Label fx:id="scoreLabel"
-               layoutX="62"
-               layoutY="450"
-               text="Score: 0"
-               textFill="WHITE">
-            <font>
-                <Font size="16"/>
-            </font>
-        </Label>
-
-        <Label fx:id="pelletsLabel"
-               layoutX="205"
-               layoutY="450"
-               text="Pellets Left: 109"
-               textFill="WHITE">
-            <font>
-                <Font size="16"/>
-            </font>
-        </Label>
-
-        <Label fx:id="livesLabel"
-               layoutX="365"
-               layoutY="450"
-               text="Lives: 3"
-               textFill="YELLOW">
-            <font>
-                <Font size="16"/>
-            </font>
-        </Label>
-
-        <Button layoutX="445"
-                layoutY="446"
-                prefWidth="95"
-                prefHeight="32"
-                text="Restart"
-                onAction="#restartGame"/>
-
-        <Button layoutX="405"
-                layoutY="490"
-                prefWidth="135"
-                prefHeight="32"
-                text="Back to Arcade"
-                onAction="#backToArcade"/>
-
-        <Label fx:id="statusLabel"
-               layoutX="62"
-               layoutY="495"
-               text="Avoid ghosts and collect all pellets!"
-               textFill="YELLOW">
-            <font>
-                <Font size="14"/>
-            </font>
-        </Label>
-
-    </children>
-
-</AnchorPane>
+            prefWidth="960" prefHeight="880" minWidth="560" minHeight="620" focusTraversable="true"
+            styleClass="pixel-cabinet, pacman-root" stylesheets="@pacman.css">
+ <top>
+  <VBox spacing="12" styleClass="masthead">
+   <HBox alignment="CENTER_LEFT" spacing="12" styleClass="top-rail">
+    <Label text="PAC-MAN" styleClass="brand"/>
+    <Pane HBox.hgrow="ALWAYS"/>
+    <Label text="CSC311 ARCADE" styleClass="eyebrow"/>
+   </HBox>
+   <HBox alignment="CENTER" spacing="8">
+    <VBox styleClass="hud-slot, score-hud" spacing="7" prefWidth="148" minWidth="148">
+     <Label text="SCORE" styleClass="hud-key"/>
+     <Label fx:id="scoreLabel" text="000000" minWidth="-Infinity" styleClass="score"/>
+    </VBox>
+    <VBox alignment="CENTER" spacing="6" styleClass="hud-slot" HBox.hgrow="ALWAYS">
+     <Label fx:id="modeLabel" styleClass="hud-key" wrapText="true" textAlignment="CENTER"/>
+     <Label fx:id="mazeLabel" styleClass="hud-value" textAlignment="CENTER" visible="false" managed="false"/>
+     <Label fx:id="objectiveLabel" styleClass="hud-value" wrapText="true" textAlignment="CENTER"/>
+    </VBox>
+    <VBox alignment="CENTER_RIGHT" spacing="7" styleClass="hud-slot, life-hud" prefWidth="120" minWidth="120">
+     <Label fx:id="levelLabel" styleClass="hud-key"/>
+     <HBox fx:id="livesDisplay" alignment="CENTER_RIGHT" spacing="4" prefHeight="19">
+      <Label text="LIVES" minWidth="-Infinity" styleClass="life-label"/>
+     </HBox>
+    </VBox>
+   </HBox>
+  </VBox>
+ </top>
+ <center>
+  <StackPane fx:id="board" minWidth="0" minHeight="0" styleClass="screen">
+   <BorderPane.margin><Insets left="24" right="24"/></BorderPane.margin>
+   <Canvas fx:id="canvas" width="912" height="560"/>
+   <ScrollPane fx:id="menuScroll" fitToWidth="true" fitToHeight="true" hbarPolicy="NEVER"
+               maxWidth="524" maxHeight="-Infinity" minWidth="0" minHeight="0" styleClass="panel-scroll">
+    <content><VBox fx:id="overlay" alignment="CENTER" spacing="8" styleClass="panel"/></content>
+   </ScrollPane>
+  </StackPane>
+ </center>
+ <bottom>
+  <VBox spacing="9" styleClass="console">
+   <FlowPane fx:id="ghostLegend" styleClass="ghost-legend" alignment="CENTER" hgap="18" vgap="4"/>
+   <FlowPane alignment="CENTER" hgap="8" vgap="6">
+    <Button fx:id="pauseButton" text="Pause" onAction="#togglePause"/>
+    <Button fx:id="restartButton" text="Restart" onAction="#restartGame"/>
+    <Button text="Pac-Man Menu" onAction="#showMenu"/>
+    <Button fx:id="muteButton" text="Sound: On" onAction="#toggleMute"/>
+    <Button text="Back to Arcade" onAction="#backToArcade"/>
+   </FlowPane>
+   <Label text="ARROWS / WASD MOVE     SPACE PAUSE     R RESTART"
+          styleClass="controls" maxWidth="Infinity" alignment="CENTER" wrapText="true"/>
+  </VBox>
+ </bottom>
+</BorderPane>

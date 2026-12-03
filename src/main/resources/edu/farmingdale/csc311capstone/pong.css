@@ -1,0 +1,42 @@
+@import "pixel-cabinet.css";
+
+.pong-root {
+    -cab-base: #10091f;
+    -cab-panel: #1a1230;
+    -cab-panel-edge: #9f69ed;
+    -cab-edge: #49316d;
+    -cab-text: #f5eaff;
+    -cab-muted: #c1b4db;
+    -cab-primary: #67f7e5;
+    -cab-secondary: #ff83d6;
+    -cab-button: #261944;
+    -cab-hover: #36225b;
+}
+.pong-root .left-hud { -fx-border-color: #38958d; }
+.pong-root .right-hud { -fx-border-color: #944375; }
+.pong-root .cyan { -fx-text-fill: -cab-primary; }
+.pong-root .pink { -fx-text-fill: -cab-secondary; }
+.pong-root .score:score-flash { -fx-text-fill: #ffffff; }
+.pong-root .combo-box {
+    -fx-background-color: -cab-edge, -cab-button;
+    -fx-background-insets: 0, 2;
+    -fx-background-radius: 0;
+    -fx-padding: 2;
+}
+.pong-root .combo-box:hover,
+.pong-root .combo-box:focused { -fx-background-color: -cab-primary, -cab-hover; }
+.pong-root .combo-box .list-cell {
+    -fx-text-fill: -cab-text;
+    -fx-font-family: "Press Start 2P";
+    -fx-font-size: 8px;
+    -fx-padding: 7 12;
+}
+.pong-root .combo-box .arrow { -fx-background-color: -cab-primary; }
+.pong-root .combo-box-popup .list-view {
+    -fx-background-color: -cab-panel-edge, -cab-panel;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 0;
+}
+.pong-root .combo-box-popup .list-cell { -fx-background-color: -cab-panel; }
+.pong-root .combo-box-popup .list-cell:hover,
+.pong-root .combo-box-popup .list-cell:filled:selected { -fx-background-color: -cab-hover; }

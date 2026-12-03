@@ -6,8 +6,12 @@ public class Bomb {
     private double secondsRemaining = 2.0;
 
     public Bomb(int row, int column) {
-        this.row = row;
-        this.column = column;
+        this(row,column,2.0);
+    }
+
+    public Bomb(int row,int column,double fuse) {
+        if(!Double.isFinite(fuse)||fuse<=0)throw new IllegalArgumentException("Bomb fuse must be positive");
+        this.row=row;this.column=column;this.secondsRemaining=fuse;
     }
 
     public void update(double elapsedSeconds) {

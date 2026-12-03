@@ -1,28 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<BorderPane fx:id="root" prefWidth="1040" prefHeight="860" minWidth="0" minHeight="0" styleClass="bomberman-ui" stylesheets="@bomberman-ui.css" xmlns:fx="http://javafx.com/fxml/1" fx:controller="edu.farmingdale.csc311capstone.Bomberman.BombermanController">
+ <top><VBox fx:id="hud" spacing="5" styleClass="hud">
 
-<?import javafx.geometry.Insets?>
-<?import javafx.scene.control.Button?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.GridPane?>
-<?import javafx.scene.layout.VBox?>
-
-<VBox alignment="CENTER" spacing="12.0" prefWidth="600.0" prefHeight="500.0"
-      xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="edu.farmingdale.csc311capstone.Bomberman.BombermanController">
-    <padding><Insets top="12.0" right="12.0" bottom="12.0" left="12.0"/></padding>
-    <HBox alignment="CENTER" spacing="24.0">
-        <Label text="Bomberman" style="-fx-font-size: 24px;"/>
-        <Label fx:id="scoreLabel" text="Score: 0" style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
-    </HBox>
-    <Label text="Arrow keys: Move | Space: Bomb | Avoid the purple enemy and clear the blocks"/>
-    <GridPane fx:id="gameArea" prefWidth="374.0" prefHeight="306.0"
-          minWidth="374.0" minHeight="306.0" maxWidth="374.0" maxHeight="306.0"
-          style="-fx-background-color: #f1f3f5; -fx-border-color: #777777;"/>
-    <Label fx:id="statusLabel" text="Press Start to clear all the brown blocks."/>
-    <HBox alignment="CENTER" spacing="12.0">
-        <Button text="Start" onAction="#handleStart"/>
-        <Button text="Restart" onAction="#handleRestart"/>
-        <Button text="Back" onAction="#handleBack"/>
-    </HBox>
-</VBox>
+  <Label fx:id="scoreLabel" wrapText="true"/>
+  <HBox spacing="12" alignment="CENTER"><Label fx:id="bossLabel" wrapText="true"/><ProgressBar fx:id="bossHealth" prefWidth="180"/></HBox>
+ </VBox></top>
+ <center><StackPane fx:id="gameContainer" minWidth="0" minHeight="0">
+  <Pane fx:id="gameArea" minWidth="0" minHeight="0"/>
+  <StackPane fx:id="overlay" styleClass="menu-shade">
+   <ScrollPane fitToWidth="true" hbarPolicy="NEVER" maxWidth="590" maxHeight="-Infinity" styleClass="menu-scroll">
+   <content><VBox fx:id="menu" alignment="CENTER" spacing="16" maxWidth="530" maxHeight="-Infinity" styleClass="pixel-panel"/></content>
+   </ScrollPane>
+  </StackPane>
+ </StackPane></center>
+</BorderPane>
