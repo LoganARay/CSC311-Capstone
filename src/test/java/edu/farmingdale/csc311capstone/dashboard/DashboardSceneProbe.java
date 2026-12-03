@@ -239,8 +239,7 @@ public final class DashboardSceneProbe {
                                     key(gameRoot, KeyCode.UP);
                                     key(gameRoot, KeyCode.ENTER);
                                 }
-                                case "breakout" -> findButton(gameRoot, "Back").fire();
-                                case "bomberman" -> findButton(gameRoot, "Back to Arcade").fire();
+                                case "breakout", "bomberman" -> findButton(gameRoot, "Back").fire();
                                 case "tetris" -> ((Button) gameRoot.lookup("#tetris-back-to-arcade")).fire();
                                 default -> findButton(gameRoot, "Back to Arcade").fire();
                             }
