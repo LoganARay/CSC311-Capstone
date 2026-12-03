@@ -1,33 +1,63 @@
+.breakout-ui {
+    -fx-background-color: #101820;
+    -fx-background-image: url("BreakoutArt/background_tile.png");
+    -fx-background-repeat: repeat;
+    -fx-font-family: "Press Start 2P";
+}
+.breakout-ui .breakout-hud {
+    -fx-background-color: #101820;
+    -fx-padding: 16 12 10;
+}
 .breakout-ui .breakout-score {
-    -fx-font-size: 24px;
+    -fx-font-size: 28px;
     -fx-font-weight: bold;
     -fx-text-fill: #fff3c4;
 }
-.breakout-ui .breakout-pause-shade {
+.breakout-ui .breakout-stat {
+    -fx-font-size: 15px;
+    -fx-text-fill: #f1c26c;
+}
+.breakout-ui .breakout-menu-shade {
     -fx-background-color: rgba(4,5,13,.78);
     -fx-padding: 12;
 }
-.breakout-ui .breakout-pause-panel {
+.breakout-ui .breakout-menu-scroll,
+.breakout-ui .breakout-menu-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.breakout-ui .breakout-menu-panel {
     -fx-background-color: #121521;
     -fx-border-color: #f1c26c #895c35 #895c35 #f1c26c;
     -fx-border-width: 4;
-    -fx-padding: 26;
-    -fx-font-family: "Press Start 2P";
+    -fx-padding: 28;
 }
-.breakout-ui .breakout-pause-heading {
-    -fx-font-size: 24px;
+.breakout-ui .breakout-menu-title {
+    -fx-font-size: 26px;
     -fx-text-fill: #f1c26c;
+    -fx-padding: 4 0 12;
 }
-.breakout-ui .breakout-pause-panel .button {
-    -fx-font-size: 11px;
-    -fx-padding: 14 10;
+.breakout-ui .breakout-menu-text {
+    -fx-font-size: 12px;
+    -fx-line-spacing: 8;
+    -fx-text-fill: #e9e0c8;
+}
+.breakout-ui .breakout-record {
+    -fx-padding: 6 0;
+}
+.breakout-ui .button,
+.breakout-ui .choice-box {
+    -fx-font-size: 12px;
+    -fx-padding: 13 12;
     -fx-background-color: #252339;
     -fx-border-width: 3;
     -fx-border-color: #685b64 #302635 #302635 #685b64;
     -fx-text-fill: #f6e6bb;
 }
-.breakout-ui .breakout-pause-panel .button:focused,
-.breakout-ui .breakout-pause-panel .button:hover {
+.breakout-ui .choice-box .label { -fx-text-fill: #f6e6bb; }
+.breakout-ui .button:focused,
+.breakout-ui .button:hover,
+.breakout-ui .choice-box:focused {
     -fx-background-color: #8d2635;
     -fx-border-color: #ffd06a;
     -fx-text-fill: #ffe8a1;

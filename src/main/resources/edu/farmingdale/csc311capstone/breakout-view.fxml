@@ -1,66 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
-
 <?import java.net.URL?>
 <?import javafx.geometry.Insets?>
-<?import javafx.scene.control.Button?>
-<?import javafx.scene.control.ChoiceBox?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.layout.BorderPane?>
-<?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.FlowPane?>
-<?import javafx.scene.layout.Pane?>
-<?import javafx.scene.layout.Region?>
-<?import javafx.scene.layout.StackPane?>
-<?import javafx.scene.layout.VBox?>
-
-<BorderPane fx:id="root" styleClass="game-machine" prefWidth="742.0" prefHeight="526.0"
-            xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<BorderPane fx:id="root" styleClass="game-machine, breakout-ui" prefWidth="960" prefHeight="700"
+            minWidth="0" minHeight="0" xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="edu.farmingdale.csc311capstone.Breakout.BreakoutController">
-    <stylesheets>
-        <URL value="@game-machine.css"/>
-        <URL value="@breakout-ui.css"/>
-    </stylesheets>
+    <stylesheets><URL value="@game-machine.css"/><URL value="@breakout-ui.css"/></stylesheets>
     <top>
-        <VBox spacing="5.0">
-            <padding><Insets top="6.0" right="8.0" bottom="6.0" left="8.0"/></padding>
-            <FlowPane alignment="CENTER_LEFT" hgap="8" vgap="4">
-                <Label text="Breakout" styleClass="cabinet-name"/>
+        <VBox fx:id="hud" spacing="8" styleClass="breakout-hud">
+            <FlowPane alignment="CENTER" hgap="24" vgap="10">
                 <Label fx:id="scoreLabel" text="SCORE 0" styleClass="breakout-score"/>
-                <Label fx:id="livesLabel" text="Lives: 3"/>
-                <Region HBox.hgrow="ALWAYS"/>
-                <Button text="Pause / Resume" onAction="#handlePause"/>
-                <Button text="Restart" onAction="#handleRestart"/>
-                <Button text="Modes" onAction="#handleModes"/>
-                <Button text="Back" onAction="#handleBack"/>
+                <Label fx:id="levelLabel" text="LEVEL 1" styleClass="breakout-stat"/>
+                <Label fx:id="livesLabel" text="LIVES 3" styleClass="breakout-stat"/>
+                <Button text="Pause" onAction="#handlePause"/>
             </FlowPane>
-            <HBox alignment="CENTER_LEFT" spacing="5.0">
-
-                <Label fx:id="targetsLabel"/>
-                <Label fx:id="powerLabel"/>
-                <Region HBox.hgrow="ALWAYS"/>
-                <HBox fx:id="audioPanel" alignment="CENTER"/>
-            </HBox>
-            <Label fx:id="statusLabel" wrapText="true" text=""/>
+            <Label fx:id="powerLabel" maxWidth="Infinity" alignment="CENTER" wrapText="true"/>
         </VBox>
     </top>
     <center>
         <StackPane fx:id="gameContainer" minWidth="0" minHeight="0">
-            <padding><Insets top="6.0" right="8.0" bottom="6.0" left="8.0"/></padding>
-            <Pane fx:id="gameArea" prefWidth="550.0" prefHeight="330.0"
-                  minWidth="550.0" minHeight="330.0" maxWidth="550.0" maxHeight="330.0"
-                  style="-fx-background-color: #19242a;"/>
-            <VBox fx:id="modePanel" alignment="CENTER" spacing="12" maxWidth="460" maxHeight="250" style="-fx-background-color: #151e2b; -fx-border-color: #e6a557; -fx-padding: 20;">
-                <Label text="SELECT MODE" styleClass="cabinet-name"/>
-                <ChoiceBox fx:id="modeSelector" accessibleText="Breakout mode" prefWidth="220"/>
-                <Label fx:id="modeDescription" wrapText="true" maxWidth="400"/>
-                <Button text="Play" onAction="#handleStart"/>
-            </VBox>
-            <StackPane fx:id="pauseMenu" visible="false" managed="false" styleClass="breakout-pause-shade">
-                <VBox alignment="CENTER" spacing="18" maxWidth="420" maxHeight="-Infinity" styleClass="breakout-pause-panel">
-                    <Label text="PAUSED" styleClass="breakout-pause-heading"/>
-                    <Button fx:id="resumeButton" text="Resume" onAction="#resumeGame" maxWidth="Infinity"/>
-                    <Button text="Return to Main Menu" onAction="#handleModes" maxWidth="Infinity"/>
-                </VBox>
+            <Pane fx:id="gameArea" focusTraversable="true" prefWidth="550" prefHeight="330"
+                  minWidth="550" minHeight="330" maxWidth="550" maxHeight="330"/>
+            <StackPane fx:id="menuOverlay" styleClass="breakout-menu-shade">
+                <ScrollPane fx:id="menuScroll" fitToWidth="true" maxHeight="-Infinity" hbarPolicy="NEVER" styleClass="breakout-menu-scroll">
+                    <content>
+                        <VBox fx:id="menu" alignment="CENTER" spacing="18" styleClass="breakout-menu-panel"/>
+                    </content>
+                </ScrollPane>
             </StackPane>
         </StackPane>
     </center>
