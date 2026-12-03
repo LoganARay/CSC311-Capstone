@@ -197,10 +197,10 @@ public class TetrisPieces {
                         temp[6]=blockCords[6]-1; temp[7]=blockCords[7];   //⬛⬛⬛⬛
                         temp[8]=2;
                         //horizontal s-spin (only works clockwise)
-                        //⬛🟩⬛⬛⬛     ⬛⬛⬛⬛⬛      ⬛⬛⬛⬛⬛
-                        //⬛🟩🟩⬛⬛     ⬛⬛🟩🟩⬛ push ⬛⬛⬛⬛⬛
-                        //⬜⬜🟩⬛⬜ --> ⬜🟩🟩⬛⬜ -->  ⬜⬜🟩🟩⬜
-                        //⬜⬛⬛⬜⬜     ⬜⬛⬛⬜⬜ down ⬜🟩🟩⬜⬜
+                        //⬛🔳⬛⬛⬛     ⬛⬛⬛⬛⬛      ⬛⬛⬛⬛⬛
+                        //⬛🔳🔳⬛⬛     ⬛⬛🔳🔳⬛ push ⬛⬛⬛⬛⬛
+                        //⬜⬜🔳⬛⬜ --> ⬜🔳🔳⬛⬜ -->  ⬜⬜🔳🔳⬜
+                        //⬜⬛⬛⬜⬜     ⬜⬛⬛⬜⬜ down ⬜🔳🔳⬜⬜
                         //⬜⬜⬜⬜⬜     ⬜⬜⬜⬜⬜      ⬜⬜⬜⬜⬜
                         temp=horizontalSpinS_Z(temp, grid);
                     }
@@ -220,12 +220,12 @@ public class TetrisPieces {
                         temp[6]=blockCords[6]-1; temp[7]=blockCords[7];   //⬛⬛⬛⬛
                         temp[8]=3;
                         //triple z-spin (only works clockwise)
-                        //⬛⬛⬛⬛⬛     ⬛⬛⬛🟥⬛     ⬛⬛⬛⬛⬛
-                        //⬛🟥🟥⬛⬛     ⬛⬛🟥🟥⬛     ⬛⬛⬛⬛⬛
-                        //⬜⬜🟥🟥⬛     ⬜⬜🟥⬛⬛     ⬜⬜⬛⬛⬛
-                        //⬜⬜⬜⬛⬜ --> ⬜⬜⬜⬛⬜ --> ⬜⬜⬜🟥⬜
-                        //⬜⬜⬛⬛⬜     ⬜⬜⬛⬛⬜     ⬜⬜🟥🟥⬜
-                        //⬜⬜⬛⬜⬜     ⬜⬜⬛⬜⬜     ⬜⬜🟥⬜⬜
+                        //⬛⬛⬛⬛⬛     ⬛⬛⬛🔳⬛     ⬛⬛⬛⬛⬛
+                        //⬛🔳🔳⬛⬛     ⬛⬛🔳🔳⬛     ⬛⬛⬛⬛⬛
+                        //⬜⬜🔳🔳⬛     ⬜⬜🔳⬛⬛     ⬜⬜⬛⬛⬛
+                        //⬜⬜⬜⬛⬜ --> ⬜⬜⬜⬛⬜ --> ⬜⬜⬜🔳⬜
+                        //⬜⬜⬛⬛⬜     ⬜⬜⬛⬛⬜     ⬜⬜🔳🔳⬜
+                        //⬜⬜⬛⬜⬜     ⬜⬜⬛⬜⬜     ⬜⬜🔳⬜⬜
                         if(grid[blockCords[0]][blockCords[1]+1] && grid[temp[6]][temp[7]+1] && (temp[7]+3)<=23) {//checking to see if block space is clear for z-spin
                             if (!grid[temp[0]][temp[1] + 3] && !grid[temp[2]][temp[3] + 3] && !grid[temp[4]][temp[5] + 3] && !grid[temp[6]][temp[7] + 3]) {
                                 temp[1]+=3; temp[3]+=3; temp[5]+=3; temp[7]+=3;
@@ -239,10 +239,10 @@ public class TetrisPieces {
                         temp[6]=blockCords[6]+2; temp[7]=blockCords[7];   //⬛⬛⬛⬛
                         temp[8]=0;
                         //wallkick z-spin (only works clockwise)
-                        //⬛⬛🟥⬛⬛     ⬛⬛⬛⬛⬛      ⬛⬛⬛⬛⬛
-                        //⬜🟥🟥⬜⬜     ⬜🟥🟥⬜⬜ push ⬜⬛⬛⬜⬜
-                        //⬜🟥⬛⬜⬜ --> ⬜⬛🟥🟥⬜ -->  ⬜🟥🟥⬜⬜
-                        //⬜⬜⬛⬛⬜     ⬜⬜⬛⬛⬜ down ⬜⬜🟥🟥⬜
+                        //⬛⬛🔳⬛⬛     ⬛⬛⬛⬛⬛      ⬛⬛⬛⬛⬛
+                        //⬜🔳🔳⬜⬜     ⬜🔳🔳⬜⬜ push ⬜⬛⬛⬜⬜
+                        //⬜🔳⬛⬜⬜ --> ⬜⬛🔳🔳⬜ -->  ⬜🔳🔳⬜⬜
+                        //⬜⬜⬛⬛⬜     ⬜⬜⬛⬛⬜ down ⬜⬜🔳🔳⬜
                         //⬜⬜⬜⬜⬜     ⬜⬜⬜⬜⬜      ⬜⬜⬜⬜⬜
                         temp=horizontalSpinS_Z(temp, grid);
                     }
@@ -287,12 +287,12 @@ public class TetrisPieces {
                     }
                     case 2 ->{
                         //tripe t-spin
-                        //⬛⬛⬛⬛⬛🟪⬛       ⬛⬛⬛⬛⬛🟪⬛         ⬛⬛⬛⬛⬛⬛⬛        ⬛⬛⬛⬛⬛⬛⬛         ⬛⬛⬛⬛⬛⬛⬛          ⬛⬛⬛⬛⬛⬛⬛       ⬛⬛⬛⬛⬛⬛⬛
-                        //⬛⬜⬜⬜🟪🟪⬜       ⬛⬜⬜⬜🟪🟪🟪         ⬛⬜⬜⬜⬛🟪⬜        ⬛⬜⬜⬜🟪⬛⬜         ⬛⬜⬜⬜🟪⬛⬜          ⬛⬜⬜⬜⬛⬛⬜       ⬛⬜⬜⬜⬛⬛⬜
-                        //⬛⬜⬜⬛⬛🟪⬜ turn  ⬛⬜⬜⬛⬛⬛⬜  push   ⬛⬜⬜⬛🟪🟪🟪  push  ⬛⬜⬜🟪🟪🟪⬜  turn   ⬛⬜⬜⬛🟪🟪⬜  push    ⬛⬜⬜⬛⬛⬛⬜  push ⬛⬜⬜⬛⬛⬛⬜
-                        //⬛⬜⬜⬛⬜⬜⬜  -->  ⬛⬜⬜⬛⬜⬜⬜  -->    ⬛⬜⬜⬛⬜⬜⬜   -->  ⬛⬜⬜⬛⬜⬜⬜  -->    ⬛⬜⬜⬛🟪⬜⬜   -->    ⬛⬜⬜⬛🟪⬜⬜  -->  ⬛⬜⬜🟪⬜⬜⬜
-                        //⬛⬜⬜⬛⬛⬜⬜       ⬛⬜⬜⬛⬛⬜⬜  down   ⬛⬜⬜⬛⬛⬜⬜  left  ⬛⬜⬜⬛⬛⬜⬜         ⬛⬜⬜⬛⬛⬜⬜ down x2  ⬛⬜⬜⬛🟪🟪⬜  left ⬛⬜⬜🟪🟪⬜⬜
-                        //⬛⬜⬜⬛⬜⬜⬜       ⬛⬜⬜⬛⬜⬜⬜         ⬛⬜⬜⬛⬜⬜⬜        ⬛⬜⬜⬛⬜⬜⬜         ⬛⬜⬜⬛⬜⬜⬜          ⬛⬜⬜⬛🟪⬜⬜       ⬛⬜⬜🟪⬜⬜⬜
+                        //⬛⬛⬛⬛⬛🔳⬛       ⬛⬛⬛⬛⬛🔳⬛         ⬛⬛⬛⬛⬛⬛⬛        ⬛⬛⬛⬛⬛⬛⬛         ⬛⬛⬛⬛⬛⬛⬛          ⬛⬛⬛⬛⬛⬛⬛       ⬛⬛⬛⬛⬛⬛⬛
+                        //⬛⬜⬜⬜🔳🔳⬜       ⬛⬜⬜⬜🔳🔳🔳         ⬛⬜⬜⬜⬛🔳⬜        ⬛⬜⬜⬜🔳⬛⬜         ⬛⬜⬜⬜🔳⬛⬜          ⬛⬜⬜⬜⬛⬛⬜       ⬛⬜⬜⬜⬛⬛⬜
+                        //⬛⬜⬜⬛⬛🔳⬜ turn  ⬛⬜⬜⬛⬛⬛⬜  push   ⬛⬜⬜⬛🔳🔳🔳  push  ⬛⬜⬜🔳🔳🔳⬜  turn   ⬛⬜⬜⬛🔳🔳⬜  push    ⬛⬜⬜⬛⬛⬛⬜  push ⬛⬜⬜⬛⬛⬛⬜
+                        //⬛⬜⬜⬛⬜⬜⬜  -->  ⬛⬜⬜⬛⬜⬜⬜  -->    ⬛⬜⬜⬛⬜⬜⬜   -->  ⬛⬜⬜⬛⬜⬜⬜  -->    ⬛⬜⬜⬛🔳⬜⬜   -->    ⬛⬜⬜⬛🔳⬜⬜  -->  ⬛⬜⬜🔳⬜⬜⬜
+                        //⬛⬜⬜⬛⬛⬜⬜       ⬛⬜⬜⬛⬛⬜⬜  down   ⬛⬜⬜⬛⬛⬜⬜  left  ⬛⬜⬜⬛⬛⬜⬜         ⬛⬜⬜⬛⬛⬜⬜ down x2  ⬛⬜⬜⬛🔳🔳⬜  left ⬛⬜⬜🔳🔳⬜⬜
+                        //⬛⬜⬜⬛⬜⬜⬜       ⬛⬜⬜⬛⬜⬜⬜         ⬛⬜⬜⬛⬜⬜⬜        ⬛⬜⬜⬛⬜⬜⬜         ⬛⬜⬜⬛⬜⬜⬜          ⬛⬜⬜⬛🔳⬜⬜       ⬛⬜⬜🔳⬜⬜⬜
                         boolean regSpin=true;
                         if((blockCords[1]<=20) && blockCords[0]<=8) {
                             if ((grid[blockCords[0] + 1][blockCords[1]] && grid[blockCords[0] + 1][blockCords[1] - 1]
@@ -493,11 +493,11 @@ public class TetrisPieces {
                         temp[8]=1;
                         // triple s-spin (only works counterclockwise)
                         //set to first spin off spawn to entice quicker gameplay
-                        //⬛⬛🟩🟩⬛     ⬛⬛🟩⬛⬛     ⬛⬛⬛⬛⬛
-                        //⬛🟩🟩⬜⬜     ⬛⬛🟩🟩⬜     ⬛⬛⬛⬜⬜
-                        //⬜⬛⬜⬜⬜ --> ⬜⬛⬜🟩⬜ --> ⬜🟩⬜⬜⬜
-                        //⬜⬛⬛⬜⬜     ⬜⬛⬛⬜⬜     ⬜🟩🟩⬜⬜
-                        //⬜⬜⬛⬜⬜     ⬜⬜⬛⬜⬜     ⬜⬜🟩⬜⬜
+                        //⬛⬛🔳🔳⬛     ⬛⬛🔳⬛⬛     ⬛⬛⬛⬛⬛
+                        //⬛🔳🔳⬜⬜     ⬛⬛🔳🔳⬜     ⬛⬛⬛⬜⬜
+                        //⬜⬛⬜⬜⬜ --> ⬜⬛⬜🔳⬜ --> ⬜🔳⬜⬜⬜
+                        //⬜⬛⬛⬜⬜     ⬜⬛⬛⬜⬜     ⬜🔳🔳⬜⬜
+                        //⬜⬜⬛⬜⬜     ⬜⬜⬛⬜⬜     ⬜⬜🔳⬜⬜
                         if(grid[blockCords[0]][blockCords[1]+1] && (temp[7]+2)<=23 && temp[0]>0) {//checking to see if block space is clear for z-spin
                             if (!grid[temp[0]-1][temp[1] + 2] && !grid[temp[2]-1][temp[3] + 2] && !grid[temp[4]-1][temp[5] + 2] && !grid[temp[6]-1][temp[7] + 2]) {
                                 temp[0]--; temp[1]+=2;
@@ -514,10 +514,10 @@ public class TetrisPieces {
                         temp[6]=blockCords[6]-2; temp[7]=blockCords[7];   //⬛⬛⬛⬛
                         temp[8]=2;
                         //s wall kick (only works counterclockwise)
-                        //⬛⬛🟩⬛⬛     ⬛⬛⬛⬛⬛      ⬛⬛⬛⬛⬛
-                        //⬜⬜🟩🟩⬜     ⬜⬜🟩🟩⬜ push ⬜⬜⬛⬛⬜
-                        //⬜⬜⬛🟩⬜ --> ⬜🟩🟩⬛⬜ -->  ⬜⬜🟩🟩⬜
-                        //⬜⬛⬛⬜⬜     ⬜⬛⬛⬜⬜ down ⬜🟩🟩⬜⬜
+                        //⬛⬛🔳⬛⬛     ⬛⬛⬛⬛⬛      ⬛⬛⬛⬛⬛
+                        //⬜⬜🔳🔳⬜     ⬜⬜🔳🔳⬜ push ⬜⬜⬛⬛⬜
+                        //⬜⬜⬛🔳⬜ --> ⬜🔳🔳⬛⬜ -->  ⬜⬜🔳🔳⬜
+                        //⬜⬛⬛⬜⬜     ⬜⬛⬛⬜⬜ down ⬜🔳🔳⬜⬜
                         //⬜⬜⬜⬜⬜     ⬜⬜⬜⬜⬜      ⬜⬜⬜⬜⬜
                         temp=horizontalSpinS_Z(temp, grid);
                     }
@@ -574,10 +574,10 @@ public class TetrisPieces {
                         temp[6]=blockCords[6]+1; temp[7]=blockCords[7];   //⬛⬛⬛⬛
                         temp[8]=0;
                         //horizontal z-spin (only works counterclockwise)
-                        //⬛⬛⬛🟥⬛     ⬛⬛⬛⬛⬛      ⬛⬛⬛⬛⬛
-                        //⬛⬛🟥🟥⬛     ⬛🟥🟥⬛⬛ push ⬛⬛⬛⬛⬛
-                        //⬜⬛🟥⬜⬜ --> ⬜⬛🟥🟥⬜ -->  ⬜🟥🟥⬜⬜
-                        //⬜⬜⬛⬛⬜     ⬜⬜⬛⬛⬜ down ⬜⬜🟥🟥⬜
+                        //⬛⬛⬛🔳⬛     ⬛⬛⬛⬛⬛      ⬛⬛⬛⬛⬛
+                        //⬛⬛🔳🔳⬛     ⬛🔳🔳⬛⬛ push ⬛⬛⬛⬛⬛
+                        //⬜⬛🔳⬜⬜ --> ⬜⬛🔳🔳⬜ -->  ⬜🔳🔳⬜⬜
+                        //⬜⬜⬛⬛⬜     ⬜⬜⬛⬛⬜ down ⬜⬜🔳🔳⬜
                         //⬜⬜⬜⬜⬜     ⬜⬜⬜⬜⬜      ⬜⬜⬜⬜⬜
                         temp=horizontalSpinS_Z(temp, grid);
                     }
