@@ -8,6 +8,7 @@ module edu.farmingdale.csc311capstone {
     requires jdk.httpserver;
     requires java.desktop;
     requires java.prefs;
+    requires java.management;
 
 
     opens edu.farmingdale.csc311capstone to javafx.fxml;
