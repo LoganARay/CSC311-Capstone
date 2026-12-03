@@ -1,65 +1,207 @@
 package edu.farmingdale.csc311capstone;
 
 import java.nio.file.*;
+import java.nio.channels.FileChannel;
 import java.io.*;
-import java.util.Properties;
+import java.time.*;
+import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicReference;
 
 public final class ArcadeRecords {
-    private static final ConcurrentMap<String,String> RECORDS = new ConcurrentHashMap<>();
-    private static final Path FILE = Path.of(System.getProperty("user.home"), ".csc311-arcade", "records.properties");
+    private static final Path DIRECTORY = Path.of(System.getProperty("csc311.records.directory",
+            Path.of(System.getProperty("user.home"), ".csc311-arcade").toString()));
     private static final ExecutorService WORKER = new ThreadPoolExecutor(0, 1, 1, TimeUnit.SECONDS,
             new LinkedBlockingQueue<>(), runnable -> new Thread(runnable, "arcade-records"));
+    private static final Map<String, String> LEGACY = new ConcurrentHashMap<>();
+    private static final AtomicReference<GameResult.Player> PLAYER = new AtomicReference<>(GameResult.Player.guest());
+    private static volatile List<GameResult> cached = List.of();
     private static volatile String error = "";
+    private static ResultStore store = new LocalStore(DIRECTORY);
 
-    static {
-        WORKER.execute(() -> {
-            if (!Files.exists(FILE)) return;
-            Properties stored = new Properties();
-            try (var input = Files.newInputStream(FILE)) {
-                stored.load(input);
-                for (String key : stored.stringPropertyNames()) RECORDS.put(key, stored.getProperty(key));
-            } catch (IOException | IllegalArgumentException exception) {
-                error = "Records unavailable";
-            }
-        });
+    /** JDBC can implement this contract later; all calls execute on the existing records worker. */
+    public interface ResultStore {
+        void save(GameResult result) throws IOException;
+        List<GameResult> load() throws IOException;
     }
+    public record Summary(OptionalLong highScore, Optional<Duration> completionTime, int highestLevel, int runs) {}
+
+    private static final CompletableFuture<Void> READY = CompletableFuture.runAsync(() -> {
+        try {
+            Path file = DIRECTORY.resolve("records.properties");
+            if (Files.exists(file)) {
+                Properties properties = read(file);
+                for (String key : properties.stringPropertyNames()) LEGACY.put(key, properties.getProperty(key));
+            }
+            cached = List.copyOf(store.load());
+        } catch (IOException | IllegalArgumentException failure) {
+            error = "Records unavailable";
+            throw new CompletionException(failure);
+        }
+    }, WORKER);
 
     private ArcadeRecords() {}
+    public static CompletableFuture<Void> ready() { return READY; }
+    public static String error() { return error; }
+    public static GameResult.Player currentPlayer() { return PLAYER.get(); }
+    public static void usePlayer(GameResult.Player player) { PLAYER.set(Objects.requireNonNull(player)); }
 
-    public static String summary(String key) {
-        if (!error.isEmpty()) return error;
-        return "Best score " + RECORDS.getOrDefault(key + ".score", "—")
-                + " • Best time " + RECORDS.getOrDefault(key + ".time", "—");
+    public static CompletableFuture<Void> useStore(ResultStore replacement) {
+        Objects.requireNonNull(replacement);
+        return CompletableFuture.runAsync(() -> {
+            try {
+                List<GameResult> loaded = List.copyOf(replacement.load());
+                store = replacement; cached = loaded; error = "";
+            } catch (IOException | RuntimeException failure) {
+                error = "Records unavailable";
+                throw new CompletionException(failure);
+            }
+        }, WORKER);
     }
 
+    public static CompletableFuture<Void> save(GameResult result) {
+        Objects.requireNonNull(result);
+        return CompletableFuture.runAsync(() -> {
+            try {
+                store.save(result);
+                cached = List.copyOf(store.load());
+                error = "";
+            } catch (IOException | RuntimeException failure) {
+                error = "Result could not be saved. Retry when storage is available.";
+                throw new CompletionException(failure);
+            }
+        }, WORKER);
+    }
+
+    public static CompletableFuture<List<GameResult>> results(GameResult.Player player) {
+        Objects.requireNonNull(player);
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                cached = List.copyOf(store.load()); error = "";
+                return cached.stream().filter(r -> r.player().sameOwner(player))
+                        .sorted(Comparator.comparing(GameResult::completedAt).reversed()).toList();
+            } catch (IOException | RuntimeException failure) {
+                error = "Records unavailable";
+                throw new CompletionException(failure);
+            }
+        }, WORKER);
+    }
+
+    public static Summary summary(GameResult.Player player, String gameId, String mode) {
+        List<GameResult> runs = cached.stream().filter(r -> r.player().sameOwner(player)
+                && r.gameId().equals(gameId) && r.mode().equals(mode)).toList();
+        return new Summary(runs.stream().filter(GameResult::eligibleScore).mapToLong(GameResult::finalScore).max(),
+                runs.stream().filter(GameResult::eligibleCompletionTime).map(GameResult::duration).min(Duration::compareTo),
+                runs.stream().mapToInt(GameResult::highestLevel).max().orElse(0), runs.size());
+    }
+
+    public static OptionalLong legacyScore(String key) {
+        try {
+            String value=LEGACY.get(key+".score");
+            if(value==null) return OptionalLong.empty();
+            long score=Long.parseLong(value);
+            return score<0?OptionalLong.empty():OptionalLong.of(score);
+        } catch(NumberFormatException invalid) { return OptionalLong.empty(); }
+    }
+
+    /** Old account-less aggregates stay separate; they are never assigned to a signed-in player. */
+    public static String summary(String key) {
+        return "Best score " + LEGACY.getOrDefault(key + ".score", "—")
+                + " • Best time " + LEGACY.getOrDefault(key + ".time", "—");
+    }
+
+    /** Compatibility for earlier callers only. New games submit complete GameResults. */
     public static CompletableFuture<Void> record(String key, int score, double seconds) {
         return CompletableFuture.runAsync(() -> {
             try {
-                int best = Integer.parseInt(RECORDS.getOrDefault(key + ".score", "0"));
-                double fastest = Double.parseDouble(RECORDS.getOrDefault(key + ".time", "Infinity").replace("s", ""));
-                RECORDS.put(key + ".score", Integer.toString(Math.max(score, best)));
-                RECORDS.put(key + ".time", String.format(java.util.Locale.ROOT, "%.2fs", Math.min(seconds, fastest)));
-                Properties stored = new Properties();
-                stored.putAll(RECORDS);
-                Files.createDirectories(FILE.getParent());
-                Path temporary = Files.createTempFile(FILE.getParent(), "records-", ".tmp");
-                try {
-                    try (var output = Files.newOutputStream(temporary)) {
-                        stored.store(output, "Arcade personal bests");
-                    }
-                    try {
-                        Files.move(temporary, FILE, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-                    } catch (AtomicMoveNotSupportedException exception) {
-                        Files.move(temporary, FILE, StandardCopyOption.REPLACE_EXISTING);
-                    }
-                } finally {
-                    Files.deleteIfExists(temporary);
+                Files.createDirectories(DIRECTORY);
+                Path file = DIRECTORY.resolve("records.properties");
+                try (FileChannel channel = FileChannel.open(DIRECTORY.resolve("legacy.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+                     var lock = channel.lock()) {
+                    Properties properties = Files.exists(file) ? read(file) : new Properties();
+                    int best = Integer.parseInt(properties.getProperty(key + ".score", "0"));
+                    double fastest = Double.parseDouble(properties.getProperty(key + ".time", "Infinity").replace("s", ""));
+                    properties.setProperty(key + ".score", Integer.toString(Math.max(score, best)));
+                    properties.setProperty(key + ".time", String.format(Locale.ROOT, "%.2fs", Math.min(seconds, fastest)));
+                    write(file, properties);
+                    for (String name : properties.stringPropertyNames()) LEGACY.put(name, properties.getProperty(name));
                 }
-                error = "";
-            } catch (IOException | IllegalArgumentException exception) {
+            } catch (IOException | RuntimeException failure) {
                 error = "Records could not be saved";
+                throw new CompletionException(failure);
             }
         }, WORKER);
+    }
+
+    private static Properties read(Path file) throws IOException {
+        Properties properties = new Properties();
+        try (var input = Files.newInputStream(file)) { properties.load(input); }
+        return properties;
+    }
+    private static void write(Path file, Properties properties) throws IOException {
+        Path temporary = Files.createTempFile(file.getParent(), "records-", ".tmp");
+        try {
+            try (var output = Files.newOutputStream(temporary)) { properties.store(output, "Arcade records"); }
+            try { Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
+            catch (AtomicMoveNotSupportedException unsupported) { Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING); }
+        } finally { Files.deleteIfExists(temporary); }
+    }
+
+    private static final class LocalStore implements ResultStore {
+        private final Path directory, file;
+        LocalStore(Path directory) { this.directory = directory; file = directory.resolve("results.properties"); }
+        @Override public List<GameResult> load() throws IOException {
+            return Files.exists(file) ? decode(read(file)) : List.of();
+        }
+        @Override public void save(GameResult result) throws IOException {
+            Files.createDirectories(directory);
+            try (FileChannel channel = FileChannel.open(directory.resolve("results.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+                 var lock = channel.lock()) {
+                Properties properties = Files.exists(file) ? read(file) : new Properties();
+                List<GameResult> existing = decode(properties);
+                for (var previous : existing) if (previous.runId().equals(result.runId())) {
+                    if (!previous.equals(result)) throw new IOException("Run ID already belongs to a different result");
+                    return;
+                }
+                String k = "run." + result.runId() + ".";
+                properties.setProperty("format.version", "1");
+                properties.setProperty(k + "identity", result.player().identity().name());
+                if (result.playerId() != null) properties.setProperty(k + "playerId", result.playerId());
+                if (result.player().username() != null) properties.setProperty(k + "username", result.player().username());
+                properties.setProperty(k + "gameId", result.gameId());
+                properties.setProperty(k + "gameName", result.gameName());
+                properties.setProperty(k + "mode", result.mode());
+                properties.setProperty(k + "score", Long.toString(result.finalScore()));
+                properties.setProperty(k + "highestLevel", Integer.toString(result.highestLevel()));
+                properties.setProperty(k + "completedLevels", Integer.toString(result.completedLevels()));
+                properties.setProperty(k + "outcome", result.outcome().name());
+                properties.setProperty(k + "duration", result.duration().toString());
+                properties.setProperty(k + "completedAt", result.completedAt().toString());
+                write(file, properties);
+            }
+        }
+        private static List<GameResult> decode(Properties properties) throws IOException {
+            try {
+                if (!properties.isEmpty() && !"1".equals(properties.getProperty("format.version")))
+                    throw new IllegalArgumentException("Unsupported records format");
+                Set<String> ids = new HashSet<>();
+                for (String key : properties.stringPropertyNames()) if (key.startsWith("run.")) {
+                    int end = key.indexOf('.', 4); if (end < 0) throw new IllegalArgumentException("Invalid run key");
+                    ids.add(key.substring(4, end));
+                }
+                List<GameResult> runs = new ArrayList<>();
+                for (String id : ids) {
+                    String k = "run." + id + ".";
+                    var player = new GameResult.Player(GameResult.Identity.valueOf(properties.getProperty(k + "identity")),
+                            properties.getProperty(k + "playerId"), properties.getProperty(k + "username"));
+                    runs.add(new GameResult(UUID.fromString(id), player, properties.getProperty(k + "gameId"),
+                            properties.getProperty(k + "gameName"), properties.getProperty(k + "mode"),
+                            Long.parseLong(properties.getProperty(k + "score")), Integer.parseInt(properties.getProperty(k + "highestLevel")),
+                            Integer.parseInt(properties.getProperty(k + "completedLevels")), GameResult.Outcome.valueOf(properties.getProperty(k + "outcome")),
+                            Duration.parse(properties.getProperty(k + "duration")), Instant.parse(properties.getProperty(k + "completedAt"))));
+                }
+                return List.copyOf(runs);
+            } catch (RuntimeException invalid) { throw new IOException("Invalid saved game results; existing file was preserved", invalid); }
+        }
     }
 }

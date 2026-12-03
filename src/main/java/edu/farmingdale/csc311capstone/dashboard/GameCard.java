@@ -16,7 +16,7 @@ public final class GameCard extends VBox {
         Label name = Ui.label(game.title(), "game-title");
         Label category =
                 Ui.label(
-                        game.id().equals("bomberman") ? "PREVIEW" : game.category().toUpperCase(),
+                        game.category().toUpperCase(),
                         "category-label");
         VBox words = new VBox(3, name, category);
         HBox.setHgrow(words, Priority.ALWAYS);

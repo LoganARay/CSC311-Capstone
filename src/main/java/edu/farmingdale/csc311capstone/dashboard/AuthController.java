@@ -147,7 +147,9 @@ public abstract class AuthController {
     protected void guest() {
         if (request != null) return;
         clearSecrets();
+        javafx.stage.Stage stage = (javafx.stage.Stage) root.getScene().getWindow();
         SceneSwitcher.showMenu(root);
+        if (stage.getScene().getRoot().getUserData() instanceof ArcadeShellController shell) shell.signOut();
     }
 
     protected boolean isSubmitting() {
