@@ -17,6 +17,7 @@ public class HelloApplication extends Application {
 
     @Override
     public void stop() {
+        ArcadeAudio.stopAll();
         if (primaryStage == null || primaryStage.getScene() == null) return;
         if (primaryStage.getScene().getRoot().getUserData() instanceof ArcadeShellController shell) {
             shell.suspend();

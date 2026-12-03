@@ -3,6 +3,7 @@ package edu.farmingdale.csc311capstone.Breakout;
 import edu.farmingdale.csc311capstone.ArcadeAudio;
 import edu.farmingdale.csc311capstone.ArcadeAudio.Cue;
 import edu.farmingdale.csc311capstone.ArcadeRecords;
+import edu.farmingdale.csc311capstone.GameResult;
 import edu.farmingdale.csc311capstone.SceneSwitcher;
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
@@ -32,6 +33,10 @@ public class BreakoutController {
     private double serveRemaining;
     private boolean leftPressed, rightPressed, pausePressed, recordedRun, disposed;
     private HBox audioControls;
+    private java.util.UUID runId;
+    private GameResult.Player runPlayer;
+    private GameResult runResult;
+    private int completedLevels;
 
     @FXML private BorderPane root;
     @FXML private VBox hud, menu;
@@ -178,11 +183,29 @@ public class BreakoutController {
 
     private void showHighScores() {
         showPanel(Screen.HIGH_SCORES, "HIGH SCORES");
+        GameResult.Player owner=ArcadeRecords.currentPlayer();
+        text(owner.identity()==GameResult.Identity.GUEST?"Guest records":"Local records for "+owner.username());
+        var labels=new java.util.LinkedHashMap<BreakoutGame.Mode,Label>();
+        var legacy=new java.util.LinkedHashMap<BreakoutGame.Mode,Label>();
         for (var mode : BreakoutGame.selectableModes()) {
-            Label label = text(mode + "\n" + highScore(mode));
-            label.getStyleClass().add("breakout-record");
+            Label label=text(mode+"\n"+highScore(owner,mode)); label.getStyleClass().add("breakout-record"); labels.put(mode,label);
+            Label old=text(""); old.setManaged(false); old.setVisible(false); legacy.put(mode,old);
         }
+        Label status=text("Loading records…");
         button("Back", "breakout-scores-back", this::showMainMenu);
+        ArcadeRecords.results(owner).whenComplete((runs,failure)->Platform.runLater(()->{
+            if(disposed || screen!=Screen.HIGH_SCORES || !owner.sameOwner(ArcadeRecords.currentPlayer())
+                    || !menu.getChildren().contains(status)) return;
+            status.setText(failure==null?"":"Records unavailable. Please try again.");
+            status.setManaged(failure!=null); status.setVisible(failure!=null);
+            for(var mode:BreakoutGame.selectableModes()) {
+                labels.get(mode).setText(mode+"\n"+highScore(owner,mode));
+                var old=ArcadeRecords.legacyScore(recordKey(mode));
+                boolean present=old.isPresent();
+                legacy.get(mode).setText("Legacy local high score (unassigned)\n"+(present?old.getAsLong():"—"));
+                legacy.get(mode).setVisible(present); legacy.get(mode).setManaged(present);
+            }
+        }));
     }
 
     private void showControls() {
@@ -195,6 +218,7 @@ public class BreakoutController {
     private void startRun(BreakoutGame.Mode mode) {
         stopRound();
         selectedMode = mode; game = new BreakoutGame(mode); recordedRun = false;
+        runId=java.util.UUID.randomUUID(); runPlayer=ArcadeRecords.currentPlayer(); runResult=null; completedLevels=0;
         effects.clear();
         beginServe();
     }
@@ -249,6 +273,7 @@ public class BreakoutController {
         }
         // Another ball's contact can replace the brick contact returned by step.
         if (screen == Screen.PLAYING && game.hasWon()) {
+            completedLevels=Math.max(completedLevels,game.getLevel());
             game.awardTimeBonus();
             if (game.advanceLevel()) {
                 ArcadeAudio.play(Cue.WIN); effects.clear(); beginServe();
@@ -257,30 +282,45 @@ public class BreakoutController {
     }
 
     private void showGameOver(String title) {
+        if(screen==Screen.GAME_OVER && runResult!=null) return;
         stopRound();
         showPanel(Screen.GAME_OVER, title);
         text(game.getMode().toString());
         text("Final score  " + game.getScore());
         text("Highest level  " + game.getLevel());
-        Label best = text(highScore(game.getMode()));
+        Label best=text(highScore(runPlayer,game.getMode()));
+        Label status=text("Saving result…");
         button("Play Again", "breakout-play-again", () -> startRun(game.getMode()));
         button("Main Menu", "breakout-result-main-menu", this::showMainMenu);
-        if (!recordedRun) {
-            recordedRun = true;
-            BreakoutGame finished = game;
-            ArcadeRecords.record(recordKey(finished.getMode()), finished.getScore(), finished.getElapsedTime())
-                    .whenComplete((unused, failure) -> Platform.runLater(() -> {
-                        if (!disposed && game == finished && screen == Screen.GAME_OVER) best.setText(highScore(finished.getMode()));
-                    }));
-        }
+        Button retry=new Button("Retry Save"); retry.setId("breakout-retry-save"); retry.setMaxWidth(Double.MAX_VALUE);
+        retry.setVisible(false); retry.setManaged(false); menu.getChildren().add(retry);
+        GameResult.Outcome outcome=game.isExpired()?GameResult.Outcome.TIMEOUT:
+                game.getLives()==0?GameResult.Outcome.DEFEAT:GameResult.Outcome.VICTORY;
+        if(runResult==null) runResult=new GameResult(runId,runPlayer,"breakout","Breakout",game.getMode().name(),
+                game.getScore(),game.getLevel(),completedLevels,outcome,
+                java.time.Duration.ofNanos(Math.round(game.getElapsedTime()*1_000_000_000)),java.time.Instant.now());
+        retry.setOnAction(event->saveResult(status,best,retry));
+        saveResult(status,best,retry);
+    }
+
+    private void saveResult(Label status,Label best,Button retry) {
+        if(recordedRun) return;
+        recordedRun=true; status.setText("Saving result…"); retry.setVisible(false); retry.setManaged(false);
+        GameResult submitted=runResult;
+        ArcadeRecords.save(submitted).whenComplete((unused,failure)->Platform.runLater(()->{
+            if(disposed || runResult!=submitted) return;
+            if(failure!=null) recordedRun=false;
+            if(screen!=Screen.GAME_OVER) return;
+            best.setText(highScore(submitted.player(),game.getMode()));
+            status.setText(failure==null?"Result saved locally":"Result not saved. Please retry.");
+            retry.setVisible(failure!=null); retry.setManaged(failure!=null);
+        }));
     }
 
     private String recordKey(BreakoutGame.Mode mode) { return "breakout-" + mode.name(); }
-
-    private String highScore(BreakoutGame.Mode mode) {
-        String summary = ArcadeRecords.summary(recordKey(mode));
-        int separator = summary.indexOf(" • ");
-        return (separator < 0 ? summary : summary.substring(0, separator)).replace("Best score", "High score");
+    private String highScore(GameResult.Player owner,BreakoutGame.Mode mode) {
+        var summary=ArcadeRecords.summary(owner,"breakout",mode.name());
+        return "High score "+(summary.highScore().isPresent()?summary.highScore().getAsLong():"—");
     }
 
     private void refreshHud() {
