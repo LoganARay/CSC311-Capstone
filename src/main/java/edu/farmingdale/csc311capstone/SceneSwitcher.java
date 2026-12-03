@@ -123,18 +123,6 @@ public final class SceneSwitcher {
                 state.leave(stage);
             }
         }
-        if ("tetris-home.fxml".equals(fxml) || "tetris-view.fxml".equals(fxml)) {
-            Button back = new Button("← Back to Arcade");
-            back.setId("tetris-back-to-arcade");
-            back.setOnAction(e -> showMenu(back));
-            HBox toolbar = new HBox(back);
-            toolbar.setStyle("-fx-padding: 10; -fx-background-color: #111421;");
-            back.setStyle(
-                    "-fx-background-color: #302544; -fx-text-fill: #F2F2F7; -fx-padding: 8 14;");
-            BorderPane frame = new BorderPane(root);
-            frame.setTop(toolbar);
-            root = frame;
-        }
         if (stage.isMaximized()) stage.setMaximized(false);
         boolean dashboard = MENU_VIEW.equals(fxml);
         boolean auth = fxml.startsWith("dashboard/");

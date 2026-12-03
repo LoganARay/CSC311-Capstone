@@ -1,27 +1,22 @@
 package edu.farmingdale.csc311capstone;
 
-import edu.farmingdale.csc311capstone.dashboard.ArcadeShellController;
 import javafx.application.Application;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Scene;
 import javafx.stage.Stage;
 
+import java.io.IOException;
+
 public class HelloApplication extends Application {
-    public static String username = "no_user";
-    private Stage primaryStage;
+    public static String username="no_user";
 
     @Override
-    public void start(Stage stage) {
-        primaryStage = stage;
-        SceneSwitcher.showLogin(stage);
+    public void start(Stage stage) throws IOException {
+        FXMLLoader fxmlLoader = new FXMLLoader(HelloApplication.class.getResource("hello-view.fxml"));
+        Scene scene = new Scene(fxmlLoader.load(), 1200, 800);
+        stage.setTitle("Hello!");
+        stage.setScene(scene);
         stage.show();
-    }
-
-    @Override
-    public void stop() {
-        if (primaryStage == null || primaryStage.getScene() == null) return;
-        if (primaryStage.getScene().getRoot().getUserData() instanceof ArcadeShellController shell) {
-            shell.suspend();
-        }
-        primaryStage.setScene(null);
     }
 
     public static void main(String[] args) {
