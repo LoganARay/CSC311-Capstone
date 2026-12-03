@@ -1,25 +1,34 @@
 <?xml version="1.0" encoding="UTF-8"?>
-
+<?import java.net.URL?>
 <?import javafx.geometry.Insets?>
-<?import javafx.scene.control.Button?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Pane?>
-<?import javafx.scene.layout.VBox?>
-
-<VBox alignment="CENTER" spacing="12.0" prefWidth="600.0" prefHeight="500.0"
-      xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="edu.farmingdale.csc311capstone.Breakout.BreakoutController">
-    <padding><Insets top="12.0" right="12.0" bottom="12.0" left="12.0"/></padding>
-    <Label text="Breakout" style="-fx-font-size: 24px;"/>
-    <!-- Reserved space for the paddle, ball, and bricks. -->
-    <Pane fx:id="gameArea" prefWidth="550.0" prefHeight="330.0"
-          minWidth="550.0" minHeight="330.0" maxWidth="550.0" maxHeight="330.0"
-          style="-fx-background-color: #f1f3f5; -fx-border-color: #777777;"/>
-    <Label fx:id="statusLabel" text="Static preview - gameplay coming later."/>
-    <HBox alignment="CENTER" spacing="12.0">
-        <Button text="Start" onAction="#handleStart"/>
-        <Button text="Restart" onAction="#handleRestart"/>
-        <Button text="Back" onAction="#handleBack"/>
-    </HBox>
-</VBox>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<BorderPane fx:id="root" styleClass="game-machine, breakout-ui" prefWidth="960" prefHeight="700"
+            minWidth="0" minHeight="0" xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="edu.farmingdale.csc311capstone.Breakout.BreakoutController">
+    <stylesheets><URL value="@game-machine.css"/><URL value="@breakout-ui.css"/></stylesheets>
+    <top>
+        <VBox fx:id="hud" spacing="8" styleClass="breakout-hud">
+            <FlowPane alignment="CENTER" hgap="24" vgap="10">
+                <Label fx:id="scoreLabel" text="SCORE 0" styleClass="breakout-score"/>
+                <Label fx:id="levelLabel" text="LEVEL 1" styleClass="breakout-stat"/>
+                <Label fx:id="livesLabel" text="LIVES 3" styleClass="breakout-stat"/>
+                <Button text="Pause" onAction="#handlePause"/>
+            </FlowPane>
+            <Label fx:id="powerLabel" maxWidth="Infinity" alignment="CENTER" wrapText="true"/>
+        </VBox>
+    </top>
+    <center>
+        <StackPane fx:id="gameContainer" minWidth="0" minHeight="0">
+            <Pane fx:id="gameArea" focusTraversable="true" prefWidth="550" prefHeight="330"
+                  minWidth="550" minHeight="330" maxWidth="550" maxHeight="330"/>
+            <StackPane fx:id="menuOverlay" styleClass="breakout-menu-shade">
+                <ScrollPane fx:id="menuScroll" fitToWidth="true" maxHeight="-Infinity" hbarPolicy="NEVER" styleClass="breakout-menu-scroll">
+                    <content>
+                        <VBox fx:id="menu" alignment="CENTER" spacing="18" styleClass="breakout-menu-panel"/>
+                    </content>
+                </ScrollPane>
+            </StackPane>
+        </StackPane>
+    </center>
+</BorderPane>

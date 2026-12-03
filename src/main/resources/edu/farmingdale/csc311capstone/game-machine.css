@@ -1,0 +1,57 @@
+.game-machine {
+    -fx-background-color: #11171e;
+    -fx-font-family: "Monospaced";
+    -fx-font-size: 12px;
+}
+.game-machine .label {
+    -fx-text-fill: #ccdad5;
+}
+.game-machine .cabinet-name {
+    -fx-text-fill: #e7ca86;
+    -fx-font-weight: bold;
+}
+.game-machine .button, .game-machine .choice-box, .game-machine .toggle-button {
+    -fx-background-color: #222e35;
+    -fx-text-fill: #e1e9e4;
+    -fx-border-color: #394a50;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-padding: 3 8;
+}
+.game-machine .button:hover, .game-machine .button:focused,
+.game-machine .choice-box:focused, .game-machine .toggle-button:focused {
+    -fx-border-color: #8dc0ac;
+}
+.game-machine .choice-box:disabled {
+    -fx-opacity: 0.78;
+}
+.game-machine .toggle-button:selected {
+    -fx-text-fill: #e7ca86;
+    -fx-border-color: #e7ca86;
+}
+.game-machine .slider .track {
+    -fx-background-color: #394a50;
+}
+.game-machine .slider .thumb {
+    -fx-background-color: #8dc0ac;
+}
+.game-machine .context-menu {
+    -fx-background-color: #222e35;
+}
+.game-machine .menu-item:focused {
+    -fx-background-color: #394a50;
+}
+.game-machine .game-overlay {
+    -fx-alignment: center;
+    -fx-background-color: #11171eef;
+    -fx-border-color: #394a50;
+    -fx-text-fill: #e7ca86;
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+    -fx-padding: 8;
+}
+
+/* Cabinet readability at desktop and compact window sizes. */
+.game-machine { -fx-font-size: 13px; }
+.game-machine .cabinet-name { -fx-font-size: 16px; }
+.game-machine .progress-bar .bar { -fx-background-color: #8fd0af; }

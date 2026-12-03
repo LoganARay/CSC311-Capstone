@@ -12,8 +12,8 @@ public class Ball {
         this.x = x;
         this.y = y;
         this.radius = radius;
-        this.velocityX = 3;
-        this.velocityY = -3;
+        this.velocityX = 180;
+        this.velocityY = -180;
     }
 
     public double getX() {
@@ -45,9 +45,30 @@ public class Ball {
     public double getVelocityY() {return this.velocityY;}
 
 
-    public void move() {
-        x += velocityX;
-        y += velocityY;
+    public void move(double elapsedSeconds) {
+        x += velocityX * elapsedSeconds;
+        y += velocityY * elapsedSeconds;
+    }
+
+    boolean overlaps(double left, double top, double width, double height) {
+        return x + radius >= left && x - radius <= left + width
+                && y + radius >= top && y - radius <= top + height;
+    }
+
+    void scaleVelocity(double factor) {
+        velocityX *= factor;
+        velocityY *= factor;
+    }
+
+    void bounceFromPaddle(double hitOffset) {
+        double speed = Math.hypot(velocityX, velocityY);
+        double angle = Math.max(-1, Math.min(1, hitOffset)) * Math.toRadians(62);
+        double minimumAngle = Math.toRadians(5);
+        if (Math.abs(angle) < minimumAngle) {
+            angle = Math.copySign(minimumAngle, angle == 0 ? velocityX : angle);
+        }
+        velocityX = speed * Math.sin(angle);
+        velocityY = -speed * Math.cos(angle);
     }
 
     public void reverseX() {

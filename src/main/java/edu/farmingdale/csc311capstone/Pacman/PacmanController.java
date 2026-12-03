@@ -6,6 +6,7 @@ import edu.farmingdale.csc311capstone.SceneSwitcher;
 
 import javafx.animation.AnimationTimer;
 import javafx.beans.value.ChangeListener;
+import javafx.css.PseudoClass;
 import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
@@ -18,6 +19,7 @@ import javafx.scene.layout.*;
 import javafx.stage.Window;
 
 import java.util.EnumSet;
+import java.util.Locale;
 
 /** Input, screen composition, sound and lifecycle; all rules remain in PacmanMechanics. */
 public class PacmanController {
@@ -26,8 +28,11 @@ public class PacmanController {
     @FXML private Canvas canvas;
     @FXML private ScrollPane menuScroll;
     @FXML private VBox overlay;
-    @FXML private Label scoreLabel, livesLabel, levelLabel, modeLabel, objectiveLabel;
+    @FXML private Label scoreLabel, levelLabel, modeLabel, objectiveLabel, mazeLabel;
+    @FXML private HBox livesDisplay;
+    @FXML private FlowPane ghostLegend;
     @FXML private Button pauseButton, restartButton, muteButton;
+    private static final PseudoClass SCORE_FLASH = PseudoClass.getPseudoClass("score-flash");
     private final PacmanAudio audio = new PacmanAudio();
     private final EnumSet<KeyCode> held = EnumSet.noneOf(KeyCode.class);
     private PacmanMechanics mechanics = new PacmanMechanics();
@@ -35,6 +40,7 @@ public class PacmanController {
     private boolean menu = true, showingResult;
     private long last;
     private double time, scorePulse;
+    private int displayedLives = -1;
     private Scene scene;
     private Window window;
     private final EventHandler<KeyEvent> pressed = this::keyPressed;
@@ -61,6 +67,7 @@ public class PacmanController {
             new AnimationTimer() {
                 @Override
                 public void handle(long now) {
+                    if (now < last) return;
                     double dt = last == 0 ? 0 : (now - last) / 1e9;
                     last = now;
                     time += dt;
@@ -84,11 +91,10 @@ public class PacmanController {
                                 });
                     }
                     scorePulse = Math.max(0, scorePulse - dt);
-                    scoreLabel.setScaleX(1 + scorePulse * .3);
-                    scoreLabel.setScaleY(1 + scorePulse * .3);
+                    scoreLabel.pseudoClassStateChanged(SCORE_FLASH, scorePulse > .16);
                     updateHud();
                     if (menu) renderer.drawAttract(time);
-                    else renderer.draw(mechanics, time, dt, false);
+                    else renderer.draw(mechanics, dt);
                     if (!menu && mechanics.isFinished() && !showingResult) showResults();
                 }
             };
@@ -96,6 +102,11 @@ public class PacmanController {
     @FXML
     private void initialize() {
         renderer = new PacmanRenderer(canvas);
+        for (Personality ghost : Personality.values()) {
+            Label name = new Label(ghost.name(), PacmanSprites.icon(ghost.ordinal(), 1));
+            name.getStyleClass().add(ghost.name().toLowerCase(Locale.ROOT));
+            ghostLegend.getChildren().add(name);
+        }
         canvas.widthProperty().bind(board.widthProperty());
         canvas.heightProperty().bind(board.heightProperty());
         root.sceneProperty()
@@ -186,6 +197,7 @@ public class PacmanController {
         label.setWrapText(true);
         label.setMaxWidth(530);
         label.setAlignment(Pos.CENTER);
+        label.setMinHeight(Region.USE_PREF_SIZE);
         return label;
     }
 
@@ -202,9 +214,15 @@ public class PacmanController {
         return button;
     }
 
-    private void panel(String title, String description, double height) {
+    private Button primary(String title, Runnable action) {
+        Button button = button(title, action);
+        button.getStyleClass().add("primary");
+        return button;
+    }
+
+    private void panel(String title, String description) {
         menuScroll.setVisible(true);
-        menuScroll.setMaxHeight(height);
+        menuScroll.setMaxHeight(Region.USE_PREF_SIZE);
         menuScroll.setVvalue(0);
         overlay.getChildren().setAll(text(title, "panel-title"), text(description, "description"));
     }
@@ -216,29 +234,45 @@ public class PacmanController {
         held.clear();
         audio.stop();
         renderer.clear();
-        panel("P A C - M A N", "MAZE RUNNER / FIVE ARCADE CHALLENGES", 600);
-        for (PacmanMode mode : PacmanMode.values()) {
-            Button b =
-                    button(mode.title.toUpperCase() + "\n" + mode.description, () -> start(mode));
-            b.getStyleClass().add("mode-card");
-            overlay.getChildren().add(b);
-        }
-        overlay.getChildren()
-                .addAll(
-                        button("How to Play", this::showHelp),
-                        text(
-                                "Tab + Enter to choose. Sound and Arcade controls are below.",
-                                "description"));
+        scorePulse = 0;
+        panel("PAC-MAN", "Clear the maze. Use power pellets to turn the chase around.");
+        overlay.getChildren().getFirst().getStyleClass().add("menu-title");
+
+        HBox cast = new HBox(13, PacmanSprites.icon(-1, 2));
+        cast.setAlignment(Pos.CENTER);
+        for (Personality ghost : Personality.values())
+            cast.getChildren().add(PacmanSprites.icon(ghost.ordinal(), 2));
+        overlay.getChildren().addAll(cast,
+                primary("Play Classic", () -> start(PacmanMode.CLASSIC)),
+                button("Choose Mode", this::showModes),
+                button("How to Play", this::showHelp));
         pauseButton.setDisable(true);
         restartButton.setDisable(true);
+    }
+
+    private void showModes() {
+        panel("SELECT MODE", "Pick one of five challenges");
+        menuScroll.setMaxHeight(418);
+        for (PacmanMode mode : PacmanMode.values()) {
+            Label title = text(mode.title.toUpperCase(Locale.ROOT), "mode-name");
+            Label description = text(mode.description, "mode-description");
+            title.setAlignment(Pos.CENTER_LEFT);
+            description.setAlignment(Pos.CENTER_LEFT);
+            Button card = button("", () -> start(mode));
+            card.setAlignment(Pos.CENTER_LEFT);
+            card.getStyleClass().add("mode-card");
+            card.setGraphic(new VBox(3, title, description));
+            card.setAccessibleText(mode.title + ". " + mode.description);
+            overlay.getChildren().add(card);
+        }
+        overlay.getChildren().add(button("Back", this::showMenu));
     }
 
     private void showHelp() {
         panel(
                 "HOW TO PLAY",
                 "Arrow keys or WASD steer. Tap once to keep moving. Queue turns just before"
-                        + " intersections.",
-                500);
+                        + " intersections.");
         overlay.getChildren()
                 .addAll(
                         text(
@@ -266,6 +300,7 @@ public class PacmanController {
         showingResult = false;
         held.clear();
         renderer.clear();
+        scorePulse = 0;
         menuScroll.setVisible(false);
         pauseButton.setDisable(false);
         restartButton.setDisable(false);
@@ -280,12 +315,12 @@ public class PacmanController {
         mechanics.togglePause();
         audio.stop();
         if (mechanics.getState() == State.PAUSED) {
-            panel("PAUSED", "All movement, power timers and match clocks are frozen.", 350);
+            panel("PAUSED", mechanics.getMode().title);
             overlay.getChildren()
                     .addAll(
-                            button("Resume", this::togglePause),
+                            primary("Resume", this::togglePause),
                             button("Restart run", this::restartGame),
-                            button("Pac-Man menu", this::showMenu));
+                            button("Pac-Man Menu", this::showMenu));
         } else {
             menuScroll.setVisible(false);
             last = 0;
@@ -300,6 +335,7 @@ public class PacmanController {
         showingResult = false;
         held.clear();
         renderer.clear();
+        scorePulse = 0;
         menuScroll.setVisible(false);
         last = 0;
         root.requestFocus();
@@ -319,8 +355,7 @@ public class PacmanController {
                 };
         panel(
                 title,
-                mechanics.getMode().title.toUpperCase() + " / " + result.score() + " POINTS",
-                450);
+                mechanics.getMode().title.toUpperCase(Locale.ROOT) + " / " + result.score() + " POINTS");
         overlay.getChildren()
                 .addAll(
                         text(
@@ -344,16 +379,26 @@ public class PacmanController {
                                         + Math.round(result.durationSeconds())
                                         + " seconds",
                                 "description"),
-                        button("Play Again", this::restartGame),
-                        button("Pac-Man menu", this::showMenu),
+                        primary("Play Again", this::restartGame),
+                        button("Pac-Man Menu", this::showMenu),
                         button("Back to Arcade", this::backToArcade));
     }
 
     private void updateHud() {
         scoreLabel.setText(String.format("%06d", mechanics.getScore()));
-        livesLabel.setText("LIVES  " + "● ".repeat(Math.max(0, mechanics.getLives())));
+        int lives = mechanics.getLives();
+        if (lives != displayedLives) {
+            displayedLives = lives;
+            livesDisplay.getChildren().remove(1, livesDisplay.getChildren().size());
+            for (int i = 0; i < lives; i++) livesDisplay.getChildren().add(PacmanSprites.icon(-1, 1));
+            if (lives == 0) livesDisplay.getChildren().add(text("0", "life-label"));
+            livesDisplay.setAccessibleText("Lives: " + lives);
+        }
         levelLabel.setText("LEVEL " + String.format("%02d", mechanics.getLevel()));
-        modeLabel.setText(menu ? "CHOOSE YOUR CHALLENGE" : mechanics.getMode().title.toUpperCase());
+        mazeLabel.setVisible(!menu);
+        mazeLabel.setManaged(!menu);
+        if (!menu) mazeLabel.setText(mechanics.getMazeName().toUpperCase(Locale.ROOT));
+        modeLabel.setText(menu ? "MODE SELECT" : mechanics.getMode().title.toUpperCase(Locale.ROOT));
         String objective = mechanics.getRemainingPellets() + " PELLETS";
         if (mechanics.getMode().duration > 0)
             objective =
@@ -370,8 +415,8 @@ public class PacmanController {
         if (mechanics.getMode() == PacmanMode.SPEED_UP)
             objective = String.format("%.2f× SPEED / ", mechanics.getSpeedMultiplier()) + objective;
         if (mechanics.getFrightenedSeconds() > 0)
-            objective += String.format(" / POWER %.1fs", mechanics.getFrightenedSeconds());
-        objectiveLabel.setText(menu ? "COLLECT / OUTSMART / REPEAT" : objective);
+            objective += String.format(" / POWER\u00a0%.1fs", mechanics.getFrightenedSeconds());
+        objectiveLabel.setText(menu ? "FIVE CHALLENGES" : objective);
         pauseButton.setText(mechanics.getState() == State.PAUSED ? "Resume" : "Pause");
         if (!menu) pauseButton.setDisable(mechanics.isFinished());
     }
@@ -379,7 +424,7 @@ public class PacmanController {
     @FXML
     private void toggleMute() {
         audio.toggleMute();
-        muteButton.setText(audio.isMuted() ? "Sound: off" : "Sound: on");
+        muteButton.setText(audio.isMuted() ? "Sound: Off" : "Sound: On");
     }
 
     @FXML
