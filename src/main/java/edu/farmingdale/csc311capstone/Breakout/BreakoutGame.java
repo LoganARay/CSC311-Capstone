@@ -108,11 +108,12 @@ public class BreakoutGame {
         score = 0;
         lives = 3;
         elapsedTime = 0; expired = false;
+        wideSeconds = 0; slowSeconds = 0; balls.clear();
         buildLevel();
     }
 
     private void buildLevel() {
-        resetPositions();
+        resetPositions(true);
         int layout = (level - 1) % CAMPAIGN_LEVELS + 1;
         timeRemaining = 100 - (layout - 1) * 10;
         bonusAwarded = false;
@@ -142,7 +143,7 @@ public class BreakoutGame {
     }
 
     boolean advanceLevel() {
-        if (mode == Mode.TARGET_HUNT || !hasWon() || lives == 0) {
+        if (mode == Mode.TARGET_HUNT || !hasWon() || lives == 0 || expired) {
             return false;
         }
         awardTimeBonus();
@@ -155,21 +156,25 @@ public class BreakoutGame {
         initializeGame();
     }
 
-    private void resetPositions() {
+    private void resetPositions(boolean preservePowerUps) {
+        int ballCount = preservePowerUps ? Math.max(1, balls.size()) : 1;
+        if (mode == Mode.MULTI_BALL) ballCount = Math.max(3, ballCount);
         drops.clear();
-        wideSeconds = 0;
-        slowSeconds = 0;
-        paddle = new Paddle(225, 300, PADDLE_WIDTH, 12);
+        if (!preservePowerUps) { wideSeconds = 0; slowSeconds = 0; }
+        double width = wideSeconds > 0 ? 150 : PADDLE_WIDTH;
+        paddle = new Paddle((FIELD_WIDTH - width) / 2, 300, width, 12);
         ball = new Ball(275, 280, 8);
         ball.scaleVelocity(1 + ((level - 1) % CAMPAIGN_LEVELS) * 0.12);
+        if (slowSeconds > 0) ball.scaleVelocity(0.74);
         balls.clear(); balls.add(ball);
-        if (mode == Mode.MULTI_BALL) addBalls();
+        while (balls.size() < ballCount) addBalls();
+        while (balls.size() > ballCount) balls.removeLast();
     }
 
     public void loseLife() {
         if (lives > 0) {
             lives--;
-            resetPositions();
+            resetPositions(false);
         }
     }
 
