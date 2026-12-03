@@ -141,12 +141,16 @@ public final class ArcadeShellController {
     }
 
     public void signIn(String username) {
+        edu.farmingdale.csc311capstone.ArcadeRecords.usePlayer(
+                edu.farmingdale.csc311capstone.Database.DatabaseConnect.playerFor(username));
         HelloApplication.username = username;
         setData(new DashboardData(Optional.of(new DashboardData.Player(username, username, null, "")),
                 data.history(), data.rankings(), data.historyAvailable(), data.rankingsAvailable()));
     }
 
     public void signOut() {
+        edu.farmingdale.csc311capstone.Database.DatabaseConnect.clearPlayer();
+        edu.farmingdale.csc311capstone.ArcadeRecords.usePlayer(edu.farmingdale.csc311capstone.GameResult.Player.guest());
         HelloApplication.username = "no_user";
         setData(new DashboardData(Optional.empty(), List.of(), data.rankings(),
                 false, data.rankingsAvailable()));
