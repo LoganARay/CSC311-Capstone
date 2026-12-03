@@ -36,6 +36,12 @@ public class BombermanController {
     private boolean placing, playerFacingLeft, disposed, recorded;
     private static final KeyCode remoteKey=KeyCode.R, stopKey=KeyCode.F;
     private double renderScale=1;
+    private java.util.UUID runId;
+    private GameResult.Player runPlayer;
+    private GameResult runResult;
+    private int completedLevels;
+    private Label saveStatus;
+    private Button retrySave;
 
     @FXML private void initialize() {
         var font = getClass().getResource("/edu/farmingdale/csc311capstone/SnakeFonts/PressStart2P-Regular.ttf");
@@ -155,10 +161,14 @@ public class BombermanController {
     private void settleLevel() {
         clearInput();
         if(game.hasWon()) {
-            if(!recorded) { ArcadeRecords.record("bomberman-"+game.mode().name(),game.getScore(),game.elapsed()); recorded=true; }
-            audio.play(ArcadeAudio.Cue.WIN); showResult(true);
-        } else if(game.isGameOver()) { audio.play(ArcadeAudio.Cue.LOSS); showResult(false); }
-        else if(game.isLevelCleared()) {
+            completedLevels=Math.max(completedLevels,game.getLevel());
+            audio.play(ArcadeAudio.Cue.WIN); showResult(true); saveResult(GameResult.Outcome.VICTORY);
+        } else if(game.isGameOver()) {
+            audio.play(ArcadeAudio.Cue.LOSS); showResult(false);
+            saveResult(game.mode()==CampaignGame.Mode.TIME_ATTACK && game.remaining()<=0
+                    ?GameResult.Outcome.TIMEOUT:GameResult.Outcome.DEFEAT);
+        } else if(game.isLevelCleared()) {
+            completedLevels=Math.max(completedLevels,game.getLevel());
             screen=Screen.COMPLETE; transitionRemaining=2;
             panel("LEVEL COMPLETE"); subtitle("NEXT STAGE"); audio.play(ArcadeAudio.Cue.WIN);
         }
@@ -166,6 +176,7 @@ public class BombermanController {
 
     private void startMode(CampaignGame.Mode mode) {
         selectedMode=mode; game=new CampaignGame(mode); recorded=false;
+        runId=java.util.UUID.randomUUID(); runPlayer=ArcadeRecords.currentPlayer(); runResult=null; completedLevels=0;
         animationTime=pickupFlash=walkRemaining=cooldown=0; playerFacingLeft=false; transitionRemaining=0;
         handleStart();
     }
@@ -215,10 +226,30 @@ public class BombermanController {
         addButton("Back to Arcade",this::handleBack,"backToArcade"); audio.music(true);
     }
     private void showResult(boolean victory) {
+        if((screen==Screen.VICTORY || screen==Screen.GAME_OVER) && runResult!=null) return;
         screen=victory?Screen.VICTORY:Screen.GAME_OVER; audio.music(false);
         panel(victory?"VICTORY":"GAME OVER"); subtitle("SCORE "+game.getScore());
         addButton(victory?"Play Again":"Try Again",() -> startMode(selectedMode),"playAgain");
         addButton("Main Menu",this::showMainMenu,"resultMenu");
+        saveStatus=new Label("Saving result…"); saveStatus.setId("resultSaveStatus"); saveStatus.setWrapText(true);
+        retrySave=button("Retry Save",()->saveResult(runResult.outcome()),"retryResultSave");
+        retrySave.setVisible(false); retrySave.setManaged(false);
+        menu.getChildren().addAll(saveStatus,retrySave);
+    }
+    private void saveResult(GameResult.Outcome outcome) {
+        if(recorded) return;
+        if(runResult==null) runResult=new GameResult(runId,runPlayer,"bomberman","Bomberman",game.mode().name(),
+                game.getScore(),game.getLevel(),completedLevels,outcome,
+                java.time.Duration.ofNanos(Math.round(game.elapsed()*1_000_000_000)),java.time.Instant.now());
+        recorded=true; saveStatus.setText("Saving result…"); retrySave.setVisible(false); retrySave.setManaged(false);
+        GameResult submitted=runResult;
+        ArcadeRecords.save(submitted).whenComplete((unused,failure)->javafx.application.Platform.runLater(()->{
+            if(disposed || runResult!=submitted) return;
+            if(failure!=null) recorded=false;
+            if(screen!=Screen.VICTORY && screen!=Screen.GAME_OVER) return;
+            saveStatus.setText(failure==null?"Result saved locally":"Result not saved. Please retry.");
+            retrySave.setVisible(failure!=null); retrySave.setManaged(failure!=null);
+        }));
     }
     private void openOptions(Screen from) {
         optionsReturn=from; screen=Screen.OPTIONS; clearInput(); panel("OPTIONS");

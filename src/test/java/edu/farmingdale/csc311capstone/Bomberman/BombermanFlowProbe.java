@@ -25,6 +25,19 @@ public final class BombermanFlowProbe {
         private void check(boolean condition,String message){if(!condition)throw new AssertionError(message);checks++;}
         private void click(String id){Node n=stage.getScene().lookup("#"+id);if(!(n instanceof Button b))throw new AssertionError("Missing "+id);b.fire();}
         private void key(KeyCode code){Parent root=stage.getScene().getRoot();root.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED,"","",code,false,false,false,false));root.fireEvent(new KeyEvent(KeyEvent.KEY_RELEASED,"","",code,false,false,false,false));}
+        private void saved(GameResult.Outcome expected)throws Exception {
+            var id=(java.util.UUID)field(controller,"runId");
+            var owner=(GameResult.Player)field(controller,"runPlayer");
+            var results=ArcadeRecords.results(owner).get(5,java.util.concurrent.TimeUnit.SECONDS);
+            var result=results.stream().filter(r->r.runId().equals(id)).findFirst().orElseThrow();
+            check(result.outcome()==expected && result.mode().equals(game().mode().name()),"Wrong saved result/mode");
+            check(result.highestLevel()==game().getLevel(),"Highest level not saved");
+            check(result.completedLevels()==(expected==GameResult.Outcome.VICTORY?game().totalStages():game().getLevel()-1),"Wrong completed levels");
+            check(result.finalScore()==game().getScore(),"Final score not saved");
+            check(expected==GameResult.Outcome.VICTORY || !result.eligibleCompletionTime(),"Failure qualified as completion time");
+            ArcadeRecords.save(result).get(5,java.util.concurrent.TimeUnit.SECONDS);
+            check(ArcadeRecords.results(owner).get(5,java.util.concurrent.TimeUnit.SECONDS).stream().filter(r->r.runId().equals(id)).count()==1,"Duplicate run saved");
+        }
         private void freezeCheck()throws Exception{
             var g=game();double elapsed=g.elapsed(),remaining=g.remaining(),curse=g.skullRemaining();
             double animation=(double)field(controller,"animationTime");var pos=g.playerCell();
@@ -51,6 +64,16 @@ public final class BombermanFlowProbe {
             var loader=new FXMLLoader(getClass().getResource("/edu/farmingdale/csc311capstone/bomberman-view.fxml"));
             Parent root=loader.load();controller=loader.getController();stage.setScene(new Scene(root));stage.show();
             ((AnimationTimer)field(controller,"gameLoop")).stop();
+            if(getParameters().getRaw().contains("--verify-saved")) {
+                var runs=ArcadeRecords.results(GameResult.Player.guest()).get(5,java.util.concurrent.TimeUnit.SECONDS);
+                check(runs.size()==7,"Saved Bomberman runs missing after application restart");
+                check(runs.stream().filter(r->r.outcome()==GameResult.Outcome.VICTORY).count()==3,"Victories missing after restart");
+                check(runs.stream().filter(r->r.outcome()==GameResult.Outcome.DEFEAT).count()==3,"Defeats missing after restart");
+                check(runs.stream().filter(r->r.outcome()==GameResult.Outcome.TIMEOUT).count()==1,"Timeout missing after restart");
+                check(runs.stream().anyMatch(r->r.mode().equals("STORY") && r.outcome()==GameResult.Outcome.DEFEAT
+                        && r.highestLevel()==2 && r.completedLevels()==1),"Partial progression missing after restart");
+                System.out.println("BOMBERMAN RESTART VERIFIED");finish(0);return;
+            }
             check(screen().equals("MENU"),"Dedicated menu missing");
             check(root.lookup("#modeSelector")==null && root.lookup("#statusLabel")==null,"Old UI remains");
             click("mainOptions");check(screen().equals("OPTIONS"),"Main options failed");click("optionsBack");
@@ -82,9 +105,16 @@ public final class BombermanFlowProbe {
                     check(g.capacity()==capacity && g.lives()==lives && g.getScore()>score,"Carryover lost");
                     tick(.01);check(g.getLevel()==stageNumber+1,"Duplicate transition");
                 }
+                saved(GameResult.Outcome.VICTORY);
                 click("playAgain");check(game().getLevel()==1 && game().isRunning(),"Replay failed");
+                if(mode.equals("storyMode")) { complete();tick(2.1); }
                 set(game(),"lives",0);set(game(),"running",false);tick(.01);check(screen().equals("GAME_OVER"),"Game Over missing");
+                saved(GameResult.Outcome.DEFEAT);
                 click("playAgain");check(game().lives()==3 && game().isRunning(),"Try Again failed");
+                if(mode.equals("timeAttack")) {
+                    set(game(),"timeRemaining",0.0);tick(.01);saved(GameResult.Outcome.TIMEOUT);
+                    click("playAgain");
+                }
                 key(KeyCode.ESCAPE);click("exitRun");click("confirmExit");
             }
             // Verify actual wall-clock progression uses the one AnimationTimer, without manual ticks.
