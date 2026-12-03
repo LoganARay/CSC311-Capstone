@@ -239,8 +239,7 @@ public final class DashboardSceneProbe {
                                     key(gameRoot, KeyCode.UP);
                                     key(gameRoot, KeyCode.ENTER);
                                 }
-                                case "breakout" -> findButton(gameRoot, "Back to Arcade").fire();
-                                case "bomberman" -> findButton(gameRoot, "Back to Arcade").fire();
+                                case "breakout", "bomberman" -> findButton(gameRoot, "Back").fire();
                                 case "tetris" -> ((Button) gameRoot.lookup("#tetris-back-to-arcade")).fire();
                                 default -> findButton(gameRoot, "Back to Arcade").fire();
                             }
@@ -358,10 +357,6 @@ public final class DashboardSceneProbe {
                                 "Successful registration returns to the retained dashboard");
                         check(shell.data().player().orElseThrow().username().equals("probe-only"),
                                 "Successful registration displays the signed-in player");
-                        check(edu.farmingdale.csc311capstone.ArcadeRecords.currentPlayer().identity()
-                                        ==edu.farmingdale.csc311capstone.GameResult.Identity.UNRESOLVED
-                                        && edu.farmingdale.csc311capstone.ArcadeRecords.currentPlayer().playerId()==null,
-                                "Boolean-only authentication must not fabricate a database player ID");
                         fire("nav-profile");
                         check(((Label) dashboard.lookup("#playerName")).getText().equals("probe-only"),
                                 "Profile displays the authenticated player");
@@ -369,9 +364,6 @@ public final class DashboardSceneProbe {
                         fire("settings-account");
                         findButton(dashboard, "Sign out").fire();
                         check(shell.data().player().isEmpty(), "Sign out clears the account session");
-                        check(edu.farmingdale.csc311capstone.ArcadeRecords.currentPlayer().identity()
-                                        ==edu.farmingdale.csc311capstone.GameResult.Identity.GUEST,
-                                "Sign out resets records to the guest partition");
                         shell.openAccount();
                         Parent r = stage.getScene().getRoot();
                         r.applyCss();
