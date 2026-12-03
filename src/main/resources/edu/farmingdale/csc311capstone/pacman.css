@@ -1,0 +1,37 @@
+@import "pixel-cabinet.css";
+
+.pacman-root {
+    -cab-base: #0c0b1c;
+    -cab-panel: #151634;
+    -cab-panel-edge: #547bff;
+    -cab-edge: #374880;
+    -cab-text: #f5eddf;
+    -cab-muted: #c4ccec;
+    -cab-primary: #ffdf46;
+    -cab-secondary: #92b5ff;
+    -cab-button: #202448;
+    -cab-hover: #30386a;
+}
+.pacman-root .score-hud { -fx-border-color: #b6993f; }
+.pacman-root .score-hud .score { -fx-font-size: 20px; }
+.pacman-root .console .button { -fx-padding: 10 9; }
+.pacman-root .life-hud { -fx-border-color: #526acd; }
+.pacman-root .panel .mode-card { -fx-alignment: center-left; -fx-padding: 7 13; }
+.pacman-root .panel .mode-card .mode-name {
+    -fx-font-family: "Press Start 2P";
+    -fx-font-size: 9px;
+    -fx-text-fill: -cab-primary;
+}
+.pacman-root .mode-card .mode-description {
+    -fx-font-family: "System";
+    -fx-font-size: 12px;
+    -fx-text-fill: -cab-muted;
+}
+.pacman-root .ghost-legend .label {
+    -fx-font-family: "Press Start 2P";
+    -fx-font-size: 7px;
+}
+.pacman-root .ghost-legend .blinky { -fx-text-fill: #fe7185; }
+.pacman-root .ghost-legend .pinky { -fx-text-fill: #ff9dd2; }
+.pacman-root .ghost-legend .inky { -fx-text-fill: #54efd8; }
+.pacman-root .ghost-legend .clyde { -fx-text-fill: #ffab64; }
