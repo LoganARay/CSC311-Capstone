@@ -1,36 +1,48 @@
 package edu.farmingdale.csc311capstone.Breakout;
 
 import edu.farmingdale.csc311capstone.SceneSwitcher;
+import edu.farmingdale.csc311capstone.ArcadeRecords;
+import javafx.scene.layout.VBox;
+import edu.farmingdale.csc311capstone.ArcadeAudio;
+import edu.farmingdale.csc311capstone.ArcadeAudio.Cue;
+import javafx.scene.layout.HBox;
 import javafx.animation.AnimationTimer;
 import javafx.beans.binding.Bindings;
 import javafx.fxml.FXML;
+import javafx.beans.value.ChangeListener;
+import javafx.stage.Window;
+import javafx.stage.WindowEvent;
+import javafx.event.EventHandler;
 import javafx.scene.control.ChoiceBox;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.control.Button;
+import javafx.scene.text.Font;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
-import javafx.scene.paint.Color;
-import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
 
-import java.util.HashMap;
-import java.util.Map;
 
 public class BreakoutController {
-    private static final double FIELD_WIDTH = 550;
-    private static final double FIELD_HEIGHT = 330;
-    private static final double PADDLE_SPEED = 360;
-    private static final String START_HINT = "Press Start. Use the left and right arrow keys to move.";
+    private static final double FIELD_WIDTH = BreakoutGame.FIELD_WIDTH;
+    private static final double FIELD_HEIGHT = BreakoutGame.FIELD_HEIGHT;
+    private static final double SERVE_DELAY = .8;
+    private double serveRemaining;
     private boolean leftPressed;
     private boolean rightPressed;
     private boolean running;
+    private boolean paused;
+    private boolean pausePressed;
     private long lastFrame;
     private BreakoutGame game;
-    private Rectangle paddleShape;
-    private Circle ballShape;
     private AnimationTimer gameLoop;
-    private Map<Brick, Rectangle> bricks = new HashMap<>();
+    private final BreakoutEffects effects = new BreakoutEffects();
 
+    @FXML private BorderPane root;
+    @FXML private StackPane pauseMenu;
+    @FXML private Button resumeButton;
     @FXML
     private Pane gameArea;
     @FXML
@@ -45,24 +57,51 @@ public class BreakoutController {
     private ChoiceBox<BreakoutGame.Mode> modeSelector;
     @FXML
     private Label targetsLabel;
+    @FXML
+    private Label powerLabel;
+    private Label overlay;
+    @FXML private VBox modePanel;
+    @FXML private Label modeDescription;
 
 
     @FXML
+    private HBox audioPanel;
+
+    @FXML
     private void initialize() {
+        root.getStyleClass().add("breakout-ui");
+        var font = getClass().getResource("/edu/farmingdale/csc311capstone/SnakeFonts/PressStart2P-Regular.ttf");
+        if (font != null) Font.loadFont(font.toExternalForm(), 12);
+        root.widthProperty().addListener((o,a,b) -> scoreLabel.setStyle(
+                "-fx-font-size: " + Math.max(22,Math.min(32,b.doubleValue()/34)) + "px;"));
+        root.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode()==KeyCode.ESCAPE || event.getCode()==KeyCode.P) {
+                if (!pausePressed) handlePause();
+                pausePressed=true;event.consume();
+            }
+        });
+        root.addEventFilter(KeyEvent.KEY_RELEASED, event -> {
+            if (event.getCode()==KeyCode.ESCAPE || event.getCode()==KeyCode.P) pausePressed=false;
+        });
+        statusLabel.managedProperty().bind(statusLabel.textProperty().isNotEmpty());
+        statusLabel.visibleProperty().bind(statusLabel.managedProperty());
+        audioPanel.getChildren().add(ArcadeAudio.controls());
         game = new BreakoutGame();
-        modeSelector.getItems().setAll(BreakoutGame.Mode.values());
+        modeSelector.getItems().setAll(BreakoutGame.selectableModes());
         modeSelector.setValue(BreakoutGame.Mode.NORMAL);
         modeSelector.setOnAction(event -> {
             game = new BreakoutGame(modeSelector.getValue());
             drawGame();
-            statusLabel.setText(START_HINT);
+            modeDescription.setText(game.description() + "\n" + ArcadeRecords.summary("breakout-"+game.getMode().name()));
+            statusLabel.setText("");
         });
         drawGame();
+        modeDescription.setText(game.description() + "\n" + ArcadeRecords.summary("breakout-NORMAL"));
 
         // Scale the view while keeping gameplay positions in the same coordinate system.
         gameArea.scaleXProperty().bind(Bindings.max(0.1, Bindings.min(
-                gameContainer.widthProperty().subtract(24).divide(FIELD_WIDTH),
-                gameContainer.heightProperty().subtract(24).divide(FIELD_HEIGHT))));
+                gameContainer.widthProperty().subtract(12).divide(FIELD_WIDTH),
+                gameContainer.heightProperty().subtract(12).divide(FIELD_HEIGHT))));
         gameArea.scaleYProperty().bind(gameArea.scaleXProperty());
         gameArea.setClip(new Rectangle(FIELD_WIDTH, FIELD_HEIGHT));
         gameArea.setFocusTraversable(true);
@@ -91,6 +130,24 @@ public class BreakoutController {
                 rightPressed = false;
             }
         });
+        EventHandler<WindowEvent> hidden = event -> suspendSession();
+        ChangeListener<Window> windowChanged = (property, previous, window) -> {
+            if (previous != null) {
+                previous.removeEventHandler(WindowEvent.WINDOW_HIDDEN, hidden);
+                suspendSession();
+            }
+            if (window != null) window.addEventHandler(WindowEvent.WINDOW_HIDDEN, hidden);
+        };
+        gameArea.sceneProperty().addListener((property, previous, scene) -> {
+            if (previous != null) {
+                previous.windowProperty().removeListener(windowChanged);
+                windowChanged.changed(previous.windowProperty(), previous.getWindow(), null);
+            }
+            if (scene != null) {
+                scene.windowProperty().addListener(windowChanged);
+                windowChanged.changed(scene.windowProperty(), null, scene.getWindow());
+            }
+        });
         gameArea.setOnMouseClicked(event -> gameArea.requestFocus());
 
         gameLoop = new AnimationTimer() {
@@ -103,95 +160,142 @@ public class BreakoutController {
                 // Limit catch-up after a pause and use small steps to avoid skipped collisions.
                 double elapsed = Math.min((now - lastFrame) / 1_000_000_000.0, 0.05);
                 lastFrame = now;
+                if (serveRemaining > 0) {
+                    serveRemaining=Math.max(0,serveRemaining-elapsed);
+                    effects.render(game,0,false,isTargetHunt());
+                    updatePowerLabel();
+                    return;
+                }
                 int steps = Math.max(1, (int) Math.ceil(elapsed / (1.0 / 120)));
-                for (int i = 0; i < steps && running; i++) {
+                for (int i = 0; i < steps && running && serveRemaining <= 0; i++) {
                     updateMovement(elapsed / steps);
                 }
-                updatePaddlePosition();
-                updateBallPosition();
+                effects.render(game, elapsed, running, isTargetHunt());
+                updatePowerLabel();
+                if (!running && !effects.hasImpacts()) stop();
             }
         };
+        gameArea.sceneProperty().addListener((obs, oldScene, scene) -> {
+            if (scene != null) scene.windowProperty().addListener((windowProperty, oldWindow, window) -> {
+                if (window == null) gameLoop.stop();
+            });
+        });
     }
 
     private void updateMovement(double elapsedSeconds) {
-        Paddle paddle = game.getPaddle();
         int direction = (rightPressed ? 1 : 0) - (leftPressed ? 1 : 0);
-        paddle.move(direction * PADDLE_SPEED * elapsedSeconds, FIELD_WIDTH);
-
-        Ball ball = game.getBall();
-        ball.move(elapsedSeconds);
-        if (ball.getVelocityY() > 0
-                && ball.getY() + ball.getRadius() >= paddle.getY()
-                && ball.getY() - ball.getRadius() < paddle.getY() + paddle.getHeight()
-                && ball.getX() + ball.getRadius() >= paddle.getX()
-                && ball.getX() - ball.getRadius() <= paddle.getX() + paddle.getWidth()) {
-            ball.setY(paddle.getY() - ball.getRadius());
-            ball.reverseY();
-        }
-
-        if (ball.getX() + ball.getRadius() >= FIELD_WIDTH) {
-            ball.setX(FIELD_WIDTH - ball.getRadius());
-            ball.reverseX();
-        } else if (ball.getX() - ball.getRadius() <= 0) {
-            ball.setX(ball.getRadius());
-            ball.reverseX();
-        }
-        if (ball.getY() - ball.getRadius() <= 0) {
-            ball.setY(ball.getRadius());
-            ball.reverseY();
-        }
-        if (ball.getY() - ball.getRadius() >= FIELD_HEIGHT) {
-            running = false;
-            gameLoop.stop();
-            leftPressed = false;
-            rightPressed = false;
-            lastFrame = 0;
-            game.loseLife();
-            drawGame();
-            if (game.getLives() > 0) {
-                statusLabel.setText("Ball missed! Press Start to use your next life.");
-            } else {
-                modeSelector.setDisable(false);
-                statusLabel.setText("Game over! Press Restart to play again.");
-            }
+        int dropsBefore = game.getDrops().size();
+        int livesBefore = game.getLives();
+        double wideBefore = game.getWideSeconds();
+        double slowBefore = game.getSlowSeconds();
+        var contact = game.step(elapsedSeconds, direction);
+        if (dropsBefore > 0 && (game.getLives() > livesBefore || game.getWideSeconds() > wideBefore
+                || game.getSlowSeconds() > slowBefore)) ArcadeAudio.play(Cue.PICKUP);
+        if (game.isExpired()) {
+            stopRound(); modeSelector.setDisable(false);
+            showOverlay("TIME UP", "Press Restart for a new timed run.");
             return;
         }
-        checkBrickCollisions();
+        if (contact.paddleHit()) {
+            ArcadeAudio.play(Cue.PADDLE);
+            effects.impact(game.getBall().getX(), game.getPaddle().getY(), null);
+        }
+        if (contact.ballLost()) {
+            ArcadeAudio.play(game.getLives() > 0 ? Cue.DAMAGE : Cue.LOSS);
+            stopRound();
+            drawGame();
+            if (game.getLives() > 0) {
+                beginServe();
+            } else {
+                modeSelector.setDisable(false);
+                showOverlay("GAME OVER", "Press Restart to start a new run.");
+            }
+        } else if (contact.brick() != null) {
+            onBrickDestroyed(contact.brick());
+        }
     }
 
+    private void stopRound() {
+        running = false;
+        gameLoop.stop();
+        leftPressed = false;
+        rightPressed = false;
+        lastFrame = 0;
+        serveRemaining = 0;
+    }
+
+    private void showOverlay(String title, String hint) {
+        overlay.setText(title);
+        overlay.setVisible(true);
+        statusLabel.setText(hint);
+    }
 
     @FXML
     private void handleStart() {
-        if (game.hasWon()) {
-            return;
-        }
-        if (game.getLives() == 0) {
-            statusLabel.setText("Game over! Press Restart to play again.");
-            return;
-        }
-        if (!running) {
-            modeSelector.setDisable(true);
-            game.startGame();
-            lastFrame = 0;
-            running = true;
-            gameLoop.start();
-        }
-        statusLabel.setText("Game started!");
-        gameArea.requestFocus();
+        if (paused) { resumeGame(); return; }
+        if (running || game.hasWon() || game.getLives()==0 || game.isExpired()) return;
+        modePanel.setVisible(false);modePanel.setManaged(false);modeSelector.setDisable(true);
+        beginServe();
+    }
 
+    private void beginServe() {
+        serveRemaining=SERVE_DELAY;
+        running=true;paused=false;lastFrame=0;
+        hidePauseMenu();overlay.setVisible(false);statusLabel.setText("");
+        leftPressed=rightPressed=false;
+        gameLoop.start();gameArea.requestFocus();
+    }
+
+    private void hidePauseMenu() {
+        pauseMenu.setVisible(false);pauseMenu.setManaged(false);
+    }
+
+    @FXML
+    private void resumeGame() {
+        if (!paused) return;
+        paused=false;running=true;lastFrame=0;
+        leftPressed=rightPressed=false;
+        hidePauseMenu();gameLoop.start();gameArea.requestFocus();
+    }
+
+    @FXML
+    private void handlePause() {
+        if (paused) resumeGame();
+        else if (running) {
+            gameLoop.stop();running=false;paused=true;
+            leftPressed=rightPressed=false;lastFrame=0;
+            pauseMenu.setVisible(true);pauseMenu.setManaged(true);
+            resumeButton.requestFocus();
+        }
+    }
+
+    private void suspendSession() {
+        if (running) handlePause();
+        stopRound();
+        pausePressed = false;
+        ArcadeAudio.stopAll();
+    }
+
+    @FXML private void handleModes() {
+        suspendSession();
+        paused = false;
+        hidePauseMenu();
+        modePanel.setVisible(true); modePanel.setManaged(true); modeSelector.setDisable(false);
+        game = new BreakoutGame(modeSelector.getValue()); drawGame();
+        modeDescription.setText(game.description() + "\n" + ArcadeRecords.summary("breakout-"+game.getMode().name()));
+        modeSelector.requestFocus();
     }
 
     @FXML
     private void handleBack() {
-        gameLoop.stop();
-        running = false;
-        leftPressed = false;
-        rightPressed = false;
+        suspendSession();
         SceneSwitcher.showMenu(gameArea);
     }
 
     @FXML
     private void handleRestart() {
+        paused = false;
+        hidePauseMenu();
         gameLoop.stop();
         running = false;
         leftPressed = false;
@@ -202,36 +306,32 @@ public class BreakoutController {
     }
 
     private void drawGame() {
-        gameArea.getChildren().clear();
-        bricks.clear();
-        scoreLabel.setText("Score: " + game.getScore());
+        effects.clear();
+        buildBoard();
+    }
+
+    private void buildBoard() {
+        overlay = new Label();
+        overlay.getStyleClass().add("game-overlay");
+        overlay.setLayoutY(178);
+        overlay.setPrefWidth(FIELD_WIDTH);
+        overlay.setMouseTransparent(true);
+        gameArea.getChildren().setAll(effects, overlay);
+        showOverlay(game.getLevel() == 1 ? "BREAKOUT" : "SECTOR " + game.getLevel(), "");
+        if (modePanel.isVisible()) overlay.setVisible(false);
+        scoreLabel.setText("SCORE " + game.getScore() + "  •  LEVEL " + game.getLevel());
         livesLabel.setText("Lives: " + game.getLives());
         updateTargetsLabel();
-        Paddle paddle = game.getPaddle();
-        paddleShape = new Rectangle(paddle.getX(), paddle.getY(),
-                paddle.getWidth(), paddle.getHeight());
+        effects.render(game, 0, false, isTargetHunt());
+        updatePowerLabel();
+    }
 
-        paddleShape.setFill(Color.DARKSLATEBLUE);
-
-        Ball ball = game.getBall();
-        ballShape = new Circle(ball.getX(), ball.getY(), ball.getRadius(), Color.DARKORANGE);
-        gameArea.getChildren().addAll(paddleShape, ballShape);
-
-        for (Brick brick : game.getBricks()) {
-            Rectangle brickShape = new Rectangle(brick.getX(), brick.getY(),
-                    brick.getWidth(), brick.getHeight());
-
-
-            brickShape.setFill(brick.isTarget() ? Color.GOLD : Color.STEELBLUE);
-            gameArea.getChildren().add(brickShape);
-
-            bricks.put(brick, brickShape);
-        }
-
+    private boolean isTargetHunt() {
+        return modeSelector.getValue() == BreakoutGame.Mode.TARGET_HUNT;
     }
 
     private void updateTargetsLabel() {
-        boolean targetHunt = modeSelector.getValue() == BreakoutGame.Mode.TARGET_HUNT;
+        boolean targetHunt = isTargetHunt();
         targetsLabel.setVisible(targetHunt);
         targetsLabel.setManaged(targetHunt);
         if (targetHunt) {
@@ -239,46 +339,38 @@ public class BreakoutController {
         }
     }
 
-    private void updatePaddlePosition() {
-
-        paddleShape.setX(game.getPaddle().getX());
-
-    }
-    private void updateBallPosition() {
+    private void onBrickDestroyed(Brick brick) {
+        ArcadeAudio.play(Cue.BRICK);
         Ball ball = game.getBall();
-        ballShape.setCenterX(ball.getX());
-        ballShape.setCenterY(ball.getY());
-    }
-    private void checkBrickCollisions() {
-        Ball ball = game.getBall();
+        effects.impact(ball.getX(), ball.getY(), brick);
+        scoreLabel.setText("SCORE " + game.getScore() + "  •  LEVEL " + game.getLevel());
+        updateTargetsLabel();
+        if (!game.hasWon()) return;
 
-        for (int i = 0; i < game.getBricks().size(); i++) {
-            Brick brick = game.getBricks().get(i);
-
-            boolean collision =
-                    ball.getX() + ball.getRadius() >= brick.getX()
-                            && ball.getX() - ball.getRadius() <= brick.getX() + brick.getWidth()
-                            && ball.getY() + ball.getRadius() >= brick.getY()
-                            && ball.getY() - ball.getRadius() <= brick.getY() + brick.getHeight();
-
-            if (collision) {
-                game.removeBrick(brick);
-                scoreLabel.setText("Score: " + game.getScore());
-                updateTargetsLabel();
-
-                Rectangle brickShape = bricks.remove(brick);
-                gameArea.getChildren().remove(brickShape);
-
-                ball.reverseY();
-                if (game.hasWon()) {
-                    running = false;
-                    gameLoop.stop();
-                    modeSelector.setDisable(false);
-                    statusLabel.setText("You win! Press Restart to play again.");
-                }
-                break;
-            }
+        game.awardTimeBonus();
+        ArcadeAudio.play(Cue.WIN);
+        stopRound();
+        if (game.advanceLevel()) {
+            buildBoard();
+            beginServe();
+        } else {
+            modeSelector.setDisable(false);
+            ArcadeRecords.record("breakout-"+game.getMode().name(),game.getScore(),game.getElapsedTime());
+            scoreLabel.setText("SCORE " + game.getScore() + "  •  LEVEL " + game.getLevel());
+            showOverlay("YOU WIN", "Press Restart to play again.");
         }
+        gameLoop.start();
+    }
+
+    private void updatePowerLabel() {
+        StringBuilder status = new StringBuilder("Balls " + game.getBalls().size());
+        if (game.getMode() == BreakoutGame.Mode.TIME_ATTACK) status.append("   Time ").append((int)Math.ceil(game.getTimeRemaining())).append("s");
+        int wide = (int) Math.ceil(game.getWideSeconds());
+        int slow = (int) Math.ceil(game.getSlowSeconds());
+        if (wide > 0) status.append("   Wide ").append(wide).append("s");
+        if (slow > 0) status.append("   Slow ").append(slow).append("s");
+        if (!status.toString().equals(powerLabel.getText())) powerLabel.setText(status.toString());
+        String lives = "Lives: " + game.getLives();
+        if (!lives.equals(livesLabel.getText())) livesLabel.setText(lives);
     }
 }
-

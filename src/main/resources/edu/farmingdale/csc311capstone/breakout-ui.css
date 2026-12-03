@@ -1,0 +1,34 @@
+.breakout-ui .breakout-score {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #fff3c4;
+}
+.breakout-ui .breakout-pause-shade {
+    -fx-background-color: rgba(4,5,13,.78);
+    -fx-padding: 12;
+}
+.breakout-ui .breakout-pause-panel {
+    -fx-background-color: #121521;
+    -fx-border-color: #f1c26c #895c35 #895c35 #f1c26c;
+    -fx-border-width: 4;
+    -fx-padding: 26;
+    -fx-font-family: "Press Start 2P";
+}
+.breakout-ui .breakout-pause-heading {
+    -fx-font-size: 24px;
+    -fx-text-fill: #f1c26c;
+}
+.breakout-ui .breakout-pause-panel .button {
+    -fx-font-size: 11px;
+    -fx-padding: 14 10;
+    -fx-background-color: #252339;
+    -fx-border-width: 3;
+    -fx-border-color: #685b64 #302635 #302635 #685b64;
+    -fx-text-fill: #f6e6bb;
+}
+.breakout-ui .breakout-pause-panel .button:focused,
+.breakout-ui .breakout-pause-panel .button:hover {
+    -fx-background-color: #8d2635;
+    -fx-border-color: #ffd06a;
+    -fx-text-fill: #ffe8a1;
+}
