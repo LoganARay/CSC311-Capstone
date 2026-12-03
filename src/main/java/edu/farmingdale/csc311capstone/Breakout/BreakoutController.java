@@ -246,12 +246,13 @@ public class BreakoutController {
         } else if (contact.brick() != null) {
             ArcadeAudio.play(Cue.BRICK);
             effects.impact(game.getBall().getX(), game.getBall().getY(), contact.brick());
-            if (game.hasWon()) {
-                game.awardTimeBonus();
-                if (game.advanceLevel()) {
-                    ArcadeAudio.play(Cue.WIN); effects.clear(); beginServe();
-                } else showGameOver("RUN COMPLETE");
-            }
+        }
+        // Another ball's contact can replace the brick contact returned by step.
+        if (screen == Screen.PLAYING && game.hasWon()) {
+            game.awardTimeBonus();
+            if (game.advanceLevel()) {
+                ArcadeAudio.play(Cue.WIN); effects.clear(); beginServe();
+            } else showGameOver("RUN COMPLETE");
         }
     }
 
