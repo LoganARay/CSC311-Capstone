@@ -1,5 +1,11 @@
 # Arcade application UI redesign
 
+This document records the original dashboard implementation. The stability follow-up opens the
+styled login at startup and connects login and registration to the existing Azure player table.
+Run `mvn clean test` to exercise the dashboard on an undisplayed JavaFX stage and run the
+Snake and Blackjack tests. To regenerate screenshots, run
+`mvn -Darcade.screenshots=/absolute/path/to/screenshots test`.
+
 The application now opens into a native JavaFX arcade dashboard with seven screens: Home, Leaderboards, Statistics, Profile, Settings, Login, and Registration. The five dashboard pages share one persistent sidebar. All eight existing game routes are retained, with original artwork and working library controls.
 
 This is a frontend implementation. No authentication or shared database service was present in the fetched repository branches at implementation time. Player-dependent sections therefore show guest, unavailable, or empty states. They do not contain the illustrative players or scores from the design references.

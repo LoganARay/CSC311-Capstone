@@ -1,36 +1,44 @@
 package edu.farmingdale.csc311capstone.Tetris;
 
+import edu.farmingdale.csc311capstone.SceneSwitcher;
 import javafx.animation.AnimationTimer;
 import javafx.beans.binding.Bindings;
+import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
+import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.layout.AnchorPane;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.RowConstraints;
-import javafx.scene.text.Text;
+import javafx.scene.layout.*;
 
-import java.util.Arrays;
-import java.util.List;
+import java.util.*;
+
 
 public class TetrisController {
     private AnimationTimer at;
     private ImageView[] currentBlock;
     public static boolean[][] grid;
     private int blockNumber;
+    private int blockHold=7;
+    private boolean heldThisTurn=false;
     private static int[] pieceCords;
     private double snapInterval =1.0;
     private double fastSnapInterval;
     private double baseSnapInterval;
+    private Queue<Integer> next3Blocks= new ArrayDeque<>();
     private TetrisMechanics tm;
 
     @FXML
     public RowConstraints row20;
+
+    @FXML
+    public AnchorPane badPopUp;
+
+    @FXML
+    public HBox innerRoot;
 
     @FXML
     public RowConstraints row21;
@@ -48,12 +56,18 @@ public class TetrisController {
     private GridPane gamespace;
 
     @FXML
-    private Label gameOver;
+    private Label scores;
 
     @FXML
     private void initialize(){
-        gameOver.setVisible(false);
+        badPopUp.setTranslateX(-250.0);
+        badPopUp.setTranslateY(100.0);
+        badPopUp.setVisible(false);
+        scores.setText("Score:\n00000\nHighscore:\n");
         tm= new TetrisMechanics();
+        next3Blocks.add(tm.getBlock());
+        next3Blocks.add(tm.getBlock());
+        next3Blocks.add(tm.getBlock());
         root.setFocusTraversable(true);
         gamespace.setPickOnBounds(true);
         grid= new boolean[10][24];
@@ -63,10 +77,8 @@ public class TetrisController {
         int[] wallkick_z_setUp= {4,23,6,22,3,23,3,22,3,21,6,21};
         int[] triple_s_setUp= {4,23,5,21,3,23,3,22,3,21,6,23,6,22,6,21,6,20};
         int[] triple_z_setUp= {5,23,4,21,6,23,6,22,6,21,3,23,3,22,3,21,3,20};
-
         int[] tspinSetUp={4,19,4,18,4,17,4,16,4,15,5,15,6,19,6,17,7,19,7,18,7,17,8,19,8,18,8,17,8,16,8,15,8,14,5,14};
-        demoHelper(triple_z_setUp);
-        newBlockEnters();
+        //demoHelper(triple_z_setUp);
 
         baseSnapInterval=snapInterval;
         at= new AnimationTimer() {
@@ -93,17 +105,13 @@ public class TetrisController {
 
                     // Check if 2 seconds have passed
                     if (accumulatedTime >= snapInterval) {
-                        gamespace.getChildren().remove(currentBlock[0]);
-                        gamespace.getChildren().remove(currentBlock[1]);
-                        gamespace.getChildren().remove(currentBlock[2]);
-                        gamespace.getChildren().remove(currentBlock[3]);
+                        removeActiveBlock();
                         pieceCords[1]++; pieceCords[3]++; pieceCords[5]++; pieceCords[7]++;
                         gamespace.add(currentBlock[0], pieceCords[0], pieceCords[1]);
                         gamespace.add(currentBlock[1], pieceCords[2], pieceCords[3]);
                         gamespace.add(currentBlock[2], pieceCords[4], pieceCords[5]);
                         gamespace.add(currentBlock[3], pieceCords[6], pieceCords[7]);
 
-                        // Subtract the interval so we keep the remainder for precise timing
                         accumulatedTime -= snapInterval;
                     }
                 }
@@ -119,7 +127,6 @@ public class TetrisController {
                         }
                         newBlockEnters();
                         snapInterval = 1.0;
-                        at.start();
                     }
                 }
             }
@@ -133,6 +140,13 @@ public class TetrisController {
 
         root.sceneProperty().addListener(
                 (observable, oldScene, newScene) -> {
+                    if (newScene == null) {
+                        at.stop();
+                        return;
+                    }
+                    newScene.windowProperty().addListener((obs, oldWindow, window) -> {
+                        if (window == null) at.stop();
+                    });
                     newScene.addEventFilter(
                             KeyEvent.KEY_PRESSED,
                             this::keyPressed
@@ -143,18 +157,18 @@ public class TetrisController {
                     );
                 }
         );
-        gamespace.paddingProperty().bind(
+        innerRoot.paddingProperty().bind(
                 Bindings.createObjectBinding(() -> {
                     double vPad = root.getHeight() * 0.1;
-                    double hPad = (root.getWidth() * 0.50) - 100.0;
+                    double hPad = (root.getWidth() * 0.50) - 200;
                     return new Insets(vPad, hPad, vPad, hPad);
                 }, root.widthProperty(), root.heightProperty())
         );
-        at.start();
+        newBlockEnters();
     }
 
     private void keyPressed(KeyEvent key){
-        if(key.getCode()== KeyCode.RIGHT){
+        if(key.getCode()==KeyCode.RIGHT){
             if(!TetrisMechanics.checkCollisionHorizontal(pieceCords, true)) {
                 at.stop();
                 removeGridChildren();
@@ -166,7 +180,7 @@ public class TetrisController {
                 at.start();
             }
         }
-        if(key.getCode()== KeyCode.LEFT){
+        if(key.getCode()==KeyCode.LEFT){
             if(!TetrisMechanics.checkCollisionHorizontal(pieceCords, false)) {
                 at.stop();
                 removeGridChildren();
@@ -192,18 +206,44 @@ public class TetrisController {
             snapInterval=fastSnapInterval;
             at.start();
         }
-        if(key.getCode()==KeyCode.R){
+        if(key.getCode()==KeyCode.Z || key.getCode()==KeyCode.R){
             at.stop();
             pieceCords=TetrisPieces.helpRotateR(pieceCords, grid, blockNumber);
             removeGridChildren();
             addGridChildren();
             at.start();
         }
-        if(key.getCode()==KeyCode.L){
+        if(key.getCode()==KeyCode.X || key.getCode()==KeyCode.L){
             at.stop();
             pieceCords=TetrisPieces.helpRotateL(pieceCords, grid, blockNumber);
             removeGridChildren();
             addGridChildren();
+            at.start();
+        }
+        if(key.getCode()==KeyCode.C){
+            at.stop();
+            if(blockHold==7){
+                removeActiveBlock();
+                blockHold=blockNumber;
+                newBlockEnters();
+                heldThisTurn=true;
+            }
+            else if(!heldThisTurn){
+                removeActiveBlock();
+                int swap= blockHold;
+                blockHold=blockNumber;
+                blockNumber=swap;
+                currentBlock=TetrisMechanics.createBlock(blockNumber);
+                pieceCords=TetrisPieces.setStartPiece(blockNumber, grid);
+                if(pieceCords[0]==-1){ //game over
+                    at.stop();
+                    badPopUp.setVisible(true);
+                }else {
+                    at.start();
+                    addGridChildren();
+                }
+                heldThisTurn=true;
+            }
             at.start();
         }
     }
@@ -217,13 +257,17 @@ public class TetrisController {
     }
 
     public void newBlockEnters(){
-        blockNumber= tm.getBlock();
+        heldThisTurn=false;
+        blockNumber= next3Blocks.remove();
+        next3Blocks.add(tm.getBlock());
         currentBlock=TetrisMechanics.createBlock(blockNumber);
         pieceCords=TetrisPieces.setStartPiece(blockNumber, grid);
-        addGridChildren();
         if(pieceCords[0]==-1){ //game over
             at.stop();
-
+            badPopUp.setVisible(true);
+        }else {
+            at.start();
+            addGridChildren();
         }
     }
 
@@ -257,4 +301,21 @@ public class TetrisController {
     public void pauseMenu(){
         System.out.println("Stop");
     }
+
+    public void removeActiveBlock(){
+        gamespace.getChildren().remove(currentBlock[0]);
+        gamespace.getChildren().remove(currentBlock[1]);
+        gamespace.getChildren().remove(currentBlock[2]);
+        gamespace.getChildren().remove(currentBlock[3]);
+    }
+
+    public void tryAgain(ActionEvent actionEvent) {
+        SceneSwitcher.switchTo((Node) actionEvent.getSource(), "tetris-view.fxml", "Tetris");
+    }
+
+    public void backHomeTetris(ActionEvent actionEvent) {
+        SceneSwitcher.switchTo((Node) actionEvent.getSource(), "tetris-home.fxml", "Tetris");
+    }
+
+
 }

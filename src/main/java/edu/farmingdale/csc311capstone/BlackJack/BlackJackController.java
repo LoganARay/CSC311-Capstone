@@ -95,6 +95,8 @@ public class BlackJackController {
     private static final long SLAM_RAISE_MS = 800;     // his hand rising out of the dark
     private static final long SLAM_DROP_MS = 140;      // ...and coming down
     private static final double MASK_RISE = 14;        // how far the mask rises before the slam (low-res pixels)
+    /** Where on the lying hand the slam lands (tabletop pixels from its left; smaller = further left). */
+    private static final double SLAM_U = 56;
     private static final double SLAM_LIFT = 70;        // how high it rises above your hand (low-res pixels)
     private static final long SHAKE_MS = 350;          // the screen shakes when it hits
     private static final double MUSIC_VOLUME = 0.45;
@@ -112,7 +114,7 @@ public class BlackJackController {
 
     // winning Survival (times in ms)
     private static final String[] WIN_LINES = {"You're no fun.", "Leave.", "NOW."};
-    private static final long[] WIN_LINE_MS = {1900, 1500, 1300};
+    private static final long[] WIN_LINE_MS = {1900, 1500, 2000};   // "NOW." stays up while he roars
     private static final long CANDLE_OUT_MS = 3600;    // blown out, then completely black for a few seconds
     private static final double CANDLE_DIE_MS = 300;   // the flame gutters out
     private static final double ROOM_DARKEN_MS = 450;
@@ -137,8 +139,6 @@ public class BlackJackController {
     private static final double LETTER_MS = 55;        // the dealer's words appear a letter every this long...
     private static final double PUNCTUATION_PAUSE_MS = 220;   // ...pausing a little after . , ! ?
     private static final double VOICE_VOLUME = 0.6;
-    private static final int CHEAT_PRESSES = 5;        // testing: press I this many times...
-    private static final long CHEAT_WINDOW_MS = 2000;  // ...within this long, for an instant win
     private static final long GRAVE_FRAME_MS = 80;
 
     /** How far from the top the mode, round and bet buttons sit (full-size pixels). */
@@ -239,14 +239,14 @@ public class BlackJackController {
     private AudioClip candleOutSound;     // the dealer blowing the candle out
     private AudioClip doorSound;          // the door unlocking and opening
     private AudioClip voiceSound;         // the dealer's voice, a blip per letter
+    private AudioClip roarSound;          // his roar on "NOW."
+    private boolean roarPlayed;
     private String speechId = "";         // the line he's saying now
     private long speechStart;             // nanoTime he started saying it
     private int speechShown;              // how many of its letters are showing
     private boolean doorSoundPlayed;
-    private boolean iDown;
     private Color skyTop;             // colors just above and below the night sky picture
     private Color skyBottom;
-    private final java.util.ArrayDeque<Long> cheatPresses = new java.util.ArrayDeque<>();   // recent I presses
     private boolean restartHovered;       // the mouse is on NEW GAME in the graveyard
     private MediaPlayer tableMusic;       // the table's music (paused during an ending)
     private MediaPlayer endMusic;         // the graveyard / night sky music
@@ -342,9 +342,6 @@ public class BlackJackController {
     private void attachTo(Scene scene) {
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
         scene.addEventFilter(KeyEvent.KEY_RELEASED, e -> {
-            if (e.getCode() == KeyCode.I) {
-                iDown = false;
-            }
             if (e.getCode() == KeyCode.SHIFT) {
                 setLower(false);
             } else if (e.getCode() == KeyCode.C) {
@@ -538,13 +535,6 @@ public class BlackJackController {
                 leaveGraveyard();
             }
             return;                     // no menu, no way out but NEW GAME
-        }
-        if (e.getCode() == KeyCode.I) {
-            if (!iDown && !menuOpen && !tv.isStaticRunning()) {
-                cheatKey();             // testing: I x5 quickly = instant win
-            }
-            iDown = true;               // holding it down only counts once
-            return;
         }
         if (e.getCode() == KeyCode.SHIFT) {
             setLower(true);             // (held keys repeat; setLower only reacts to a change)
@@ -832,6 +822,12 @@ public class BlackJackController {
 
     /** Moves the win ending along: at most one step per frame, so each part gets its full time. */
     private void runWinEnding(long now, long ms) {
+        if (ending == Ending.WIN_TALKING && !roarPlayed && ms >= WIN_LINE_MS[0] + WIN_LINE_MS[1]) {
+            roarPlayed = true;                            // "NOW." - with a roar
+            if (roarSound != null) {
+                roarSound.play(1.0);
+            }
+        }
         if (ending == Ending.WIN_TALKING && ms >= winTalkMs()) {
             ending = Ending.CANDLE_OUT;
             endingAt = now;
@@ -862,28 +858,13 @@ public class BlackJackController {
 
     private void startWinEnding(long now) {
         gameOverStaticDone = true;
+        roarPlayed = false;
         pauseTableMusic();
         ending = Ending.WIN_TALKING;
         endingAt = now;
         lowerHeld = false;
         setChest(false);
         shotClockDeadline = 0;
-    }
-
-    /**
-     * FOR TESTING: press I five times quickly (within CHEAT_WINDOW_MS) to jump straight to the
-     * win ending, in any mode. Remove this before handing the game in, if you like.
-     */
-    private void cheatKey() {
-        long now = System.nanoTime();
-        cheatPresses.addLast(now);
-        while (!cheatPresses.isEmpty() && now - cheatPresses.peekFirst() > CHEAT_WINDOW_MS * 1_000_000L) {
-            cheatPresses.removeFirst();
-        }
-        if (cheatPresses.size() >= CHEAT_PRESSES) {
-            cheatPresses.clear();
-            startWinEnding(now);
-        }
     }
 
     private static long winTalkMs() {
@@ -907,7 +888,8 @@ public class BlackJackController {
         g.setFont(pixelFont(last ? 40 : 24));
         g.setTextAlign(TextAlignment.CENTER);
         double shake = last ? (Math.random() * 2 - 1) * 3 * PIXEL_SIZE : (Math.random() < 0.2 ? PIXEL_SIZE : 0);
-        speak(g, "win" + line, WIN_LINES[line], canvas.getWidth() / 2 + shake, (dealerY() + 64) * PIXEL_SIZE, BLOOD);
+        // "NOW." gets no voice blips: just the roar
+        speak(g, "win" + line, WIN_LINES[line], canvas.getWidth() / 2 + shake, (dealerY() + 64) * PIXEL_SIZE, BLOOD, !last);
     }
 
     /** How bright the candle is: 1 normally; once he blows it out it gutters and dies. */
@@ -1072,7 +1054,7 @@ public class BlackJackController {
      */
     private void drawSlam(GraphicsContext g, long now) {
         long ms = ending == Ending.SLAM ? (now - endingAt) / 1_000_000L : Long.MAX_VALUE;
-        double[] target = toScreen(HAND_U + 68, FLAT_H - 46);   // on the back of the hand lying on the table
+        double[] target = toScreen(HAND_U + SLAM_U, FLAT_H - 46);   // on the back of the hand lying on the table
         double shoulderX = lw / 2.0 - SHOULDER_FROM_MIDDLE;      // the mask's right side (your left)
         double shoulderY = horizon - SHOULDER_ABOVE_TABLE;
         double angle = Math.toDegrees(Math.atan2(target[1] - shoulderY, target[0] - shoulderX));
@@ -2020,6 +2002,7 @@ public class BlackJackController {
         candleOutSound = clip("candle-out.wav");
         doorSound = clip("door-open.wav");
         voiceSound = clip("voice.wav");
+        roarSound = clip("roar.wav");
         URL beep = BlackJackController.class.getResource(SOUNDS + "beep.wav");
         if (beep != null) {
             try {
@@ -2136,6 +2119,12 @@ public class BlackJackController {
      * Uses the font that's already set.
      */
     private void speak(GraphicsContext g, String id, String text, double centerX, double y, Color color) {
+        speak(g, id, text, centerX, y, color, true);
+    }
+
+    /** The same, with or without the voice blips. */
+    private void speak(GraphicsContext g, String id, String text, double centerX, double y, Color color,
+                       boolean voice) {
         long now = System.nanoTime();
         if (!id.equals(speechId)) {
             speechId = id;
@@ -2156,7 +2145,7 @@ public class BlackJackController {
                 newLetter = true;
             }
         }
-        if (newLetter && voiceSound != null) {
+        if (voice && newLetter && voiceSound != null) {
             voiceSound.play(VOICE_VOLUME);              // one blip per frame, however many letters appeared
         }
         speechShown = shown;

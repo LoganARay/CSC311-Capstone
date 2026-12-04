@@ -9,11 +9,13 @@ import javafx.scene.layout.Pane;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Stack;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 public class TetrisMechanics {
+    private static final String CSS_PATH = "/edu/farmingdale/csc311capstone/TetrisGraphics/tetrisStyles.css";
     private List<Integer> blockBag;
 
     public TetrisMechanics(){
@@ -35,6 +37,7 @@ public class TetrisMechanics {
         }
         return blockBag.removeFirst();
     }
+
     public static boolean checkCollisionDown(int[] block){
         if(block[1]==23 || block[3]==23 || block[5]==23 || block[7]==23){
             return true;
@@ -159,6 +162,7 @@ public class TetrisMechanics {
     }
 
     public static GridPane fixBoard(GridPane currentGame, List<Integer> fullLines){
+        var cssUrl = TetrisMechanics.class.getResource("/edu/farmingdale/csc311capstone/TetrisGraphics/tetrisStyles.css");
         for(int l: fullLines) {
             currentGame.getChildren().removeIf(node -> {
                 Integer row = GridPane.getRowIndex(node);
@@ -173,22 +177,19 @@ public class TetrisMechanics {
                     GridPane.setRowIndex(node, r +1);
                 }
             }
-            System.out.println(currentGame.getRowCount());
+            Pane firstRowPane = new Pane();
+            if (cssUrl != null) {
+                firstRowPane.getStylesheets().add(cssUrl.toExternalForm());
+            }
+            firstRowPane.getStyleClass().add("grid-row");
+            firstRowPane.setMaxWidth(Double.MAX_VALUE);
+            firstRowPane.setMaxHeight(Double.MAX_VALUE);
+
+            GridPane.setFillWidth(firstRowPane, true);
+            GridPane.setFillHeight(firstRowPane, true);
+            GridPane.setColumnSpan(firstRowPane, 10);
+            currentGame.addRow(4, firstRowPane);
         }
-//        currentGame.getChildren().stream().map(node ->{
-//            node.setStyle(
-//                "-fx-background-color: #181825;" +
-//                "-fx-border-color: #313244;" +
-//                "-fx-opacity: 0.8;" +
-//                "-fx-border-width: 0 0 1 0;"
-//            );
-//        }).collect(Collectors.toCollection(Node));
-        Pane firstRowPane = new Pane();
-        firstRowPane.setStyle("-fx-background-color: #181825;" +
-                "-fx-border-color: #313244;" +
-                "-fx-opacity: 0.8;" +
-                "-fx-border-width: 0 0 1 0;");
-        currentGame.add(firstRowPane,0,4,currentGame.getColumnCount(), 1);
         return currentGame;
     }
 }

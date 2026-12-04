@@ -2,6 +2,7 @@ package edu.farmingdale.csc311capstone.dashboard;
 
 import edu.farmingdale.csc311capstone.SceneSwitcher;
 
+import javafx.beans.binding.Bindings;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.*;
@@ -9,6 +10,7 @@ import javafx.scene.layout.*;
 import javafx.stage.Stage;
 
 import java.util.List;
+import java.util.Locale;
 
 public final class SettingsController extends PageController {
     @FXML private FlowPane tabs;
@@ -25,7 +27,7 @@ public final class SettingsController extends PageController {
         ToggleGroup group = new ToggleGroup();
         for (String title : List.of("General", "Account", "Display", "About")) {
             ToggleButton b = new ToggleButton(title);
-            b.setId("settings-" + title.toLowerCase());
+            b.setId("settings-" + title.toLowerCase(Locale.ROOT));
             b.setToggleGroup(group);
             b.getStyleClass().add("filter");
             b.setSelected(title.equals(activeTab));
@@ -132,6 +134,9 @@ public final class SettingsController extends PageController {
                                         Ui.label("Grid", "secondary")));
             }
             case "Account" -> {
+                var player = shell.data().player();
+                Button signOut = Ui.button("Sign out", shell::signOut);
+                signOut.setDisable(player.isEmpty());
                 body.getChildren()
                         .addAll(
                                 Ui.label("Account Settings", "section-heading"),
@@ -139,13 +144,12 @@ public final class SettingsController extends PageController {
                                         "Your account, player identity, and saved progress.",
                                         "secondary"),
                                 Ui.label(
-                                        "You’re playing as a guest. Account services are not"
-                                            + " connected yet.",
+                                        player.isPresent() ? "You’re signed in." : "You’re playing as a guest.",
                                         "notice"),
                                 row(
                                         "Username",
-                                        "Available when you sign in.",
-                                        Ui.label("—", "secondary")),
+                                        "Your Arcade account name.",
+                                        Ui.label(player.map(DashboardData.Player::username).orElse("—"), "secondary")),
                                 row(
                                         "Email",
                                         "An email requirement will follow the team’s account"
@@ -162,11 +166,18 @@ public final class SettingsController extends PageController {
                                         disabled("Change password")),
                                 row(
                                         "Sign out",
-                                        "There is no active account session.",
-                                        disabled("Sign out")),
-                                Ui.button("Go to Log in  →", shell::openAccount, "primary"));
+                                        "End the current account session.",
+                                        signOut));
+                if (player.isEmpty()) {
+                    body.getChildren().add(Ui.button("Go to Log in  →", shell::openAccount, "primary"));
+                }
             }
             case "Display" -> {
+                Stage stage = (Stage) shell.root().getScene().getWindow();
+                Button windowMode = Ui.button("", () -> stage.setMaximized(!stage.isMaximized()));
+                windowMode.setId("window-mode");
+                windowMode.textProperty().bind(Bindings.when(stage.maximizedProperty())
+                        .then("Use windowed mode").otherwise("Maximize window"));
                 body.getChildren()
                         .addAll(
                                 Ui.label("Display Settings", "section-heading"),
@@ -185,20 +196,7 @@ public final class SettingsController extends PageController {
                                 row(
                                         "Window mode",
                                         "Change the current dashboard window now.",
-                                        Ui.button(
-                                                ((Stage) shell.root().getScene().getWindow())
-                                                                .isMaximized()
-                                                        ? "Use windowed mode"
-                                                        : "Maximize window",
-                                                () -> {
-                                                    Stage stage =
-                                                            (Stage)
-                                                                    shell.root()
-                                                                            .getScene()
-                                                                            .getWindow();
-                                                    stage.setMaximized(!stage.isMaximized());
-                                                    showTab();
-                                                })),
+                                        windowMode),
                                 Ui.label(
                                         "The initial window is constrained to the available"
                                             + " display. The library adapts as you resize.",
@@ -228,9 +226,8 @@ public final class SettingsController extends PageController {
                                             + " project for full team and asset attribution.",
                                         "secondary"),
                                 Ui.label(
-                                        "Accounts, shared rankings, score history, and player"
-                                            + " records are awaiting the team’s backend"
-                                            + " integration.",
+                                        "Shared rankings, score history, and player records are"
+                                            + " awaiting the team’s backend integration.",
                                         "notice"));
             }
         }
@@ -263,7 +260,6 @@ public final class SettingsController extends PageController {
             shell.preferences().save(values());
             if (!previous.equals(values().size())) {
                 Stage s = (Stage) shell.root().getScene().getWindow();
-                s.setMaximized(false);
                 SceneSwitcher.applyDashboardSize(s, values().size());
             }
             changed();

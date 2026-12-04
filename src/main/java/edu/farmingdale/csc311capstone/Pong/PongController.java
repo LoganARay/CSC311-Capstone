@@ -6,6 +6,7 @@ import edu.farmingdale.csc311capstone.SceneSwitcher;
 
 import javafx.animation.AnimationTimer;
 import javafx.beans.value.ChangeListener;
+import javafx.css.PseudoClass;
 import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
@@ -25,8 +26,10 @@ public class PongController {
     @FXML private StackPane court;
     @FXML private Canvas canvas;
     @FXML private VBox overlay;
+    @FXML private ScrollPane menuScroll;
     @FXML private Label leftScore, rightScore, modeLabel, detailLabel, rightLabel;
     @FXML private Button pauseButton, restartButton, muteButton;
+    private static final PseudoClass SCORE_FLASH = PseudoClass.getPseudoClass("score-flash");
     private final EnumSet<KeyCode> keys = EnumSet.noneOf(KeyCode.class);
     private final PongAudio audio = new PongAudio();
     private PongMechanics mechanics = new PongMechanics();
@@ -59,6 +62,7 @@ public class PongController {
     private final AnimationTimer loop =
             new AnimationTimer() {
                 public void handle(long now) {
+                    if (now < last) return;
                     double dt = last == 0 ? 0 : (now - last) / 1e9;
                     last = now;
                     animationTime += dt;
@@ -84,10 +88,8 @@ public class PongController {
                                 });
                     }
                     scorePulse = Math.max(0, scorePulse - dt);
-                    leftScore.setScaleX(1 + scorePulse * .5);
-                    leftScore.setScaleY(1 + scorePulse * .5);
-                    rightScore.setScaleX(1 + scorePulse * .5);
-                    rightScore.setScaleY(1 + scorePulse * .5);
+                    leftScore.pseudoClassStateChanged(SCORE_FLASH, scorePulse > .22);
+                    rightScore.pseudoClassStateChanged(SCORE_FLASH, scorePulse > .22);
                     updateHud();
                     renderer.draw(mechanics, animationTime, dt, menu);
                     if (!menu && mechanics.isGameOver() && !showingResult) showResults();
@@ -177,6 +179,7 @@ public class PongController {
     private Button button(String text, Runnable action) {
         Button b = new Button(text);
         b.setMaxWidth(Double.MAX_VALUE);
+        b.setMinHeight(Region.USE_PREF_SIZE);
         b.setOnAction(
                 e -> {
                     audio.play("menu");
@@ -191,12 +194,20 @@ public class PongController {
         l.setWrapText(true);
         l.setAlignment(Pos.CENTER);
         l.setMaxWidth(430);
+        l.setMinHeight(Region.USE_PREF_SIZE);
         return l;
     }
 
     private void panel(String title, String subtitle) {
-        overlay.setVisible(true);
+        menuScroll.setVisible(true);
+        menuScroll.setVvalue(0);
         overlay.getChildren().setAll(text(title, "panel-title"), text(subtitle, "description"));
+    }
+
+    private Button primary(String title, Runnable action) {
+        Button button = button(title, action);
+        button.getStyleClass().add("primary");
+        return button;
     }
 
     @FXML
@@ -205,11 +216,14 @@ public class PongController {
         keys.clear();
         audio.stop();
         renderer.clear();
+        scorePulse = 0;
         showingResult = false;
-        panel("P O N G", "NEON CIRCUIT  /  THREE WAYS TO RALLY");
+        panel("PONG", "Choose a match");
+        overlay.getChildren().add(0, text("NEON CIRCUIT", "panel-kicker"));
+        overlay.getChildren().get(1).getStyleClass().add("menu-title");
         overlay.getChildren()
                 .addAll(
-                        button("Player vs AI", () -> showSetup(Mode.PLAYER_VS_AI)),
+                        primary("Player vs AI", () -> showSetup(Mode.PLAYER_VS_AI)),
                         button("Local Multiplayer", () -> start(PongConfig.local())),
                         button("Blitz · 60 seconds", () -> showSetup(Mode.BLITZ)),
                         button("How to Play", this::showHelp));
@@ -225,7 +239,7 @@ public class PongController {
 
     private void showSetup(Mode mode) {
         panel(
-                mode == Mode.BLITZ ? "BLITZ" : "CHOOSE YOUR RIVAL",
+                mode == Mode.BLITZ ? "BLITZ SETUP" : "AI DIFFICULTY",
                 mode == Mode.BLITZ
                         ? "60 seconds. Every point counts. Tied scores end in a draw."
                         : "First to seven. Aim with the edges of your paddle.");
@@ -239,19 +253,19 @@ public class PongController {
         difficulty.setMaxWidth(Double.MAX_VALUE);
         if (mode == Mode.BLITZ) {
             overlay.getChildren()
-                    .addAll(text("Opponent: HUMAN = local two-player", "description"), opponent);
+                    .addAll(text("OPPONENT", "panel-kicker"), opponent);
             opponent.valueProperty()
                     .addListener((o, a, b) -> difficulty.setDisable(b == Opponent.HUMAN));
         }
         overlay.getChildren()
                 .addAll(
-                        text("AI difficulty · Easy / Medium / Hard", "description"),
+                        text("AI DIFFICULTY", "panel-kicker"),
                         difficulty,
                         text(
                                 "Easy: forgiving tracking. Medium: balanced. Hard: predicts wall"
                                         + " bounces.",
                                 "description"),
-                        button(
+                        primary(
                                 "Start match",
                                 () ->
                                         start(
@@ -283,7 +297,8 @@ public class PongController {
         showingResult = false;
         keys.clear();
         renderer.clear();
-        overlay.setVisible(false);
+        scorePulse = 0;
+        menuScroll.setVisible(false);
         pauseButton.setDisable(false);
         restartButton.setDisable(false);
         last = 0;
@@ -299,14 +314,14 @@ public class PongController {
                 k -> k == KeyCode.W || k == KeyCode.S || k == KeyCode.UP || k == KeyCode.DOWN);
         audio.stop();
         if (mechanics.getState() == PongMechanics.State.PAUSED) {
-            panel("PAUSED", "The court will be here when you are ready.");
+            panel("PAUSED", mechanics.getConfig().title());
             overlay.getChildren()
                     .addAll(
-                            button("Resume", this::togglePause),
+                            primary("Resume", this::togglePause),
                             button("Restart match", this::restartGame),
-                            button("Pong menu", this::showMenu));
+                            button("Pong Menu", this::showMenu));
         } else {
-            overlay.setVisible(false);
+            menuScroll.setVisible(false);
             root.requestFocus();
             last = 0;
         }
@@ -319,7 +334,8 @@ public class PongController {
         showingResult = false;
         keys.clear();
         renderer.clear();
-        overlay.setVisible(false);
+        scorePulse = 0;
+        menuScroll.setVisible(false);
         last = 0;
         root.requestFocus();
         audio.stop();
@@ -356,8 +372,8 @@ public class PongController {
                                         + Math.round(result.durationSeconds())
                                         + "s",
                                 "description"),
-                        button("Play Again", this::restartGame),
-                        button("Pong menu", this::showMenu),
+                        primary("Play Again", this::restartGame),
+                        button("Pong Menu", this::showMenu),
                         button("Back to Arcade", this::backToArcade));
         pauseButton.setDisable(true);
     }
@@ -366,10 +382,10 @@ public class PongController {
         leftScore.setText(String.format("%02d", mechanics.getPlayer1Score()));
         rightScore.setText(String.format("%02d", mechanics.getPlayer2Score()));
         rightLabel.setText(mechanics.getConfig().opponentLabel());
-        modeLabel.setText(menu ? "SELECT YOUR CIRCUIT" : mechanics.getConfig().title());
+        modeLabel.setText(menu ? "MODE SELECT" : mechanics.getConfig().title());
         detailLabel.setText(
                 menu
-                        ? "PRECISION / PACE / PLAY"
+                        ? "FIRST TO 7 / BLITZ 60s"
                         : mechanics.getConfig().mode() == Mode.BLITZ
                                 ? String.format(
                                         "%02d SECONDS",
@@ -383,7 +399,7 @@ public class PongController {
     @FXML
     private void toggleMute() {
         audio.toggleMute();
-        muteButton.setText(audio.isMuted() ? "Sound: off" : "Sound: on");
+        muteButton.setText(audio.isMuted() ? "Sound: Off" : "Sound: On");
     }
 
     @FXML

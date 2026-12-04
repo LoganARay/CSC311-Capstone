@@ -8,15 +8,15 @@
                 <HBox fx:id="brand" spacing="12" alignment="CENTER_LEFT"/>
                 <Label text="THE CLASSICS. RELOADED." styleClass="tagline"/>
                 <Region prefHeight="15"/>
-                <Label text="Eight classic games." styleClass="auth-headline" wrapText="true"/>
-                <Label text="One arcade." styleClass="auth-headline,purple" wrapText="true"/>
-                <Label text="Play, compete, track your progress, and chase new high scores." styleClass="auth-subtitle" wrapText="true"/>
+                <Label text="Eight classic games." styleClass="auth-headline" wrapText="true" minHeight="-Infinity"/>
+                <Label text="One arcade." styleClass="auth-headline,purple" wrapText="true" minHeight="-Infinity"/>
+                <Label text="Play, compete, track your progress, and chase new high scores." styleClass="auth-subtitle" wrapText="true" minHeight="-Infinity"/>
                 <StackPane fx:id="artwork" prefHeight="410" minHeight="270" VBox.vgrow="ALWAYS"/>
             </VBox>
             <VBox minWidth="0" fx:id="formArea" styleClass="auth-form-area" prefWidth="720">
                 <VBox styleClass="auth-card" spacing="19">
-                    <Label text="Welcome back" styleClass="auth-title" wrapText="true"/>
-                    <Label text="Log in to your Arcade account." styleClass="auth-subtitle" wrapText="true"/>
+                    <Label text="Welcome back" styleClass="auth-title" wrapText="true" minHeight="-Infinity"/>
+                    <Label text="Log in to your Arcade account." styleClass="auth-subtitle" wrapText="true" minHeight="-Infinity"/>
                     <Region prefHeight="6"/>
                     <VBox spacing="9">
                         <Label text="Username" labelFor="$username" styleClass="field-label"/>
@@ -32,7 +32,7 @@
                             <Button fx:id="showPassword" text="Show" styleClass="visibility-button"/>
                         </HBox>
                     </VBox>
-                    <Label text="Accounts are not connected yet. Guest play is available now." styleClass="notice" wrapText="true"/>
+                    <Label text="You can also explore the arcade as a guest." styleClass="notice" wrapText="true" minHeight="-Infinity"/>
                     <ProgressIndicator fx:id="loading" visible="false" managed="false" prefWidth="24" prefHeight="24" maxWidth="24" maxHeight="24" accessibleText="Signing in"/>
                     <Label fx:id="feedback" styleClass="feedback" wrapText="true" minHeight="35"/>
                     <Button fx:id="submitButton" text="Log in  →" onAction="#submit" styleClass="primary" maxWidth="Infinity" defaultButton="true"/>

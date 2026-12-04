@@ -7,6 +7,8 @@ import javafx.scene.layout.*;
 public final class ProfileController extends PageController {
     @FXML private TilePane summary, recordsAndFavorites;
     @FXML private VBox recent;
+    @FXML private Label avatar, playerName, playerHandle, playerDescription;
+    @FXML private Button accountAction;
 
     @FXML
     private void initialize() {
@@ -56,11 +58,21 @@ public final class ProfileController extends PageController {
     }
 
     @Override
-    protected void onShown() {}
+    protected void onShown() {
+        var player = shell.data().player();
+        playerName.setText(player.map(DashboardData.Player::displayName).orElse("Guest player"));
+        playerHandle.setText(player.map(p -> "@" + p.username()).orElse("Your arcade story is just beginning."));
+        playerDescription.setText(player.isPresent()
+                ? "Manage your arcade session in Account Settings."
+                : "Sign in to your Arcade account or keep playing as a guest.");
+        avatar.setText(player.map(p -> ArcadeShellController.avatar(p.displayName())).orElse("G"));
+        accountAction.setText(player.isPresent() ? "Settings  →" : "Sign in  →");
+    }
 
     @FXML
     private void signIn() {
-        shell.openAccount();
+        if (shell.data().player().isPresent()) shell.showPage("Settings");
+        else shell.openAccount();
     }
 
     @FXML

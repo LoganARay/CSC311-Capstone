@@ -10,6 +10,7 @@ public class TetrisHomepage {
 
     @FXML
     private Button baseTetris;
+
     @FXML
     private void openBaseTetris(ActionEvent event) {
         SceneSwitcher.switchTo((Node) event.getSource(), "tetris-view.fxml", "Tetris");

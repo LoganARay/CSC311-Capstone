@@ -14,7 +14,7 @@ public final class DashboardPreferences {
     private Values current;
 
     public DashboardPreferences() {
-        this(Preferences.userRoot().node("edu/farmingdale/csc311capstone/dashboard"));
+        this(userStore());
     }
 
     public DashboardPreferences(Preferences store) {
@@ -27,25 +27,44 @@ public final class DashboardPreferences {
     }
 
     public Values load() {
-        String size = store.get("size", DEFAULTS.size());
-        return new Values(
-                store.getBoolean("reduceMotion", DEFAULTS.reduceMotion()),
-                store.getBoolean("animations", DEFAULTS.animations()),
-                store.getBoolean("startMaximized", DEFAULTS.startMaximized()),
-                SIZES.contains(size) ? size : DEFAULTS.size());
+        if (store == null) return DEFAULTS;
+        try {
+            String size = store.get("size", DEFAULTS.size());
+            return new Values(
+                    store.getBoolean("reduceMotion", DEFAULTS.reduceMotion()),
+                    store.getBoolean("animations", DEFAULTS.animations()),
+                    store.getBoolean("startMaximized", DEFAULTS.startMaximized()),
+                    SIZES.contains(size) ? size : DEFAULTS.size());
+        } catch (SecurityException failure) {
+            return DEFAULTS;
+        }
     }
 
     public void save(Values values) throws BackingStoreException {
         if (!SIZES.contains(values.size()))
             throw new IllegalArgumentException("Unsupported window size");
+        if (store == null) throw new SecurityException("Dashboard preferences are inaccessible");
         Values previous = current;
         try {
             write(values);
             store.flush();
             current = values;
         } catch (BackingStoreException | SecurityException failure) {
-            write(previous);
+            try {
+                write(previous);
+                store.flush();
+            } catch (BackingStoreException | SecurityException rollbackFailure) {
+                failure.addSuppressed(rollbackFailure);
+            }
             throw failure;
+        }
+    }
+
+    private static Preferences userStore() {
+        try {
+            return Preferences.userRoot().node("edu/farmingdale/csc311capstone/dashboard");
+        } catch (SecurityException failure) {
+            return null;
         }
     }
 

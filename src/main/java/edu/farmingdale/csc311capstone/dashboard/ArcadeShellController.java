@@ -1,12 +1,14 @@
 package edu.farmingdale.csc311capstone.dashboard;
 
 import edu.farmingdale.csc311capstone.SceneSwitcher;
+import edu.farmingdale.csc311capstone.HelloApplication;
 
 import javafx.animation.FadeTransition;
 import javafx.fxml.*;
 import javafx.scene.*;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
+import javafx.stage.Stage;
 import javafx.util.Duration;
 
 import java.io.*;
@@ -48,13 +50,16 @@ public final class ArcadeShellController {
         for (int i = 0; i < names.length; i++) {
             String name = names[i];
             Button b = Ui.button(name, () -> showPage(name), "nav-button");
-            b.setId("nav-" + name.toLowerCase());
+            b.setId("nav-" + name.toLowerCase(Locale.ROOT));
             b.setGraphic(Icons.of(icons[i]));
             b.setMaxWidth(Double.MAX_VALUE);
             nav.put(name, b);
             navigation.getChildren().add(b);
         }
-        accountButton.setGraphic(Ui.label("G", "small-avatar"));
+        Label avatar = Ui.label("G", "small-avatar");
+        avatar.setMinWidth(Region.USE_PREF_SIZE);
+        accountButton.setGraphic(avatar);
+        accountButton.setWrapText(true);
         accountButton.setText("Guest player\nExplore the arcade");
         root.widthProperty()
                 .addListener((o, a, b) -> sidebar.setPrefWidth(b.doubleValue() < 1150 ? 190 : 220));
@@ -62,16 +67,18 @@ public final class ArcadeShellController {
     }
 
     public void showPage(String name) {
-        if (transition != null) transition.stop();
-        if (active != null) controllers.get(active).onHidden();
         try {
             if (!pages.containsKey(name)) {
-                FXMLLoader loader =
-                        new FXMLLoader(getClass().getResource(name.toLowerCase() + "-view.fxml"));
+                String file = name.toLowerCase(Locale.ROOT) + "-view.fxml";
+                var resource = getClass().getResource(file);
+                if (resource == null) throw new FileNotFoundException(file);
+                FXMLLoader loader = new FXMLLoader(resource);
                 Parent page = loader.load();
                 pages.put(name, page);
                 controllers.put(name, loader.getController());
             }
+            if (transition != null) transition.stop();
+            if (active != null) controllers.get(active).onHidden();
             pageHost.getChildren().setAll(pages.get(name));
             active = name;
             controllers.get(name).attach(this);
@@ -100,12 +107,10 @@ public final class ArcadeShellController {
                 transition.play();
             }
         } catch (IOException ex) {
-            pageHost.getChildren()
-                    .setAll(
-                            Ui.empty(
-                                    "game",
-                                    "This page could not open",
-                                    "Return Home and try again."));
+            if (active == null) {
+                pageHost.getChildren().setAll(
+                        Ui.empty("game", "This page could not open", "Return Home and try again."));
+            }
             ex.printStackTrace();
         }
     }
@@ -114,6 +119,7 @@ public final class ArcadeShellController {
         try {
             SceneSwitcher.switchTo(root, game.route(), game.title());
         } catch (RuntimeException failure) {
+            failure.printStackTrace();
             Alert a =
                     new Alert(
                             Alert.AlertType.ERROR,
@@ -130,7 +136,24 @@ public final class ArcadeShellController {
 
     @FXML
     public void openAccount() {
-        SceneSwitcher.switchTo(root, "dashboard/login-view.fxml", "Arcade · Log in");
+        if (data.player().isPresent()) showPage("Profile");
+        else SceneSwitcher.showLogin((Stage) root.getScene().getWindow());
+    }
+
+    public void signIn(String username) {
+        edu.farmingdale.csc311capstone.ArcadeRecords.usePlayer(
+                edu.farmingdale.csc311capstone.Database.DatabaseConnect.playerFor(username));
+        HelloApplication.username = username;
+        setData(new DashboardData(Optional.of(new DashboardData.Player(username, username, null, "")),
+                data.history(), data.rankings(), data.historyAvailable(), data.rankingsAvailable()));
+    }
+
+    public void signOut() {
+        edu.farmingdale.csc311capstone.Database.DatabaseConnect.clearPlayer();
+        edu.farmingdale.csc311capstone.ArcadeRecords.usePlayer(edu.farmingdale.csc311capstone.GameResult.Player.guest());
+        HelloApplication.username = "no_user";
+        setData(new DashboardData(Optional.empty(), List.of(), data.rankings(),
+                false, data.rankingsAvailable()));
     }
 
     public DashboardPreferences preferences() {
@@ -146,11 +169,17 @@ public final class ArcadeShellController {
      */
     public void setData(DashboardData snapshot) {
         data = Objects.requireNonNull(snapshot);
+        ((Label) accountButton.getGraphic()).setText(
+                snapshot.player().map(p -> avatar(p.displayName())).orElse("G"));
         accountButton.setText(
                 snapshot.player()
                         .map(p -> p.displayName() + "\n@" + p.username())
                         .orElse("Guest player\nExplore the arcade"));
         if (active != null) showPage(active);
+    }
+
+    static String avatar(String name) {
+        return name.isEmpty() ? "G" : Character.toString(name.codePointAt(0)).toUpperCase(Locale.ROOT);
     }
 
     public BorderPane root() {

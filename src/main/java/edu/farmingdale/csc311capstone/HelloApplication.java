@@ -1,27 +1,28 @@
 package edu.farmingdale.csc311capstone;
 
-import edu.farmingdale.csc311capstone.dashboard.DashboardPreferences;
-
+import edu.farmingdale.csc311capstone.dashboard.ArcadeShellController;
 import javafx.application.Application;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.Scene;
 import javafx.stage.Stage;
 
-import java.io.IOException;
-
 public class HelloApplication extends Application {
+    public static String username = "no_user";
+    private Stage primaryStage;
+
     @Override
-    public void start(Stage stage) throws IOException {
-        Scene scene =
-                new Scene(FXMLLoader.load(HelloApplication.class.getResource("hello-view.fxml")));
-        stage.setTitle(SceneSwitcher.MENU_TITLE);
-        stage.setScene(scene);
-        stage.setMinWidth(900);
-        stage.setMinHeight(650);
-        var values = new DashboardPreferences().current();
-        SceneSwitcher.applyDashboardSize(stage, values.size());
-        stage.setMaximized(values.startMaximized());
+    public void start(Stage stage) {
+        primaryStage = stage;
+        SceneSwitcher.showLogin(stage);
         stage.show();
+    }
+
+    @Override
+    public void stop() {
+        ArcadeAudio.stopAll();
+        if (primaryStage == null || primaryStage.getScene() == null) return;
+        if (primaryStage.getScene().getRoot().getUserData() instanceof ArcadeShellController shell) {
+            shell.suspend();
+        }
+        primaryStage.setScene(null);
     }
 
     public static void main(String[] args) {

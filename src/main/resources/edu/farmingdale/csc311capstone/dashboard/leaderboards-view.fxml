@@ -21,7 +21,7 @@
         </HBox>
         <TableView fx:id="rankings" prefHeight="180"/>
         <HBox alignment="CENTER_LEFT" spacing="8">
-            <Label text="0 rankings" styleClass="small,muted" HBox.hgrow="ALWAYS"/>
+            <Label fx:id="rankingCount" text="0 rankings" styleClass="small,muted" HBox.hgrow="ALWAYS"/>
             <Region HBox.hgrow="ALWAYS"/>
             <Button text="← Previous" disable="true"/>
             <Label text="—"/>
