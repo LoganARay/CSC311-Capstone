@@ -1,10 +1,10 @@
 package edu.farmingdale.csc311capstone.SpaceInvaders;
 
 import edu.farmingdale.csc311capstone.SceneSwitcher;
-import edu.farmingdale.csc311capstone.SpaceInvaders.SpaceInvadersMechanics.Alien;
-import edu.farmingdale.csc311capstone.SpaceInvaders.SpaceInvadersMechanics.Bullet;
-import edu.farmingdale.csc311capstone.SpaceInvaders.SpaceInvadersMechanics.Extermination;
-import edu.farmingdale.csc311capstone.SpaceInvaders.SpaceInvadersMechanics.Shield;
+import edu.farmingdale.csc311capstone.SpaceInvaders.classic.Alien;
+import edu.farmingdale.csc311capstone.SpaceInvaders.classic.Bullet;
+import edu.farmingdale.csc311capstone.SpaceInvaders.classic.Shield;
+import edu.farmingdale.csc311capstone.SpaceInvaders.extermination.*;
 import javafx.animation.AnimationTimer;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
@@ -116,31 +116,31 @@ public class SpaceInvadersController {
             Right click: undo the last click or drag""";
 
     /** What each bullet pattern does, shown under the pattern buttons. */
-    private static final Map<Extermination.Pattern, String> PATTERN_HINTS = Map.of(
-            Extermination.Pattern.NONE, "Doesn't shoot.",
-            Extermination.Pattern.AIMED, "At the player; extra bullets form a line.",
-            Extermination.Pattern.FAN, "A spread of bullets aimed at the player.",
-            Extermination.Pattern.RING, "A full circle of bullets.",
-            Extermination.Pattern.SPIRAL, "A circle that turns a bit every shot.",
-            Extermination.Pattern.RANDOM, "Bullets sprayed at random toward the player.",
-            Extermination.Pattern.LASER, "Beams: a warning line, then the beam. Spread fans out several (360 = all around); size sets the width.",
-            Extermination.Pattern.WALL, "A straight line of bullets side by side, all flying the same way.");
+    private static final Map<Pattern, String> PATTERN_HINTS = Map.of(
+            Pattern.NONE, "Doesn't shoot.",
+            Pattern.AIMED, "At the player; extra bullets form a line.",
+            Pattern.FAN, "A spread of bullets aimed at the player.",
+            Pattern.RING, "A full circle of bullets.",
+            Pattern.SPIRAL, "A circle that turns a bit every shot.",
+            Pattern.RANDOM, "Bullets sprayed at random toward the player.",
+            Pattern.LASER, "Beams: a warning line, then the beam. Spread fans out several (360 = all around); size sets the width.",
+            Pattern.WALL, "A straight line of bullets side by side, all flying the same way.");
     /** What each aim does, shown on the Aim tab. */
-    private static final Map<Extermination.Aim, String> AIM_HINTS = Map.of(
-            Extermination.Aim.PLAYER, "Every shot goes at you.",
-            Extermination.Aim.ONCE, "Locks onto you at the phase's first shot, then keeps shooting that way. Good for walls.",
-            Extermination.Aim.FIXED, "Always the direction below, wherever you are. Aim at a wall and add bounces, or park "
+    private static final Map<Aim, String> AIM_HINTS = Map.of(
+            Aim.PLAYER, "Every shot goes at you.",
+            Aim.ONCE, "Locks onto you at the phase's first shot, then keeps shooting that way. Good for walls.",
+            Aim.FIXED, "Always the direction below, wherever you are. Aim at a wall and add bounces, or park "
                     + "enemies with long lasers to build a cage.");
     /** What each bullet color looks like. */
-    private static final Map<Extermination.BulletColor, Color> BULLET_COLORS = Map.of(
-            Extermination.BulletColor.PINK, Color.web("#ff4fa3"),
-            Extermination.BulletColor.RED, Color.web("#ff3b3b"),
-            Extermination.BulletColor.ORANGE, Color.web("#ff9a2e"),
-            Extermination.BulletColor.YELLOW, Color.web("#ffe14a"),
-            Extermination.BulletColor.GREEN, Color.web("#4cff6a"),
-            Extermination.BulletColor.BLUE, Color.web("#4aa8ff"),
-            Extermination.BulletColor.PURPLE, Color.web("#b46bff"),
-            Extermination.BulletColor.WHITE, Color.web("#f2f2f2"));
+    private static final Map<BulletColor, Color> BULLET_COLORS = Map.of(
+            BulletColor.PINK, Color.web("#ff4fa3"),
+            BulletColor.RED, Color.web("#ff3b3b"),
+            BulletColor.ORANGE, Color.web("#ff9a2e"),
+            BulletColor.YELLOW, Color.web("#ffe14a"),
+            BulletColor.GREEN, Color.web("#4cff6a"),
+            BulletColor.BLUE, Color.web("#4aa8ff"),
+            BulletColor.PURPLE, Color.web("#b46bff"),
+            BulletColor.WHITE, Color.web("#f2f2f2"));
     private static final Color PATH = Color.web("#555555");
     private static final Color PATH_SELECTED = Color.YELLOW;
     /** How much one press of - or + changes the selected enemy's speed. */
@@ -829,11 +829,11 @@ public class SpaceInvadersController {
     /** Place mode puts down enemies; path mode gives the selected enemy its flight path (key P). */
     private boolean pathMode = false;
     /** The enemy whose path is being edited in path mode. */
-    private Extermination.EnemyDesign selectedEnemy;
+    private EnemyDesign selectedEnemy;
     /** The point of the selected enemy's path whose stop is being edited: 0 is the start, 1 the first waypoint. */
     private int selectedPoint = 0;
     /** The enemy selectedPoint belongs to; picking another enemy goes back to its start. */
-    private Extermination.EnemyDesign pointOwner;
+    private EnemyDesign pointOwner;
     /** True after "Wait for a group" is pressed: the next click on an enemy picks the group to wait for. */
     private boolean pickingFollow = false;
     /** True while the next click on the map picks the group the selected one keeps coming until. */
@@ -841,7 +841,7 @@ public class SpaceInvadersController {
     /** True while the next click on the map picks the spot the selected pattern fires from. */
     private boolean pickingFromSpot = false;
     /** The pattern whose fire spot (cyan cross) is being dragged, or null. */
-    private Extermination.ShotPhase draggingSpot = null;
+    private ShotPhase draggingSpot = null;
     /** Shown under the wait buttons when a picked group can't be used. */
     private String followProblem = "";
     /** The selected enemy's shot phase being edited (0 is the first), and the bullet step in it. */
@@ -904,7 +904,7 @@ public class SpaceInvadersController {
     private final char[] nameLetters = {'A', 'A', 'A'};
     private int nameSlot;
     /** The scoreboard, read when first shown; and the line to light up on it (-1 for none). */
-    private Extermination.Scoreboard scoreboard;
+    private Scoreboard scoreboard;
     private int scoreboardHighlight = -1;
 
     private final AnimationTimer loop = new AnimationTimer() {
@@ -1040,14 +1040,14 @@ public class SpaceInvadersController {
         setUpNumberBox(stepSplitSpinner, 0, Extermination.MAX_SPLIT, 1, 0,
                 v -> { if (step() != null) step().setSplit((int) Math.round(v)); });
         // Formations: one menu item per shape
-        for (Extermination.Formation shape : Extermination.Formation.values()) {
+        for (Formation shape : Formation.values()) {
             MenuItem item = new MenuItem(formationName(shape));
             item.setOnAction(e -> { if (selectedEnemy != null) selectedEnemy.setFormation(shape); });
             formationButton.getItems().add(item);
         }
         setUpBulletPictures();
         // How each enemy's picture points as it flies
-        for (Extermination.Pointing pointing : Extermination.Pointing.values()) {
+        for (Pointing pointing : Pointing.values()) {
             MenuItem item = new MenuItem(pointingName(pointing));
             item.setOnAction(e -> { if (selectedEnemy != null) { selectedEnemy.setPointing(pointing); refreshPanel(); } });
             pointingButton.getItems().add(item);
@@ -1336,13 +1336,13 @@ public class SpaceInvadersController {
         root.requestFocus();
         double x = e.getX();
         double y = e.getY();
-        if (drawingRoute && lead() != null && selectedEnemy.isBoss() && lead().getMove() == Extermination.BossMove.PATH) {
+        if (drawingRoute && lead() != null && selectedEnemy.isBoss() && lead().getMove() == BossMove.PATH) {
             onRouteClick(e);
             return;
         }
         // A gold point of the boss attack's path: pick it, to see and add its attacks
         if (!pathMode && e.getButton() == MouseButton.PRIMARY && selectedEnemy != null && selectedEnemy.isBoss()
-                && lead() != null && lead().getMove() == Extermination.BossMove.PATH) {
+                && lead() != null && lead().getMove() == BossMove.PATH) {
             int near = lead().findMovePointNear(x, y, POINT_PICK_RADIUS + 2);
             if (near >= 0) {
                 routePoint = near;
@@ -1360,7 +1360,7 @@ public class SpaceInvadersController {
         // A cyan cross (a pattern's fire spot): click to edit that pattern and drag to move it; right-click removes it
         int spot = !pathMode && selectedEnemy != null ? fireSpotNear(x, y) : -1;
         if (spot >= 0) {
-            Extermination.ShotPhase owner = selectedEnemy.getPhases().get(spot);
+            ShotPhase owner = selectedEnemy.getPhases().get(spot);
             if (e.getButton() == MouseButton.SECONDARY) {
                 removeSpot(spot);
                 return;
@@ -1380,8 +1380,8 @@ public class SpaceInvadersController {
         if (pickingUntil) {
             // This click picks the group the selected one keeps coming until
             pickingUntil = false;
-            Extermination.EnemyDesign other = null;
-            for (Extermination.EnemyDesign near : sandbox.findEnemiesNear(x, y, editWave)) {
+            EnemyDesign other = null;
+            for (EnemyDesign near : sandbox.findEnemiesNear(x, y, editWave)) {
                 if (near != selectedEnemy) {
                     other = near;
                     break;
@@ -1401,8 +1401,8 @@ public class SpaceInvadersController {
             // This click picks the group the selected one waits for
             pickingFollow = false;
             // Groups stacked on the same spot (like a duplicate) can't wait for themselves, so skip the selected one
-            Extermination.EnemyDesign leader = null;
-            for (Extermination.EnemyDesign near : sandbox.findEnemiesNear(x, y, editWave)) {
+            EnemyDesign leader = null;
+            for (EnemyDesign near : sandbox.findEnemiesNear(x, y, editWave)) {
                 if (near != selectedEnemy) {
                     leader = near;
                     break;
@@ -1430,7 +1430,7 @@ public class SpaceInvadersController {
                 // Pressing on the selected group keeps it, so it can be dragged; a click without a drag
                 // then moves on to the next group stacked there (see the mouse release)
                 boolean onSelected = sandbox.findEnemiesNear(x, y, editWave).contains(selectedEnemy);
-                Extermination.EnemyDesign clicked = onSelected ? selectedEnemy : groupAt(x, y);
+                EnemyDesign clicked = onSelected ? selectedEnemy : groupAt(x, y);
                 pressedOnSelected = onSelected;
                 // Holding the mouse on a group and dragging moves it, path and all
                 draggingGroup = clicked != null;
@@ -1442,9 +1442,9 @@ public class SpaceInvadersController {
                 selectedPoint = 0;
             } else if (e.getButton() == MouseButton.SECONDARY) {
                 // Of groups stacked here, the selected one goes first
-                List<Extermination.EnemyDesign> near = sandbox.findEnemiesNear(x, y, editWave);
+                List<EnemyDesign> near = sandbox.findEnemiesNear(x, y, editWave);
                 if (!near.isEmpty()) {
-                    Extermination.EnemyDesign removed = near.contains(selectedEnemy) ? selectedEnemy : near.get(0);
+                    EnemyDesign removed = near.contains(selectedEnemy) ? selectedEnemy : near.get(0);
                     sandbox.removeEnemy(removed);
                     if (removed == selectedEnemy) {
                         selectedEnemy = null;
@@ -1454,7 +1454,7 @@ public class SpaceInvadersController {
             return;
         }
         if (e.getButton() == MouseButton.PRIMARY) {
-            Extermination.EnemyDesign clicked = groupAt(x, y);
+            EnemyDesign clicked = groupAt(x, y);
             if (clicked != null) {
                 selectedEnemy = clicked;
             } else if (selectedEnemy != null) {
@@ -1471,8 +1471,8 @@ public class SpaceInvadersController {
      * The group a click at (x, y) selects, or null if there's none there. When several groups sit on
      * the same spot, each click picks the next one, so all of them can be reached.
      */
-    private Extermination.EnemyDesign groupAt(double x, double y) {
-        List<Extermination.EnemyDesign> near = sandbox.findEnemiesNear(x, y, editWave);
+    private EnemyDesign groupAt(double x, double y) {
+        List<EnemyDesign> near = sandbox.findEnemiesNear(x, y, editWave);
         if (near.isEmpty()) {
             return null;
         }
@@ -1563,7 +1563,7 @@ public class SpaceInvadersController {
     private void onPickPattern(ActionEvent e) {
         if (selectedEnemy != null) {
             String name = (String) ((ToggleButton) e.getSource()).getUserData();
-            phase().setPattern(Extermination.Pattern.valueOf(name));
+            phase().setPattern(Pattern.valueOf(name));
         }
     }
 
@@ -1572,23 +1572,23 @@ public class SpaceInvadersController {
     private void onPickAim(ActionEvent e) {
         if (selectedEnemy != null) {
             String name = (String) ((ToggleButton) e.getSource()).getUserData();
-            phase().setAim(Extermination.Aim.valueOf(name));
+            phase().setAim(Aim.valueOf(name));
         }
     }
 
     /** The shot phase being edited, or null when no enemy is selected. */
-    private Extermination.ShotPhase phase() {
+    private ShotPhase phase() {
         if (selectedEnemy == null) {
             return null;
         }
-        List<Extermination.ShotPhase> phases = selectedEnemy.getPhases();
+        List<ShotPhase> phases = selectedEnemy.getPhases();
         selectedPhase = Math.max(0, Math.min(selectedPhase, phases.size() - 1));
         return phases.get(selectedPhase);
     }
 
     /** The bullet step being edited, or null when the phase has none. */
-    private Extermination.BulletStep step() {
-        Extermination.ShotPhase phase = phase();
+    private BulletStep step() {
+        ShotPhase phase = phase();
         if (phase == null || phase.getSteps().isEmpty()) {
             return null;
         }
@@ -1609,11 +1609,11 @@ public class SpaceInvadersController {
      * being edited wins when spots overlap.
      */
     private int fireSpotNear(double x, double y) {
-        List<Extermination.ShotPhase> phases = selectedEnemy.getPhases();
+        List<ShotPhase> phases = selectedEnemy.getPhases();
         int best = -1;
         double bestDistance = POINT_PICK_RADIUS + 4;
         for (int i = 0; i < phases.size(); i++) {
-            Extermination.ShotPhase p = phases.get(i);
+            ShotPhase p = phases.get(i);
             if (p.hasFromSpot()) {
                 double d = Math.hypot(p.getFromX() - x, p.getFromY() - y);
                 if (d < bestDistance || (d <= POINT_PICK_RADIUS + 4 && i == selectedPhase)) {
@@ -1654,8 +1654,8 @@ public class SpaceInvadersController {
             return;
         }
         int last = selectedEnemy.attackEnd(selectedEnemy.attackStart(selectedPhase)) - 1;
-        Extermination.ShotPhase spot = selectedEnemy.addLayer(last);
-        spot.setPattern(Extermination.Pattern.RING);
+        ShotPhase spot = selectedEnemy.addLayer(last);
+        spot.setPattern(Pattern.RING);
         spot.setFromSpot(x, y);
         selectedPhase = last + 1;
         selectedStep = 0;
@@ -1666,7 +1666,7 @@ public class SpaceInvadersController {
      * from the enemy again.
      */
     private void removeSpot(int index) {
-        Extermination.ShotPhase owner = selectedEnemy.getPhases().get(index);
+        ShotPhase owner = selectedEnemy.getPhases().get(index);
         int start = selectedEnemy.attackStart(index);
         if (selectedEnemy.attackEnd(start) - start > 1) {
             selectedEnemy.removePhase(owner);
@@ -1774,7 +1774,7 @@ public class SpaceInvadersController {
         if (phase() == null) {
             return;
         }
-        List<Extermination.ShotPhase> phases = selectedEnemy.getPhases();
+        List<ShotPhase> phases = selectedEnemy.getPhases();
         int start = selectedEnemy.attackStart(selectedPhase);
         int end = selectedEnemy.attackEnd(start);
         if (end - start >= phases.size()) {
@@ -1797,12 +1797,12 @@ public class SpaceInvadersController {
         if (selectedEnemy == null || selectedEnemy.getPhases().size() >= Extermination.MAX_PHASES) {
             return;
         }
-        List<Extermination.ShotPhase> phases = selectedEnemy.getPhases();
-        Extermination.ShotPhase last = phases.get(phases.size() - 1);
+        List<ShotPhase> phases = selectedEnemy.getPhases();
+        ShotPhase last = phases.get(phases.size() - 1);
         if (last.getDuration() == 0) {
             last.setDuration(selectedEnemy.isBoss() ? Extermination.CARD_TIME : 3);
         }
-        Extermination.ShotPhase added = selectedEnemy.addPhase();
+        ShotPhase added = selectedEnemy.addPhase();
         if (selectedEnemy.isBoss()) {
             added.setDuration(Extermination.CARD_TIME);
         }
@@ -1858,7 +1858,7 @@ public class SpaceInvadersController {
         drawn.setOnAction(e -> { if (phase() != null) { phase().setPicture(null); refreshPanel(); } });
         bulletPictureButton.getItems().add(drawn);
         javafx.scene.control.Menu groupMenu = null;
-        for (Extermination.BulletPicture picture : Extermination.BULLET_PICTURES) {
+        for (BulletPicture picture : Extermination.BULLET_PICTURES) {
             if (groupMenu == null || !groupMenu.getText().equals(picture.group)) {
                 groupMenu = new javafx.scene.control.Menu(picture.group);
                 groupMenu.setGraphic(bulletIcon(picture));
@@ -1880,13 +1880,13 @@ public class SpaceInvadersController {
     }
 
     /** A bullet picture's color, from the end of its name ("rice_red" is "Red"). */
-    private static String bulletColorName(Extermination.BulletPicture picture) {
+    private static String bulletColorName(BulletPicture picture) {
         String color = picture.name.substring(picture.name.lastIndexOf('_') + 1);
         return Character.toUpperCase(color.charAt(0)) + color.substring(1);
     }
 
     /** A small picture of one bullet for the menu, up to 2x its size but no bigger than 28 px, on a dark square so white bullets show. */
-    private javafx.scene.Node bulletIcon(Extermination.BulletPicture picture) {
+    private javafx.scene.Node bulletIcon(BulletPicture picture) {
         javafx.scene.image.ImageView icon = new javafx.scene.image.ImageView(BULLET_SHEET);
         icon.setViewport(new javafx.geometry.Rectangle2D(picture.x, picture.y, picture.width, picture.height));
         double zoom = Math.min(2, 28.0 / Math.max(picture.width, picture.height));
@@ -1911,7 +1911,7 @@ public class SpaceInvadersController {
         g.fillRect(0, 0, w, h);
         g.setStroke(Color.web("#333344"));
         g.strokeRect(0.5, 0.5, w - 1, h - 1);
-        Extermination.BulletPicture picture = phase() == null ? null : phase().getPicture();
+        BulletPicture picture = phase() == null ? null : phase().getPicture();
         if (picture == null || BULLET_SHEET == null) {
             g.setFill(Color.GRAY);
             g.setFont(Font.font("Monospaced", 10));
@@ -1974,7 +1974,7 @@ public class SpaceInvadersController {
         showBossTab(selectedEnemy.isBoss());
         if (selectedEnemy.isBoss()) {
             selectedTabs.getSelectionModel().select(bossTab);
-            for (Extermination.ShotPhase attack : selectedEnemy.getPhases()) {
+            for (ShotPhase attack : selectedEnemy.getPhases()) {
                 if (attack.getDuration() == 0) {
                     attack.setDuration(Extermination.CARD_TIME);
                 }
@@ -1984,18 +1984,18 @@ public class SpaceInvadersController {
 
     @FXML
     private void onMoveStay() {
-        if (lead() != null) lead().setMove(Extermination.BossMove.STAY);
+        if (lead() != null) lead().setMove(BossMove.STAY);
     }
 
     @FXML
     private void onMoveWander() {
-        if (lead() != null) lead().setMove(Extermination.BossMove.WANDER);
+        if (lead() != null) lead().setMove(BossMove.WANDER);
     }
 
     @FXML
     private void onMovePath() {
         if (lead() != null) {
-            lead().setMove(Extermination.BossMove.PATH);
+            lead().setMove(BossMove.PATH);
             drawingRoute = lead().getMovePath().isEmpty(); // nothing drawn yet: start drawing straight away
         }
     }
@@ -2054,7 +2054,7 @@ public class SpaceInvadersController {
      * a stop), anywhere else it adds a point; a right click takes back the last point.
      */
     private void onRouteClick(MouseEvent e) {
-        Extermination.ShotPhase attack = lead();
+        ShotPhase attack = lead();
         if (e.getButton() == MouseButton.SECONDARY) {
             onUndoRoutePoint();
             return;
@@ -2093,7 +2093,7 @@ public class SpaceInvadersController {
      * stop gets one, since it only fires while the boss holds still there.
      */
     private void addPointAttack(String preset) {
-        Extermination.ShotPhase attack = lead();
+        ShotPhase attack = lead();
         if (attack == null || attack.getMovePath().isEmpty()
                 || selectedEnemy.getPhases().size() >= Extermination.MAX_PHASES) {
             return;
@@ -2110,11 +2110,11 @@ public class SpaceInvadersController {
             }
         }
         String note = "";
-        if (firstPointAttack && attack.getAtPoints().isEmpty() && attack.getPattern() != Extermination.Pattern.NONE) {
-            attack.setPattern(Extermination.Pattern.NONE);
+        if (firstPointAttack && attack.getAtPoints().isEmpty() && attack.getPattern() != Pattern.NONE) {
+            attack.setPattern(Pattern.NONE);
             note = " Pattern 1 (the boss's own bullets that fire everywhere) is switched off now.";
         }
-        Extermination.ShotPhase added = selectedEnemy.addLayer(last);
+        ShotPhase added = selectedEnemy.addLayer(last);
         if (preset != null) {
             added.applyPattern(preset);
         }
@@ -2133,7 +2133,7 @@ public class SpaceInvadersController {
     private String pointListKey = "";
 
     /** The picked path point's attacks: one button per pattern that fires there, to jump to it. */
-    private void refreshPointAttacks(Extermination.EnemyDesign e, Extermination.ShotPhase attack) {
+    private void refreshPointAttacks(EnemyDesign e, ShotPhase attack) {
         List<double[]> points = attack.getMovePath();
         if (points.isEmpty()) {
             pointAttacksTitle.setText("Draw the path first, then click a point to give it attacks.");
@@ -2149,7 +2149,7 @@ public class SpaceInvadersController {
         StringBuilder key = new StringBuilder(point + ":" + selectedPhase);
         List<Integer> here = new java.util.ArrayList<>();
         for (int i = start; i < e.attackEnd(start); i++) {
-            Extermination.ShotPhase p = e.getPhases().get(i);
+            ShotPhase p = e.getPhases().get(i);
             if (p.getAtPoints().contains(point)) {
                 here.add(i);
                 key.append(",").append(i).append(p.getPattern()).append(p.getColor()).append(p.getVolleys());
@@ -2170,7 +2170,7 @@ public class SpaceInvadersController {
         pointListKey = key.toString();
         pointAttackList.getChildren().clear();
         for (int i : here) {
-            Extermination.ShotPhase p = e.getPhases().get(i);
+            ShotPhase p = e.getPhases().get(i);
             String name = p.getPattern().name().charAt(0) + p.getPattern().name().substring(1).toLowerCase();
             String color = p.getColor().name().toLowerCase();
             Button go = new Button((i == selectedPhase ? "> " : "") + "Pattern " + (i - start + 1) + ": " + color + " " + name
@@ -2192,9 +2192,9 @@ public class SpaceInvadersController {
      * The "Fires" menu: anywhere, or any mix of while moving and stopped at the attack's path points
      * (each one ticks on and off, so the left and right points can share a pattern).
      */
-    private void refreshAtPointMenu(Extermination.ShotPhase p, Extermination.EnemyDesign e) {
-        Extermination.ShotPhase attack = e.getPhases().get(e.attackStart(selectedPhase));
-        boolean onPath = attack.getMove() == Extermination.BossMove.PATH;
+    private void refreshAtPointMenu(ShotPhase p, EnemyDesign e) {
+        ShotPhase attack = e.getPhases().get(e.attackStart(selectedPhase));
+        boolean onPath = attack.getMove() == BossMove.PATH;
         int points = onPath ? attack.getMovePath().size() : 0;
         if (points != atPointMenuSize) {
             atPointMenuSize = points;
@@ -2234,7 +2234,7 @@ public class SpaceInvadersController {
     }
 
     /** The first pattern of the attack being edited, which holds the attack's time and boss settings. */
-    private Extermination.ShotPhase lead() {
+    private ShotPhase lead() {
         if (phase() == null) {
             return null;
         }
@@ -2274,7 +2274,7 @@ public class SpaceInvadersController {
         attackMessage.setTextFill(error ? Color.SALMON : Color.LIGHTGREEN);
     }
 
-    private static String pointingName(Extermination.Pointing pointing) {
+    private static String pointingName(Pointing pointing) {
         return switch (pointing) {
             case UPRIGHT -> "stays upright";
             case HEAD_FIRST -> "head first along its path";
@@ -2353,7 +2353,7 @@ public class SpaceInvadersController {
     }
 
     /** A formation's name as shown in the menu, like "S curve" for S_CURVE. */
-    private static String formationName(Extermination.Formation shape) {
+    private static String formationName(Formation shape) {
         String name = shape.name().replace('_', ' ');
         return name.length() <= 1 ? name : name.charAt(0) + name.substring(1).toLowerCase();
     }
@@ -2374,7 +2374,7 @@ public class SpaceInvadersController {
 
     /** Adds a ready-made group to the wave being edited and selects its first enemy. */
     private void onAddQuickWave(int index) {
-        List<Extermination.EnemyDesign> added = sandbox.addQuickWave(index, editWave);
+        List<EnemyDesign> added = sandbox.addQuickWave(index, editWave);
         if (!added.isEmpty()) {
             selectedEnemy = added.get(0);
         }
@@ -2429,7 +2429,7 @@ public class SpaceInvadersController {
     @FXML
     private void onLoadStage(ActionEvent e) {
         int stage = Integer.parseInt((String) ((Button) e.getSource()).getUserData());
-        loadLevel(Extermination.STAGES[stage], "Stage " + (stage + 1));
+        loadLevel(Stages.STAGES[stage], "Stage " + (stage + 1));
     }
 
     private void loadLevel(String text, String from) {
@@ -2473,7 +2473,7 @@ public class SpaceInvadersController {
         showPicked(crabButton, placingType == Alien.Type.CRAB);
         showPicked(octopusButton, placingType == Alien.Type.OCTOPUS);
 
-        Extermination.EnemyDesign e = selectedEnemy;
+        EnemyDesign e = selectedEnemy;
         selectedTabs.setDisable(e == null);
         if (e == null) {
             showBossTab(false);
@@ -2523,7 +2523,7 @@ public class SpaceInvadersController {
             showNumber(stopSpinner, e.getStopTime(selectedPoint));
             fireStoppedCheck.setSelected(e.isFireOnlyWhenStopped());
             faceMovementCheck.setSelected(e.isFacesMovement());
-            faceMovementCheck.setDisable(e.getFormation() == Extermination.Formation.LINE || e.isBoss());
+            faceMovementCheck.setDisable(e.getFormation() == Formation.LINE || e.isBoss());
             pointingButton.setText("Picture: " + pointingName(e.getPointing()));
             pointingButton.setDisable(e.isBoss());
             // A boss is one enemy sent once, with health per attack, so the group settings are hidden for it
@@ -2539,7 +2539,7 @@ public class SpaceInvadersController {
             if (attackBox.getParent() != attackHome) {
                 attackHome.getChildren().add(0, attackBox);
             }
-            Extermination.ShotPhase p = phase();
+            ShotPhase p = phase();
             showNumber(bulletCountSpinner, p.getBulletCount());
             showNumber(spreadSpinner, p.getSpread());
             showNumber(bulletSpeedSpinner, p.getBulletSpeed());
@@ -2560,10 +2560,10 @@ public class SpaceInvadersController {
             String shapeName = p.getShape().name();
             shapeButton.setText("Shape: " + shapeName.charAt(0) + shapeName.substring(1).toLowerCase());
             // A bullet picture has its own color and shape, so those only matter for drawn bullets; Size still sets the hitbox
-            Extermination.BulletPicture picture = p.getPicture();
+            BulletPicture picture = p.getPicture();
             bulletPictureButton.setText(picture == null ? "Bullet: drawn" : "Bullet: " + picture.group + ", " + bulletColorName(picture).toLowerCase());
             bulletPictureButton.setGraphic(picture == null ? null : bulletIcon(picture));
-            boolean laserShot = p.getPattern() == Extermination.Pattern.LASER;
+            boolean laserShot = p.getPattern() == Pattern.LASER;
             colorButton.setDisable(picture != null && !laserShot);
             shapeButton.setDisable(picture != null);
             // The attack being edited, and which of its patterns (they all fire at the same time)
@@ -2581,9 +2581,9 @@ public class SpaceInvadersController {
             fromHint.setText(pickingFromSpot ? "Click the map where the new spot goes (the edges work too). Esc: cancel."
                     : p.hasFromSpot() ? "THIS IS A SPOT (bright cyan cross): its own extra bullets, separate from the enemy's. Set them up below. On the map: click a cross to edit it, drag to move it, right-click to remove it."
                     : (e.isBoss() ? "The boss's" : "The enemy's") + " own bullets. + Add a spot: extra bullets from anywhere you click, like an edge of the screen; this pattern keeps firing as it is.");
-            Extermination.ShotPhase lead = lead();
+            ShotPhase lead = lead();
             // On a boss path, a pattern can fire only at some of the points
-            show(pointFireBox, boss && lead.getMove() == Extermination.BossMove.PATH && !lead.getMovePath().isEmpty());
+            show(pointFireBox, boss && lead.getMove() == BossMove.PATH && !lead.getMovePath().isEmpty());
             refreshAtPointMenu(p, e);
             lastsLabel.setText(boss ? "Time limit, s  (0 = none)" : "Lasts, s  (0 = for good)");
             showNumber(lastsSpinner, lead.getDuration());
@@ -2592,11 +2592,11 @@ public class SpaceInvadersController {
             }
             showNumber(cardHealthSpinner, lead.getCardHealth());
             showNumber(hopSpinner, lead.getHop());
-            showPicked(moveStayButton, lead.getMove() == Extermination.BossMove.STAY);
-            showPicked(moveWanderButton, lead.getMove() == Extermination.BossMove.WANDER);
-            showPicked(movePathButton, lead.getMove() == Extermination.BossMove.PATH);
-            show(hopSpinner.getParent(), lead.getMove() == Extermination.BossMove.WANDER);
-            boolean route = boss && lead.getMove() == Extermination.BossMove.PATH;
+            showPicked(moveStayButton, lead.getMove() == BossMove.STAY);
+            showPicked(moveWanderButton, lead.getMove() == BossMove.WANDER);
+            showPicked(movePathButton, lead.getMove() == BossMove.PATH);
+            show(hopSpinner.getParent(), lead.getMove() == BossMove.WANDER);
+            boolean route = boss && lead.getMove() == BossMove.PATH;
             routeBox.setVisible(route);
             routeBox.setManaged(route);
             if (!route) {
@@ -2647,14 +2647,14 @@ public class SpaceInvadersController {
     }
 
     /** The Moves tab: the phase's acceleration and curve, and the step being edited. */
-    private void refreshBulletMoves(Extermination.ShotPhase p) {
+    private void refreshBulletMoves(ShotPhase p) {
         movesTitle.setText("Every bullet of this pattern starts with:");
         showNumber(accelSpinner, p.getAccel());
         showNumber(curveSpinner, p.getCurve());
         showNumber(waveSpinner, p.getWave());
         showNumber(waveRateSpinner, p.getWaveRate());
         waveRateSpinner.setDisable(p.getWave() <= 0);
-        Extermination.BulletStep st = step();
+        BulletStep st = step();
         stepBox.setDisable(st == null);
         if (st == null) {
             stepTitle.setText("None yet");
@@ -2671,17 +2671,17 @@ public class SpaceInvadersController {
     }
 
     /** The Bullets tab: which pattern is picked, what it does, and only the boxes that pattern uses. */
-    private void refreshBulletSettings(Extermination.ShotPhase e) {
-        Extermination.Pattern pattern = e == null ? Extermination.Pattern.NONE : e.getPattern();
+    private void refreshBulletSettings(ShotPhase e) {
+        Pattern pattern = e == null ? Pattern.NONE : e.getPattern();
         ToggleButton[] buttons = {patternNone, patternAimed, patternFan, patternRing, patternSpiral, patternRandom, patternLaser, patternWall};
         for (ToggleButton button : buttons) {
             showPicked(button, e != null && pattern.name().equals(button.getUserData()));
         }
         patternHint.setText(PATTERN_HINTS.get(pattern));
-        boolean shoots = pattern != Extermination.Pattern.NONE;
-        boolean laser = pattern == Extermination.Pattern.LASER;
-        boolean usesSpread = pattern == Extermination.Pattern.FAN || pattern == Extermination.Pattern.RANDOM || laser;
-        boolean usesSpin = pattern == Extermination.Pattern.SPIRAL;
+        boolean shoots = pattern != Pattern.NONE;
+        boolean laser = pattern == Pattern.LASER;
+        boolean usesSpread = pattern == Pattern.FAN || pattern == Pattern.RANDOM || laser;
+        boolean usesSpin = pattern == Pattern.SPIRAL;
         show(bulletCountSpinner.getParent(), shoots);
         show(bulletSpeedSpinner.getParent(), shoots && !laser);
         show(bulletSizeSpinner.getParent(), shoots);
@@ -2694,7 +2694,7 @@ public class SpaceInvadersController {
         show(spreadSpinner.getParent(), usesSpread);
         show(spinSpinner.getParent(), usesSpin);
         show(beamSpinner.getParent(), laser);
-        show(wallWidthSpinner.getParent(), pattern == Extermination.Pattern.WALL);
+        show(wallWidthSpinner.getParent(), pattern == Pattern.WALL);
         bulletCountLabel.setText("Bullets per shot");
         spreadLabel.setText("Spread, degrees");
         bulletSpeedLabel.setText("Bullet speed, px/s");
@@ -2702,14 +2702,14 @@ public class SpaceInvadersController {
         firstShotLabel.setText("1st shot, s after it shows");
         spinLabel.setText("Spin, degrees per shot");
         // The Aim tab
-        Extermination.Aim aim = e == null ? Extermination.Aim.PLAYER : e.getAim();
+        Aim aim = e == null ? Aim.PLAYER : e.getAim();
         for (ToggleButton button : new ToggleButton[]{aimPlayer, aimOnce, aimFixed}) {
             showPicked(button, e != null && aim.name().equals(button.getUserData()));
             button.setDisable(!shoots);
         }
         aimTitle.setText(shoots ? "Where this pattern shoots" : "");
         aimHint.setText(shoots ? AIM_HINTS.get(aim) : "This pattern doesn't shoot (None). Pick a shot pattern on the Bullets tab first.");
-        boolean fixed = aim == Extermination.Aim.FIXED;
+        boolean fixed = aim == Aim.FIXED;
         show(aimButtons, shoots);
         show(aimSettings, shoots);
         show(directionBox, fixed);
@@ -2844,7 +2844,7 @@ public class SpaceInvadersController {
 
     /** The wave section: which wave is being edited and when it starts. */
     private void refreshWaveSettings() {
-        Extermination.Wave wave = sandbox.getWaves().get(editWave);
+        Wave wave = sandbox.getWaves().get(editWave);
         waveTitle.setText("Wave " + (editWave + 1) + " of " + sandbox.getWaves().size());
         boolean first = editWave == 0;
         waveRuleLabel.setText(first ? "Wave 1 starts with the level, after:"
@@ -3274,9 +3274,9 @@ public class SpaceInvadersController {
         showScoreboard(place);
     }
 
-    private Extermination.Scoreboard scoreboard() {
+    private Scoreboard scoreboard() {
         if (scoreboard == null) {
-            scoreboard = new Extermination.Scoreboard();
+            scoreboard = new Scoreboard();
         }
         return scoreboard;
     }
@@ -3318,7 +3318,7 @@ public class SpaceInvadersController {
         if (!asteroidPassing) {
             drawAsteroid(g); // creeping in: behind everything
         }
-        for (Extermination.Enemy enemy : sandbox.getEnemies()) {
+        for (Enemy enemy : sandbox.getEnemies()) {
             if (enemy.isAppearing()) {
                 drawAppearing(g, enemy);
             } else {
@@ -3431,11 +3431,11 @@ public class SpaceInvadersController {
         String header = " NO  NAME     SCORE  LVL";
         double left = (w - pixelTextWidth(header, scale)) / 2;
         drawPixelText(g, header, left, 120, scale);
-        List<Extermination.Scoreboard.Entry> entries = scoreboard().getEntries();
+        List<Scoreboard.Entry> entries = scoreboard().getEntries();
         for (int i = 0; i < Extermination.SCOREBOARD_SIZE; i++) {
             String line;
             if (i < entries.size()) {
-                Extermination.Scoreboard.Entry e = entries.get(i);
+                Scoreboard.Entry e = entries.get(i);
                 String stage = e.levelReached() > Extermination.RUN_LEVELS ? "ALL" : " " + e.levelReached() + " ";
                 line = String.format("%3d  %s  %09d  %s", i + 1, e.name(), e.score(), stage);
             } else {
@@ -3664,8 +3664,8 @@ public class SpaceInvadersController {
      * For a phase with a fixed direction, a dashed cyan line from the point shows where it will shoot;
      * with a swing, two lines show the ends it sweeps between.
      */
-    private void drawAimPreview(GraphicsContext g, Extermination.ShotPhase p, double x, double y) {
-        if (p == null || p.getAim() != Extermination.Aim.FIXED || p.getPattern() == Extermination.Pattern.NONE) {
+    private void drawAimPreview(GraphicsContext g, ShotPhase p, double x, double y) {
+        if (p == null || p.getAim() != Aim.FIXED || p.getPattern() == Pattern.NONE) {
             return;
         }
         g.setStroke(Color.CYAN);
@@ -3863,13 +3863,13 @@ public class SpaceInvadersController {
      * tanks, or no boss at the end).
      */
     private int[] asteroidPlan() {
-        List<Extermination.Wave> waves = sandbox.getWaves();
+        List<Wave> waves = sandbox.getWaves();
         int count = waves.size();
         boolean[] hasEnemies = new boolean[count];
         boolean[] onlyBosses = new boolean[count];
         int[] tankRounds = new int[count]; // how many times the wave's tanks come (they come back after they're killed)
         java.util.Arrays.fill(onlyBosses, true);
-        for (Extermination.EnemyDesign design : sandbox.getLayout()) {
+        for (EnemyDesign design : sandbox.getLayout()) {
             int wave = design.getWave();
             if (wave < 0 || wave >= count) {
                 continue;
@@ -4048,7 +4048,7 @@ public class SpaceInvadersController {
 
         // The edited wave's paths go under everything else, with a faint alien where each group starts;
         // the selected enemy's path is drawn last so it's on top
-        for (Extermination.EnemyDesign design : sandbox.getLayout()) {
+        for (EnemyDesign design : sandbox.getLayout()) {
             if (design.getWave() != editWave) {
                 continue;
             }
@@ -4057,7 +4057,7 @@ public class SpaceInvadersController {
             }
             g.setGlobalAlpha(0.3);
             // A formation shows its whole shape; a line shows just the first enemy
-            int shown = design.getFormation() == Extermination.Formation.LINE ? 1 : design.getCount();
+            int shown = design.getFormation() == Formation.LINE ? 1 : design.getCount();
             for (int i = 0; i < shown; i++) {
                 double[] offset = design.turnedOffset(i, design.startTurn());
                 drawAlien(g, design.getType(), design.getMarkerX() + offset[0], design.getMarkerY() + offset[1], design.getScale());
@@ -4067,7 +4067,7 @@ public class SpaceInvadersController {
             g.setFill(Color.GRAY);
             g.setFont(Font.font("Monospaced", 11));
             g.fillText("#" + sandbox.groupNumber(design), design.getMarkerX() - 22, design.getMarkerY() - 12);
-            Extermination.EnemyDesign leader = design.getFollows();
+            EnemyDesign leader = design.getFollows();
             if (leader != null) {
                 g.setStroke(Color.ORANGE);
                 g.setLineWidth(1);
@@ -4093,7 +4093,7 @@ public class SpaceInvadersController {
             g.setLineWidth(1.5);
             g.strokeOval(point[0] - 7, point[1] - 7, 14, 14);
             // Spots the selected enemy's patterns fire from: the picked pattern's bright, the others faint
-            for (Extermination.ShotPhase other : selectedEnemy.getPhases()) {
+            for (ShotPhase other : selectedEnemy.getPhases()) {
                 if (other.hasFromSpot()) {
                     boolean picked = other == phase();
                     g.setStroke(picked ? Color.CYAN : Color.CYAN.deriveColor(0, 1, 0.6, 0.5));
@@ -4104,14 +4104,14 @@ public class SpaceInvadersController {
                     g.strokeOval(fx - 5, fy - 5, 10, 10);
                 }
             }
-            Extermination.ShotPhase picked = phase();
+            ShotPhase picked = phase();
             if (picked != null && picked.hasFromSpot()) {
                 drawAimPreview(g, picked, picked.getFromX(), picked.getFromY());
             } else {
                 drawAimPreview(g, picked, point[0], point[1]);
             }
             // When groups are stacked on its spot, say which one this is and how to get to the others
-            List<Extermination.EnemyDesign> stacked = sandbox.findEnemiesNear(
+            List<EnemyDesign> stacked = sandbox.findEnemiesNear(
                     selectedEnemy.getMarkerX(), selectedEnemy.getMarkerY(), editWave);
             stacked.removeIf(d -> Math.hypot(d.getMarkerX() - selectedEnemy.getMarkerX(),
                     d.getMarkerY() - selectedEnemy.getMarkerY()) > 6);
@@ -4125,7 +4125,7 @@ public class SpaceInvadersController {
             }
         }
 
-        for (Extermination.Enemy enemy : sandbox.getEnemies()) {
+        for (Enemy enemy : sandbox.getEnemies()) {
             if (enemy.isAppearing()) {
                 drawAppearing(g, enemy);
             } else {
@@ -4176,7 +4176,7 @@ public class SpaceInvadersController {
      * waypoint. A looping path also has a dashed line back to the start. When several enemies share the
      * path, the count is written next to the start.
      */
-    private void drawPath(GraphicsContext g, Extermination.EnemyDesign design, Color color) {
+    private void drawPath(GraphicsContext g, EnemyDesign design, Color color) {
         List<double[]> points = design.getWaypoints();
         g.setStroke(color);
         g.setFill(color);
@@ -4216,8 +4216,8 @@ public class SpaceInvadersController {
      * its entry path) through each numbered point, with a dashed line back to point 1 when it loops.
      */
     private void drawRoute(GraphicsContext g) {
-        Extermination.ShotPhase attack = lead();
-        if (attack == null || !selectedEnemy.isBoss() || attack.getMove() != Extermination.BossMove.PATH) {
+        ShotPhase attack = lead();
+        if (attack == null || !selectedEnemy.isBoss() || attack.getMove() != BossMove.PATH) {
             return;
         }
         List<double[]> points = attack.getMovePath();
@@ -4266,7 +4266,7 @@ public class SpaceInvadersController {
         int start = selectedEnemy.attackStart(selectedPhase);
         List<String> firing = new java.util.ArrayList<>();
         for (int i = start; i < selectedEnemy.attackEnd(start); i++) {
-            Extermination.ShotPhase p = selectedEnemy.getPhases().get(i);
+            ShotPhase p = selectedEnemy.getPhases().get(i);
             if (p.getAtPoints().contains(point)) {
                 firing.add("#" + (i + 1) + (p.getVolleys() > 0 ? " x" + p.getVolleys() : ""));
             }
@@ -4284,11 +4284,11 @@ public class SpaceInvadersController {
 
     /** Enemy bullets: round, with a white centre so they stand out from the enemies. */
     /** Each bullet color's soft glow and its body: a white-hot middle fading out to the color at the rim. */
-    private static final Map<Extermination.BulletColor, javafx.scene.paint.RadialGradient> BULLET_GLOWS = new java.util.EnumMap<>(Extermination.BulletColor.class);
-    private static final Map<Extermination.BulletColor, javafx.scene.paint.RadialGradient> BULLET_BODIES = new java.util.EnumMap<>(Extermination.BulletColor.class);
+    private static final Map<BulletColor, javafx.scene.paint.RadialGradient> BULLET_GLOWS = new java.util.EnumMap<>(BulletColor.class);
+    private static final Map<BulletColor, javafx.scene.paint.RadialGradient> BULLET_BODIES = new java.util.EnumMap<>(BulletColor.class);
 
     static {
-        for (Map.Entry<Extermination.BulletColor, Color> entry : BULLET_COLORS.entrySet()) {
+        for (Map.Entry<BulletColor, Color> entry : BULLET_COLORS.entrySet()) {
             Color color = entry.getValue();
             BULLET_GLOWS.put(entry.getKey(), new javafx.scene.paint.RadialGradient(0, 0, 0.5, 0.5, 0.5, true,
                     javafx.scene.paint.CycleMethod.NO_CYCLE,
@@ -4309,21 +4309,21 @@ public class SpaceInvadersController {
      * its shape. Only the small middle can hit the ship, so the glow is free to be big.
      */
     private void drawEnemyBullets(GraphicsContext g) {
-        List<Extermination.EnemyBullet> bullets = sandbox.getEnemyBullets();
+        List<EnemyBullet> bullets = sandbox.getEnemyBullets();
         g.setGlobalBlendMode(javafx.scene.effect.BlendMode.ADD);
-        for (Extermination.EnemyBullet bullet : bullets) {
+        for (EnemyBullet bullet : bullets) {
             if (bullet.getPicture() != null && BULLET_SHEET != null) continue; // pictures bring their own glow
             double r = bullet.getRadius() * 2.3;
             g.setFill(BULLET_GLOWS.get(bullet.getColor()));
             g.fillOval(bullet.getX() - r, bullet.getY() - r, r * 2, r * 2);
         }
         g.setGlobalBlendMode(javafx.scene.effect.BlendMode.SRC_OVER);
-        for (Extermination.EnemyBullet bullet : bullets) {
+        for (EnemyBullet bullet : bullets) {
             drawBullet(g, bullet);
         }
         // Lasers: a thin line while warning, then a glowing beam with a white core
         g.setLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
-        for (Extermination.Laser laser : sandbox.getLasers()) {
+        for (Laser laser : sandbox.getLasers()) {
             Color color = BULLET_COLORS.get(laser.getColor());
             if (laser.isWarning()) {
                 g.setStroke(color.deriveColor(0, 1, 1, 0.6));
@@ -4354,7 +4354,7 @@ public class SpaceInvadersController {
             g.setLineDashes((double[]) null);
         }
         g.setTextAlign(TextAlignment.CENTER);
-        for (Extermination.Item item : sandbox.getItems()) {
+        for (Item item : sandbox.getItems()) {
             javafx.scene.image.Image picture = switch (item.getType()) {
                 case SMALL_POWER -> SMALL_POWER_ITEM;
                 case BIG_POWER -> BIG_POWER_ITEM;
@@ -4367,7 +4367,7 @@ public class SpaceInvadersController {
                 g.save();
                 g.setImageSmoothing(false); // keeps pixel art sharp
                 g.translate(item.getX(), item.getY());
-                if (item.getType() == Extermination.ItemType.SMALL_POWER) {
+                if (item.getType() == ItemType.SMALL_POWER) {
                     // Each small item leans up-left or up-right, picked at random once (it stays the same as it falls)
                     g.rotate((System.identityHashCode(item) & 1) == 0 ? -SMALL_POWER_TILT : SMALL_POWER_TILT);
                 }
@@ -4375,7 +4375,7 @@ public class SpaceInvadersController {
                 g.restore();
                 continue;
             }
-            boolean big = item.getType() == Extermination.ItemType.BIG_POWER || item.getType() == Extermination.ItemType.BOMB;
+            boolean big = item.getType() == ItemType.BIG_POWER || item.getType() == ItemType.BOMB;
             double size = Extermination.ITEM_SIZE * (big ? 1.6 : 1);
             Color fill = switch (item.getType()) {
                 case SMALL_POWER, BIG_POWER -> Color.web("#e8323c");
@@ -4521,8 +4521,8 @@ public class SpaceInvadersController {
     }
 
     /** One bullet's body: its picture, or else its drawn shape, pointing the way it flies. */
-    private void drawBullet(GraphicsContext g, Extermination.EnemyBullet bullet) {
-        Extermination.BulletPicture picture = bullet.getPicture();
+    private void drawBullet(GraphicsContext g, EnemyBullet bullet) {
+        BulletPicture picture = bullet.getPicture();
         if (picture != null && BULLET_SHEET != null) {
             // The picture grows or shrinks with the Size setting, times its Picture size (which leaves the hitbox alone)
             double size = picture.scaleFor(bullet.getRadius()) * bullet.getPictureSize();
@@ -4548,7 +4548,7 @@ public class SpaceInvadersController {
             case RICE, KNIFE, STAR -> {
                 g.save();
                 g.translate(x, y);
-                if (bullet.getShape() == Extermination.BulletShape.STAR) {
+                if (bullet.getShape() == BulletShape.STAR) {
                     g.rotate(bullet.getAge() * 240); // a star spins as it flies
                     double[] xs = new double[10];
                     double[] ys = new double[10];
@@ -4564,7 +4564,7 @@ public class SpaceInvadersController {
                     g.fillOval(-r * 0.45, -r * 0.45, r * 0.9, r * 0.9);
                 } else {
                     g.rotate(Math.toDegrees(bullet.getAngle()));
-                    if (bullet.getShape() == Extermination.BulletShape.RICE) {
+                    if (bullet.getShape() == BulletShape.RICE) {
                         // A long grain along the way it flies
                         g.setFill(color);
                         g.fillOval(-r * 1.7, -r * 0.8, r * 3.4, r * 1.6);
@@ -4589,7 +4589,7 @@ public class SpaceInvadersController {
      * A tank (more than 1 health) gets a small health bar above it, and any enemy that's just been hit
      * flashes white so each hit can be seen.
      */
-    private void drawEnemyHealth(GraphicsContext g, Extermination.Enemy enemy) {
+    private void drawEnemyHealth(GraphicsContext g, Enemy enemy) {
         double scale = enemy.getDesign().getScale();
         double left = enemy.getX() - Alien.WIDTH * scale / 2;
         double top = enemy.getY() - Alien.HEIGHT * scale / 2;
@@ -4614,12 +4614,12 @@ public class SpaceInvadersController {
      * time left, and the spell card's name under it when the attack has one.
      */
     private void drawBossBar(GraphicsContext g) {
-        Extermination.Enemy boss = sandbox.getBoss();
+        Enemy boss = sandbox.getBoss();
         if (boss == null || !boss.isFighting() || boss.isLeaving()) {
             return;
         }
-        Extermination.ShotPhase attack = boss.getPhase();
-        Extermination.EnemyDesign design = boss.getDesign();
+        ShotPhase attack = boss.getPhase();
+        EnemyDesign design = boss.getDesign();
         int left = design.attackCount() - design.attackNumber(boss.getPhaseIndex()); // attacks after this one
         double width = canvas.getWidth();
         double barLeft = 8 + left * 12 + (left > 0 ? 4 : 0);
@@ -4660,7 +4660,7 @@ public class SpaceInvadersController {
     }
 
     /** An enemy appearing out of nowhere: it fades in inside a shrinking white ring. */
-    private void drawAppearing(GraphicsContext g, Extermination.Enemy enemy) {
+    private void drawAppearing(GraphicsContext g, Enemy enemy) {
         double progress = enemy.getAppearProgress();
         double scale = enemy.getDesign().getScale();
         g.setGlobalAlpha(progress);
@@ -4863,7 +4863,7 @@ public class SpaceInvadersController {
     }
 
     /** A flying enemy: its alien picture at its size, turned to point along its path if it's set to. */
-    private void drawEnemy(GraphicsContext g, Extermination.Enemy enemy) {
+    private void drawEnemy(GraphicsContext g, Enemy enemy) {
         double angle = enemy.getPictureAngle();
         if (angle == 0) {
             drawAlien(g, enemy.getType(), enemy.getX(), enemy.getY(), enemy.getDesign().getScale());
