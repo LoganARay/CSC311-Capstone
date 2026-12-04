@@ -1,0 +1,537 @@
+From 600956481124808282039775d8bdca21dd0130fd Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 4 Dec 2026 18:25:16 -0500
+Subject: [PATCH] feat(blackjack, snake): save high scores to the Azure player
+ table
+
+Signed-in players' bests are now stored in the per-mode columns on
+dbo.player (bj_hc/hsp/hde/hsv and snake_hc/hwa/hsr/ho/hta).
+
+- Database/HighScores: loads and raises a player's best on a background
+  thread. The UPDATE only ever raises the value, column names are checked
+  against a fixed list, and guests never touch the database.
+- Snake: loads the player's bests when the game opens and sends the score
+  once when a game ends. The HUD "High Score" now shows the saved best.
+- Blackjack: score is peak chips for the run; each new peak above the
+  starting chips is sent. A "BEST $" badge shows the saved best.
+- HighScoresTest runs against an in-memory fake, no Azure connection.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_015Nrm2WEZ767Aecvn3JPrjL
+---
+ .../BlackJack/BlackJackController.java        |  70 +++++++++-
+ .../csc311capstone/Database/HighScores.java   | 128 ++++++++++++++++++
+ .../csc311capstone/Snake/SnakeController.java |  66 ++++++++-
+ .../Database/HighScoresTest.java              | 128 ++++++++++++++++++
+ 4 files changed, 390 insertions(+), 2 deletions(-)
+ create mode 100644 src/main/java/edu/farmingdale/csc311capstone/Database/HighScores.java
+ create mode 100644 src/test/java/edu/farmingdale/csc311capstone/Database/HighScoresTest.java
+
+diff --git a/src/main/java/edu/farmingdale/csc311capstone/BlackJack/BlackJackController.java b/src/main/java/edu/farmingdale/csc311capstone/BlackJack/BlackJackController.java
+index 1c47813..1af79f6 100644
+--- a/src/main/java/edu/farmingdale/csc311capstone/BlackJack/BlackJackController.java
++++ b/src/main/java/edu/farmingdale/csc311capstone/BlackJack/BlackJackController.java
+@@ -4,9 +4,13 @@ import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Card;
+ import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Mode;
+ import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Outcome;
+ import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.State;
++import edu.farmingdale.csc311capstone.ArcadeRecords;
+ import edu.farmingdale.csc311capstone.CrtTv;
++import edu.farmingdale.csc311capstone.Database.HighScores;
++import edu.farmingdale.csc311capstone.GameResult;
+ import edu.farmingdale.csc311capstone.SceneSwitcher;
+ import javafx.animation.AnimationTimer;
++import javafx.application.Platform;
+ import javafx.fxml.FXML;
+ import javafx.scene.Scene;
+ import javafx.scene.SnapshotParameters;
+@@ -203,6 +207,11 @@ public class BlackJackController {
+     private BlackJackMechanics game;
+     private Mode mode = Mode.CLASSIC;
+     private int bet = 25;
++
++    // high score (peak chips) for this mode, saved in the Azure database for signed-in players
++    private GameResult.Player scorePlayer = GameResult.Player.guest();
++    private int bestChips;       // saved best for this mode (0 = none yet, or a guest)
++    private int submittedPeak;   // highest peak already sent, so each new peak is sent once
+     private final Random random = new Random();
+     private AudioClip[] cardSounds = new AudioClip[0];
+ 
+@@ -368,6 +377,60 @@ public class BlackJackController {
+         shotClockDeadline = 0;
+         gameOverStaticDone = false;
+         bet = clampBet(Math.max(game.minimumBet(), 25));
++        loadBestChips();
++    }
++
++    // ------------------------------------------------------------------ high scores (Azure database)
++
++    /** dbo.player column holding the best peak chips for each mode. */
++    static String highScoreColumn(Mode m) {
++        return switch (m) {
++            case CLASSIC -> "bj_hc";
++            case SPEED -> "bj_hsp";
++            case DOUBLE_EXPOSURE -> "bj_hde";
++            case SURVIVAL -> "bj_hsv";
++        };
++    }
++
++    /** Looks up the signed-in player's best for the mode just started. */
++    private void loadBestChips() {
++        BlackJackMechanics started = game;
++        scorePlayer = ArcadeRecords.currentPlayer();
++        bestChips = 0;
++        submittedPeak = game.peakChips();   // the starting chips aren't a score
++        HighScores.best(scorePlayer, highScoreColumn(started.mode())).whenComplete((best, failure) -> {
++            if (failure != null) {
++                System.err.println("Couldn't load the Blackjack high score: " + failure.getMessage());
++                return;
++            }
++            Platform.runLater(() -> {
++                if (game == started) {
++                    bestChips = Math.max(bestChips, best);
++                }
++            });
++        });
++    }
++
++    /** After each hand: a new peak above the starting chips goes to the database. */
++    private void recordPeak() {
++        int peak = game.peakChips();
++        if (peak <= submittedPeak) {
++            return;
++        }
++        submittedPeak = peak;
++        bestChips = Math.max(bestChips, peak);
++        BlackJackMechanics current = game;
++        HighScores.submit(scorePlayer, highScoreColumn(current.mode()), peak).whenComplete((best, failure) -> {
++            if (failure != null) {
++                System.err.println("Couldn't save the Blackjack high score: " + failure.getMessage());
++                return;
++            }
++            Platform.runLater(() -> {
++                if (game == current) {
++                    bestChips = Math.max(bestChips, best);
++                }
++            });
++        });
+     }
+ 
+     /** Keeps a bet between the table minimum and the chips you have (you can't bet more than that). */
+@@ -394,6 +457,7 @@ public class BlackJackController {
+             return;
+         }
+         syncCards(System.nanoTime(), true);
++        recordPeak();   // a natural blackjack settles the hand right away
+     }
+ 
+     private void hit() {
+@@ -420,6 +484,7 @@ public class BlackJackController {
+     private void afterAction() {
+         shotClockDeadline = 0;
+         syncCards(System.nanoTime(), false);
++        recordPeak();
+     }
+ 
+     /** Speed mode: a fresh shot clock for each decision, once the cards have landed. */
+@@ -1647,7 +1712,10 @@ public class BlackJackController {
+         tx += fancyButton(g, mode.displayName().toUpperCase(), tx, TOP_Y, 0, CREAM)[2] + 10;
+         tx += fancyButton(g, "ROUND " + (game.roundsCompleted() + 1), tx, TOP_Y, 0, CREAM)[2] + 10;
+         if (mode == Mode.SURVIVAL) {
+-            fancyButton(g, "GOAL $" + BlackJackMechanics.SURVIVAL_TARGET, tx, TOP_Y, 0, FLAME);
++            tx += fancyButton(g, "GOAL $" + BlackJackMechanics.SURVIVAL_TARGET, tx, TOP_Y, 0, FLAME)[2] + 10;
++        }
++        if (bestChips > 0) {
++            fancyButton(g, "BEST $" + bestChips, tx, TOP_Y, 0, GOOD);
+         }
+         // top right: the shot clock in Speed mode (under where the bet goes)
+         if (game.usesShotClock() && game.state() == State.PLAYER_TURN && shotClockDeadline != 0) {
+diff --git a/src/main/java/edu/farmingdale/csc311capstone/Database/HighScores.java b/src/main/java/edu/farmingdale/csc311capstone/Database/HighScores.java
+new file mode 100644
+index 0000000..775f4db
+--- /dev/null
++++ b/src/main/java/edu/farmingdale/csc311capstone/Database/HighScores.java
+@@ -0,0 +1,128 @@
++package edu.farmingdale.csc311capstone.Database;
++
++import edu.farmingdale.csc311capstone.GameResult;
++
++import java.sql.Connection;
++import java.sql.PreparedStatement;
++import java.sql.ResultSet;
++import java.sql.SQLException;
++import java.util.Objects;
++import java.util.Set;
++import java.util.concurrent.CompletableFuture;
++import java.util.concurrent.CompletionException;
++import java.util.concurrent.ExecutorService;
++import java.util.concurrent.Executors;
++
++/**
++ * Per-mode high scores stored as columns on dbo.player in the Azure database
++ * (for example bj_hc = Blackjack Classic, snake_hta = Snake Time Attack).
++ *
++ * Only signed-in (VERIFIED) players have a database row, so guests and unresolved
++ * accounts are skipped and get 0 back. All database work runs on one background
++ * thread, so the game loop never waits on the network.
++ */
++public final class HighScores {
++
++    /** Opens a database connection. Tests swap this for a fake. */
++    @FunctionalInterface
++    interface ConnectionSource {
++        Connection open() throws SQLException;
++    }
++
++    /**
++     * Every column this class may touch. Column names can't be sent as query parameters,
++     * so they are checked against this list before they go into the SQL text.
++     */
++    private static final Set<String> COLUMNS = Set.of(
++            "bj_hc", "bj_hsp", "bj_hde", "bj_hsv",
++            "snake_hc", "snake_hwa", "snake_hsr", "snake_ho", "snake_hta");
++
++    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(runnable -> {
++        Thread thread = new Thread(runnable, "high-scores");
++        thread.setDaemon(true);   // never keeps the app open after the window closes
++        return thread;
++    });
++
++    private static volatile ConnectionSource connections = DatabaseConnect::connect;
++
++    private HighScores() { }
++
++    /** Test hook: use another connection source. */
++    static void useConnections(ConnectionSource source) {
++        connections = Objects.requireNonNull(source);
++    }
++
++    /** The player's stored best in 'column', or 0 for guests. */
++    public static CompletableFuture<Integer> best(GameResult.Player player, String column) {
++        checkColumn(column);
++        Integer id = databaseId(player);
++        if (id == null) {
++            return CompletableFuture.completedFuture(0);
++        }
++        return CompletableFuture.supplyAsync(() -> {
++            try (Connection connection = connections.open()) {
++                return read(connection, id, column);
++            } catch (SQLException failure) {
++                throw new CompletionException(failure);
++            }
++        }, WORKER);
++    }
++
++    /**
++     * Saves 'score' if it beats the stored best, then returns the stored best
++     * (the new score, or the older higher one). Guests get 'score' back and nothing is saved.
++     */
++    public static CompletableFuture<Integer> submit(GameResult.Player player, String column, int score) {
++        checkColumn(column);
++        Integer id = databaseId(player);
++        if (id == null || score <= 0) {
++            return CompletableFuture.completedFuture(Math.max(0, score));
++        }
++        return CompletableFuture.supplyAsync(() -> {
++            try (Connection connection = connections.open()) {
++                // Only ever raises the value, so an older, lower score sent late can't overwrite a newer best.
++                String sql = "UPDATE dbo.player SET " + column + " = ? WHERE id = ? AND ("
++                        + column + " IS NULL OR " + column + " < ?)";
++                try (PreparedStatement statement = connection.prepareStatement(sql)) {
++                    statement.setQueryTimeout(10);
++                    statement.setInt(1, score);
++                    statement.setInt(2, id);
++                    statement.setInt(3, score);
++                    statement.executeUpdate();
++                }
++                return read(connection, id, column);
++            } catch (SQLException failure) {
++                throw new CompletionException(failure);
++            }
++        }, WORKER);
++    }
++
++    private static int read(Connection connection, int id, String column) throws SQLException {
++        String sql = "SELECT " + column + " FROM dbo.player WHERE id = ?";
++        try (PreparedStatement statement = connection.prepareStatement(sql)) {
++            statement.setQueryTimeout(10);
++            statement.setInt(1, id);
++            try (ResultSet row = statement.executeQuery()) {
++                return row.next() ? row.getInt(1) : 0;   // getInt gives 0 for NULL
++            }
++        }
++    }
++
++    private static void checkColumn(String column) {
++        if (!COLUMNS.contains(column)) {
++            throw new IllegalArgumentException("Not a high-score column: " + column);
++        }
++    }
++
++    /** dbo.player.id for a signed-in player, or null for guests and unresolved accounts. */
++    private static Integer databaseId(GameResult.Player player) {
++        if (player == null || player.identity() != GameResult.Identity.VERIFIED) {
++            return null;
++        }
++        try {
++            return Integer.valueOf(player.playerId().trim());
++        } catch (NumberFormatException notAnId) {
++            return null;
++        }
++    }
++}
+diff --git a/src/main/java/edu/farmingdale/csc311capstone/Snake/SnakeController.java b/src/main/java/edu/farmingdale/csc311capstone/Snake/SnakeController.java
+index bcdb864..ff8ab33 100644
+--- a/src/main/java/edu/farmingdale/csc311capstone/Snake/SnakeController.java
++++ b/src/main/java/edu/farmingdale/csc311capstone/Snake/SnakeController.java
+@@ -1,11 +1,15 @@
+ package edu.farmingdale.csc311capstone.Snake;
+ 
++import edu.farmingdale.csc311capstone.ArcadeRecords;
++import edu.farmingdale.csc311capstone.Database.HighScores;
++import edu.farmingdale.csc311capstone.GameResult;
+ import edu.farmingdale.csc311capstone.SceneSwitcher;
+ import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Direction;
+ import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Mode;
+ import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Point;
+ import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.State;
+ import javafx.animation.AnimationTimer;
++import javafx.application.Platform;
+ import javafx.fxml.FXML;
+ import javafx.scene.Cursor;
+ import javafx.scene.Node;
+@@ -154,8 +158,10 @@ public class SnakeController {
+     /** Snake pieces by file name, e.g. "head-up", "turn-down-left", "tail-right". */
+     private static final Map<String, Image> SNAKE = new HashMap<>();
+ 
+-    /** Best score per mode for as long as the app is open. */
++    /** Best score per mode for the signed-in player (loaded from the Azure database at start). */
+     private static final Map<Mode, Integer> HIGH_SCORES = new EnumMap<>(Mode.class);
++    /** Whose scores HIGH_SCORES holds, so a new sign-in doesn't see the last player's bests. */
++    private static GameResult.Player highScoreOwner = GameResult.Player.guest();
+ 
+     @FXML private StackPane root;
+     @FXML private Pane tvPane;
+@@ -170,6 +176,8 @@ public class SnakeController {
+ 
+     private SnakeMechanics game;
+     private Mode mode = Mode.CLASSIC;
++    /** The last game whose score was sent to the database, so each game is sent once. */
++    private SnakeMechanics submittedGame;
+ 
+     // ------------------------------------------------------------------ demo
+     // Like an arcade machine, a game plays itself behind the start screen.
+@@ -274,6 +282,10 @@ public class SnakeController {
+             }
+             if (game.isOver()) {
+                 HIGH_SCORES.merge(game.mode(), game.score(), Math::max);
++                if (submittedGame != game) {
++                    submittedGame = game;
++                    submitHighScore(game.mode(), game.score());
++                }
+             }
+             draw();
+         }
+@@ -287,6 +299,7 @@ public class SnakeController {
+             }
+         });
+ 
++        loadHighScores();
+         startNewGame();
+         layoutTv();
+         game.keepClear(hudSquares(mode));   // now that the board's size on screen is known
+@@ -732,6 +745,57 @@ public class SnakeController {
+         };
+     }
+ 
++    // ------------------------------------------------------------------ high scores (Azure database)
++
++    /** dbo.player column holding the best score for each mode. */
++    static String highScoreColumn(Mode m) {
++        return switch (m) {
++            case CLASSIC -> "snake_hc";
++            case WRAP_AROUND -> "snake_hwa";
++            case SPEED_RUSH -> "snake_hsr";
++            case OBSTACLES -> "snake_ho";
++            case TIME_ATTACK -> "snake_hta";
++        };
++    }
++
++    /** Fills HIGH_SCORES with the signed-in player's saved bests. Guests keep this session's scores only. */
++    private void loadHighScores() {
++        GameResult.Player player = ArcadeRecords.currentPlayer();
++        if (!player.sameOwner(highScoreOwner)) {
++            HIGH_SCORES.clear();
++            highScoreOwner = player;
++        }
++        for (Mode m : Mode.values()) {
++            HighScores.best(player, highScoreColumn(m)).whenComplete((best, failure) -> {
++                if (failure != null) {
++                    System.err.println("Couldn't load the Snake high score: " + failure.getMessage());
++                    return;
++                }
++                Platform.runLater(() -> {
++                    if (player.sameOwner(highScoreOwner)) {
++                        HIGH_SCORES.merge(m, best, Math::max);
++                    }
++                });
++            });
++        }
++    }
++
++    /** Sends a finished game's score to the database; it's kept only if it beats the saved best. */
++    private void submitHighScore(Mode m, int score) {
++        GameResult.Player player = highScoreOwner;
++        HighScores.submit(player, highScoreColumn(m), score).whenComplete((best, failure) -> {
++            if (failure != null) {
++                System.err.println("Couldn't save the Snake high score: " + failure.getMessage());
++                return;
++            }
++            Platform.runLater(() -> {
++                if (player.sameOwner(highScoreOwner)) {
++                    HIGH_SCORES.merge(m, best, Math::max);
++                }
++            });
++        });
++    }
++
+     // ------------------------------------------------------------------ game actions
+ 
+     private void startNewGame() {
+diff --git a/src/test/java/edu/farmingdale/csc311capstone/Database/HighScoresTest.java b/src/test/java/edu/farmingdale/csc311capstone/Database/HighScoresTest.java
+new file mode 100644
+index 0000000..fd2da42
+--- /dev/null
++++ b/src/test/java/edu/farmingdale/csc311capstone/Database/HighScoresTest.java
+@@ -0,0 +1,128 @@
++package edu.farmingdale.csc311capstone.Database;
++
++import edu.farmingdale.csc311capstone.GameResult;
++import org.junit.jupiter.api.AfterEach;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++
++import java.lang.reflect.Proxy;
++import java.sql.Connection;
++import java.sql.PreparedStatement;
++import java.sql.ResultSet;
++import java.sql.SQLException;
++import java.util.ArrayList;
++import java.util.HashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.concurrent.CompletionException;
++
++import static org.junit.jupiter.api.Assertions.*;
++
++/** Runs HighScores against a tiny in-memory stand-in for dbo.player; no Azure connection needed. */
++class HighScoresTest {
++
++    /** dbo.player rows: id -> (column -> value). */
++    private final Map<Integer, Map<String, Integer>> table = new HashMap<>();
++    private final List<String> sql = new ArrayList<>();
++    private int connectionsOpened;
++
++    private static final GameResult.Player ALICE = new GameResult.Player(GameResult.Identity.VERIFIED, "7", "alice");
++
++    @BeforeEach
++    void fakeDatabase() {
++        table.put(7, new HashMap<>(Map.of("snake_hc", 12, "bj_hc", 0)));
++        HighScores.useConnections(() -> { connectionsOpened++; return fakeConnection(); });
++    }
++
++    @AfterEach
++    void realDatabase() {
++        HighScores.useConnections(DatabaseConnect::connect);
++    }
++
++    @Test
++    void readsTheSavedBest() {
++        assertEquals(12, HighScores.best(ALICE, "snake_hc").join());
++    }
++
++    @Test
++    void higherScoreReplacesTheBest() {
++        assertEquals(30, HighScores.submit(ALICE, "snake_hc", 30).join());
++        assertEquals(30, table.get(7).get("snake_hc"));
++    }
++
++    @Test
++    void lowerScoreKeepsTheBest() {
++        assertEquals(12, HighScores.submit(ALICE, "snake_hc", 5).join());
++        assertEquals(12, table.get(7).get("snake_hc"));
++    }
++
++    @Test
++    void guestsNeverTouchTheDatabase() {
++        assertEquals(0, HighScores.best(GameResult.Player.guest(), "snake_hc").join());
++        assertEquals(40, HighScores.submit(GameResult.Player.guest(), "snake_hc", 40).join());
++        assertEquals(0, HighScores.submit(GameResult.Player.unresolved("bob"), "bj_hc", 0).join());
++        assertEquals(0, connectionsOpened);
++    }
++
++    @Test
++    void onlyKnownColumnsAreAccepted() {
++        assertThrows(IllegalArgumentException.class, () -> HighScores.best(ALICE, "passW"));
++        assertThrows(IllegalArgumentException.class, () -> HighScores.submit(ALICE, "snake_hc; DROP TABLE x", 1));
++    }
++
++    @Test
++    void valuesAreSentAsParameters() {
++        HighScores.submit(ALICE, "bj_hc", 900).join();
++        assertTrue(sql.stream().allMatch(s -> !s.contains("900") && !s.contains("7")), sql.toString());
++        assertEquals(900, table.get(7).get("bj_hc"));
++    }
++
++    @Test
++    void databaseErrorsReachTheCaller() {
++        HighScores.useConnections(() -> { throw new SQLException("offline"); });
++        assertThrows(CompletionException.class, () -> HighScores.submit(ALICE, "snake_hc", 50).join());
++    }
++
++    // ------------------------------------------------------------------ fake JDBC
++
++    private Connection fakeConnection() {
++        return proxy(Connection.class, (method, args) -> switch (method) {
++            case "prepareStatement" -> fakeStatement((String) args[0]);
++            default -> null;   // close() and friends
++        });
++    }
++
++    private PreparedStatement fakeStatement(String text) {
++        sql.add(text);
++        Map<Integer, Integer> params = new HashMap<>();
++        String column = text.split("\\s+")[text.startsWith("UPDATE") ? 3 : 1];
++        return proxy(PreparedStatement.class, (method, args) -> switch (method) {
++            case "setInt" -> { params.put((Integer) args[0], (Integer) args[1]); yield null; }
++            case "executeUpdate" -> {
++                Map<String, Integer> row = table.get(params.get(2));
++                if (row == null || row.getOrDefault(column, 0) >= params.get(3)) yield 0;
++                row.put(column, params.get(1));
++                yield 1;
++            }
++            case "executeQuery" -> fakeRow(table.get(params.get(1)), column);
++            default -> null;
++        });
++    }
++
++    private ResultSet fakeRow(Map<String, Integer> row, String column) {
++        boolean[] read = {false};
++        return proxy(ResultSet.class, (method, args) -> switch (method) {
++            case "next" -> { boolean has = row != null && !read[0]; read[0] = true; yield has; }
++            case "getInt" -> row.getOrDefault(column, 0);
++            default -> null;
++        });
++    }
++
++    private interface Handler { Object handle(String method, Object[] args) throws Exception; }
++
++    @SuppressWarnings("unchecked")
++    private static <T> T proxy(Class<T> type, Handler handler) {
++        return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
++                (self, method, args) -> handler.handle(method.getName(), args));
++    }
++}
+-- 
+2.43.0
+
