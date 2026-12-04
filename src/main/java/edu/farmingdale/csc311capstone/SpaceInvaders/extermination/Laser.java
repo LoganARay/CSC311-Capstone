@@ -1,6 +1,6 @@
 package edu.farmingdale.csc311capstone.SpaceInvaders.extermination;
 
-import static edu.farmingdale.csc311capstone.SpaceInvaders.extermination.Extermination.*;
+import static edu.farmingdale.csc311capstone.SpaceInvaders.extermination.GameSettings.*;
 
 /**
  * A laser beam fired by an enemy. It starts as a thin warning line that can't hurt, then turns

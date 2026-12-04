@@ -1,7 +1,5 @@
 package edu.farmingdale.csc311capstone.SpaceInvaders.extermination;
 
-import static edu.farmingdale.csc311capstone.SpaceInvaders.extermination.Extermination.*;
-
 /**
  * A small save file for the game's own data (the scoreboard), kept in a
  * folder in the player's home folder, not in the project. Plain key=value text.

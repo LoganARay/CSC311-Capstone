@@ -1,6 +1,6 @@
 package edu.farmingdale.csc311capstone.SpaceInvaders.extermination;
 
-import static edu.farmingdale.csc311capstone.SpaceInvaders.extermination.Extermination.*;
+import static edu.farmingdale.csc311capstone.SpaceInvaders.extermination.GameSettings.*;
 
 /**
  * A timed change to a bullet, like ZUN's bullet transforms: at the given time after the bullet was

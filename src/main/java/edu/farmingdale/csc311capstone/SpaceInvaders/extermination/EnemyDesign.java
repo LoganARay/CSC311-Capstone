@@ -8,6 +8,7 @@ import java.util.List;
 import static edu.farmingdale.csc311capstone.SpaceInvaders.SpaceInvadersMechanics.PLAYFIELD_HEIGHT;
 import static edu.farmingdale.csc311capstone.SpaceInvaders.SpaceInvadersMechanics.PLAYFIELD_WIDTH;
 import static edu.farmingdale.csc311capstone.SpaceInvaders.extermination.Extermination.*;
+import static edu.farmingdale.csc311capstone.SpaceInvaders.extermination.GameSettings.*;
 
 /**
  * How one group of enemies is designed: the alien type, where they start, their flight path,

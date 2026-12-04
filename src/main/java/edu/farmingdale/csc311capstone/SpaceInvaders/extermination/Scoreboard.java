@@ -3,7 +3,7 @@ package edu.farmingdale.csc311capstone.SpaceInvaders.extermination;
 import java.util.ArrayList;
 import java.util.List;
 
-import static edu.farmingdale.csc311capstone.SpaceInvaders.extermination.Extermination.*;
+import static edu.farmingdale.csc311capstone.SpaceInvaders.extermination.GameSettings.*;
 
 /**
  * The Extermination scoreboard: the best runs, highest score first, each with a 3-letter name and

@@ -1,7 +1,5 @@
 package edu.farmingdale.csc311capstone.SpaceInvaders.extermination;
 
-import static edu.farmingdale.csc311capstone.SpaceInvaders.extermination.Extermination.*;
-
 /** The shapes an enemy's shot can take. */
 public enum Pattern {
     NONE,    // doesn't shoot

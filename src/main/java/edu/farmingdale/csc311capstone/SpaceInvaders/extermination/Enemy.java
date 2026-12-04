@@ -8,7 +8,7 @@ import java.util.Random;
 
 import static edu.farmingdale.csc311capstone.SpaceInvaders.SpaceInvadersMechanics.PLAYFIELD_HEIGHT;
 import static edu.farmingdale.csc311capstone.SpaceInvaders.SpaceInvadersMechanics.PLAYFIELD_WIDTH;
-import static edu.farmingdale.csc311capstone.SpaceInvaders.extermination.Extermination.*;
+import static edu.farmingdale.csc311capstone.SpaceInvaders.extermination.GameSettings.*;
 
 /** One enemy in a run, flying along its design's path. Path edits show up right away. */
 public final class Enemy {

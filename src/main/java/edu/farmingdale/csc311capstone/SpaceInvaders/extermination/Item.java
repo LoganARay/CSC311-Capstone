@@ -1,7 +1,5 @@
 package edu.farmingdale.csc311capstone.SpaceInvaders.extermination;
 
-import static edu.farmingdale.csc311capstone.SpaceInvaders.extermination.Extermination.*;
-
 /** A falling box an enemy dropped: power, score, or a bomb. */
 public final class Item {
     final ItemType type;

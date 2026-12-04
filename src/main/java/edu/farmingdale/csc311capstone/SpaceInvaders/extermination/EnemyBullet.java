@@ -3,7 +3,7 @@ package edu.farmingdale.csc311capstone.SpaceInvaders.extermination;
 import java.util.List;
 
 import static edu.farmingdale.csc311capstone.SpaceInvaders.SpaceInvadersMechanics.PLAYFIELD_WIDTH;
-import static edu.farmingdale.csc311capstone.SpaceInvaders.extermination.Extermination.*;
+import static edu.farmingdale.csc311capstone.SpaceInvaders.extermination.GameSettings.*;
 
 /** One enemy bullet: where it is, how fast and which way it's going, and how it changes over time. */
 public final class EnemyBullet {

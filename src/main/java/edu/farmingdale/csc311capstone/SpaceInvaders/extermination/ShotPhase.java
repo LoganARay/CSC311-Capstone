@@ -5,7 +5,7 @@ import java.util.List;
 
 import static edu.farmingdale.csc311capstone.SpaceInvaders.SpaceInvadersMechanics.PLAYFIELD_HEIGHT;
 import static edu.farmingdale.csc311capstone.SpaceInvaders.SpaceInvadersMechanics.PLAYFIELD_WIDTH;
-import static edu.farmingdale.csc311capstone.SpaceInvaders.extermination.Extermination.*;
+import static edu.farmingdale.csc311capstone.SpaceInvaders.extermination.GameSettings.*;
 
 /**
  * One phase of an enemy's shooting: a bullet pattern, how its bullets move, and how long the
@@ -290,7 +290,7 @@ public final class ShotPhase {
         spread = 0;
         bulletSize = BULLET_RADIUS;
         steps.clear();
-        parsePhaseSettings(readSettings(text), this);
+        LevelText.parsePhaseSettings(LevelText.readSettings(text), this);
     }
 
     /** True when its bullets come from a spot on the screen rather than the enemy. */

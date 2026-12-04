@@ -1,7 +1,5 @@
 package edu.farmingdale.csc311capstone.SpaceInvaders.extermination;
 
-import static edu.farmingdale.csc311capstone.SpaceInvaders.extermination.Extermination.*;
-
 /** How a group's enemies fly together. */
 public enum Formation {
     LINE,    // one after another along the path
