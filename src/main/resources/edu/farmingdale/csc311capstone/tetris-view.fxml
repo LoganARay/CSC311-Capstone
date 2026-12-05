@@ -15,36 +15,33 @@
 <?import javafx.scene.image.Image?>
 <HBox fx:id="root" prefHeight="500.0" prefWidth="600.0" stylesheets="@TetrisGraphics/tetrisStyles.css" xmlns="http://javafx.com/javafx/23.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="edu.farmingdale.csc311capstone.Tetris.TetrisController">
     <HBox fx:id="innerRoot" prefHeight="450.0" prefWidth="400">
-    <AnchorPane prefHeight="100.0" prefWidth="100.0">
-        <Label fx:id="scores" text="Highscore:\n  \nScore:\n"></Label>
-    </AnchorPane>
         <GridPane fx:id="gamespace" prefHeight="400" prefWidth="200" maxWidth="-Infinity">
-    <rowConstraints>
-        <RowConstraints fx:id="row0" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row1" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row2" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row3" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row4" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row5" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row6" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row7" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row8" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row9" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row10" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row11" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row12" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row13" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row14" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row15" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row16" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row17" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row18" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row19" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row20" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row21" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row22" minHeight="20.0" prefHeight="20.0" />
-        <RowConstraints fx:id="row23" minHeight="20.0" prefHeight="20.0" />
-    </rowConstraints>
+            <rowConstraints>
+                <RowConstraints fx:id="row0" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row1" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row2" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row3" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row4" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row5" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row6" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row7" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row8" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row9" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row10" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row11" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row12" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row13" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row14" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row15" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row16" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row17" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row18" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row19" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row20" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row21" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row22" minHeight="20.0" prefHeight="20.0" />
+                <RowConstraints fx:id="row23" minHeight="20.0" prefHeight="20.0" />
+            </rowConstraints>
             <Pane id="row4-bg" styleClass="grid-row" GridPane.rowIndex="4" GridPane.columnIndex="0" GridPane.columnSpan="20" mouseTransparent="true" />
             <Pane id="row5-bg" styleClass="grid-row" GridPane.rowIndex="5" GridPane.columnIndex="0" GridPane.columnSpan="20" mouseTransparent="true" />
             <Pane id="row6-bg" styleClass="grid-row" GridPane.rowIndex="6" GridPane.columnIndex="0" GridPane.columnSpan="20" mouseTransparent="true" />
@@ -66,18 +63,18 @@
             <Pane id="row22-bg" styleClass="grid-row" GridPane.rowIndex="22" GridPane.columnIndex="0" GridPane.columnSpan="20" mouseTransparent="true" />
             <Pane id="row23-bg" styleClass="grid-row" GridPane.rowIndex="23" GridPane.columnIndex="0" GridPane.columnSpan="20" mouseTransparent="true" />
 
-    <columnConstraints>
-        <ColumnConstraints fx:id="col0" minWidth="20.0" prefWidth="20.0" />
-        <ColumnConstraints fx:id="col1" minWidth="20.0" prefWidth="20.0" />
-        <ColumnConstraints fx:id="col2" minWidth="20.0" prefWidth="20.0" />
-        <ColumnConstraints fx:id="col3" minWidth="20.0" prefWidth="20.0" />
-        <ColumnConstraints fx:id="col4" minWidth="20.0" prefWidth="20.0" />
-        <ColumnConstraints fx:id="col5" minWidth="20.0" prefWidth="20.0" />
-        <ColumnConstraints fx:id="col6" minWidth="20.0" prefWidth="20.0" />
-        <ColumnConstraints fx:id="col7" minWidth="20.0" prefWidth="20.0" />
-        <ColumnConstraints fx:id="col8" minWidth="20.0" prefWidth="20.0" />
-        <ColumnConstraints fx:id="col9" minWidth="20.0" prefWidth="20.0" />
-    </columnConstraints>
+            <columnConstraints>
+                <ColumnConstraints fx:id="col0" minWidth="20.0" prefWidth="20.0" />
+                <ColumnConstraints fx:id="col1" minWidth="20.0" prefWidth="20.0" />
+                <ColumnConstraints fx:id="col2" minWidth="20.0" prefWidth="20.0" />
+                <ColumnConstraints fx:id="col3" minWidth="20.0" prefWidth="20.0" />
+                <ColumnConstraints fx:id="col4" minWidth="20.0" prefWidth="20.0" />
+                <ColumnConstraints fx:id="col5" minWidth="20.0" prefWidth="20.0" />
+                <ColumnConstraints fx:id="col6" minWidth="20.0" prefWidth="20.0" />
+                <ColumnConstraints fx:id="col7" minWidth="20.0" prefWidth="20.0" />
+                <ColumnConstraints fx:id="col8" minWidth="20.0" prefWidth="20.0" />
+                <ColumnConstraints fx:id="col9" minWidth="20.0" prefWidth="20.0" />
+            </columnConstraints>
         </GridPane>
         <ImageView fx:id="boardBorder" fitWidth="221.0" fitHeight="590.0" pickOnBounds="true" translateX="-210" translateY="-40">
             <image>

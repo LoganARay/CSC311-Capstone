@@ -5,6 +5,7 @@ import javafx.animation.AnimationTimer;
 import javafx.beans.binding.Bindings;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
+import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
@@ -30,12 +31,16 @@ public class TetrisController {
     private double baseSnapInterval;
     private Queue<Integer> next3Blocks= new ArrayDeque<>();
     private TetrisMechanics tm;
+    private ArrayList<ImageView> score= new ArrayList<>();
 
     @FXML
     public RowConstraints row20;
 
     @FXML
     public AnchorPane badPopUp;
+
+    @FXML
+    public ImageView boardBorder;
 
     @FXML
     public HBox innerRoot;
@@ -56,9 +61,6 @@ public class TetrisController {
     private GridPane gamespace;
 
     @FXML
-    private Label scores;
-
-    @FXML
     public ImageView holdPiece;
 
     @FXML
@@ -76,7 +78,18 @@ public class TetrisController {
         badPopUp.setTranslateX(-250.0);
         badPopUp.setTranslateY(100.0);
         badPopUp.setVisible(false);
-        scores.setText("Score:\n00000\nHighscore:\n");
+
+        for(int i=0; i<8; i++){
+            ImageView newImage = new ImageView(new Image(TetrisMechanics.class.getResourceAsStream("/edu/farmingdale/csc311capstone/TetrisGraphics/ScoreNumbers/0.png")));
+            score.add(newImage);
+            newImage.setScaleX(.5);
+            newImage.setScaleY(.5);
+            newImage.setScaleZ(.5);
+            newImage.setTranslateY(475);
+            int x=(-11*2)*(i);
+            newImage.setTranslateX(-825 + x);
+            innerRoot.getChildren().add(newImage);
+        }
         tm= new TetrisMechanics();
         next3Blocks.add(tm.getBlock());
         int midwayBlockHolding=tm.getBlock();
@@ -95,7 +108,7 @@ public class TetrisController {
         int[] triple_s_setUp= {4,23,5,21,3,23,3,22,3,21,6,23,6,22,6,21,6,20};
         int[] triple_z_setUp= {5,23,4,21,6,23,6,22,6,21,3,23,3,22,3,21,3,20};
         int[] tspinSetUp={4,19,4,18,4,17,4,16,4,15,5,15,6,19,6,17,7,19,7,18,7,17,8,19,8,18,8,17,8,16,8,15,8,14,5,14};
-        //demoHelper(triple_z_setUp);
+        //demoHelper(tspinSetUp);
 
         baseSnapInterval=snapInterval;
         at= new AnimationTimer() {
@@ -181,6 +194,7 @@ public class TetrisController {
                     return new Insets(vPad, hPad, vPad, hPad);
                 }, root.widthProperty(), root.heightProperty())
         );
+        centerBoard();
         newBlockEnters();
     }
 
@@ -339,6 +353,43 @@ public class TetrisController {
 
     public void backHomeTetris(ActionEvent actionEvent) {
         SceneSwitcher.switchTo((Node) actionEvent.getSource(), "tetris-home.fxml", "Tetris");
+    }
+
+    private void centerBoard() {
+
+        innerRoot.translateXProperty().bind(
+                Bindings.createDoubleBinding(() -> {
+
+                            Bounds bounds = boardBorder.getBoundsInParent();
+
+                            double boardCenterX =
+                                    bounds.getMinX() + bounds.getWidth() / 2;
+
+                            return root.getWidth() / 2
+                                    - innerRoot.getLayoutX()
+                                    - boardCenterX;
+
+                        }, root.widthProperty(),
+                        innerRoot.layoutXProperty(),
+                        boardBorder.boundsInParentProperty())
+        );
+
+        innerRoot.translateYProperty().bind(
+                Bindings.createDoubleBinding(() -> {
+
+                            Bounds bounds = boardBorder.getBoundsInParent();
+
+                            double boardCenterY =
+                                    bounds.getMinY() + bounds.getHeight() / 2;
+
+                            return root.getHeight() / 2
+                                    - innerRoot.getLayoutY()
+                                    - boardCenterY;
+
+                        }, root.heightProperty(),
+                        innerRoot.layoutYProperty(),
+                        boardBorder.boundsInParentProperty())
+        );
     }
 
 
