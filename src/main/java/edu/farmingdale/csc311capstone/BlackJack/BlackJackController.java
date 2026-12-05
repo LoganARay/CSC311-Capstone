@@ -4,9 +4,13 @@ import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Card;
 import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Mode;
 import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Outcome;
 import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.State;
+import edu.farmingdale.csc311capstone.ArcadeRecords;
 import edu.farmingdale.csc311capstone.CrtTv;
+import edu.farmingdale.csc311capstone.Database.HighScores;
+import edu.farmingdale.csc311capstone.GameResult;
 import edu.farmingdale.csc311capstone.SceneSwitcher;
 import javafx.animation.AnimationTimer;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
@@ -203,6 +207,11 @@ public class BlackJackController {
     private BlackJackMechanics game;
     private Mode mode = Mode.CLASSIC;
     private int bet = 25;
+
+    // high score (peak chips) for this mode, saved in the Azure database for signed-in players
+    private GameResult.Player scorePlayer = GameResult.Player.guest();
+    private int bestChips;       // saved best for this mode (0 = none yet, or a guest)
+    private int submittedPeak;   // highest peak already sent, so each new peak is sent once
     private final Random random = new Random();
     private AudioClip[] cardSounds = new AudioClip[0];
 
@@ -368,6 +377,60 @@ public class BlackJackController {
         shotClockDeadline = 0;
         gameOverStaticDone = false;
         bet = clampBet(Math.max(game.minimumBet(), 25));
+        loadBestChips();
+    }
+
+    // ------------------------------------------------------------------ high scores (Azure database)
+
+    /** dbo.player column holding the best peak chips for each mode. */
+    static String highScoreColumn(Mode m) {
+        return switch (m) {
+            case CLASSIC -> "bj_hc";
+            case SPEED -> "bj_hsp";
+            case DOUBLE_EXPOSURE -> "bj_hde";
+            case SURVIVAL -> "bj_hsv";
+        };
+    }
+
+    /** Looks up the signed-in player's best for the mode just started. */
+    private void loadBestChips() {
+        BlackJackMechanics started = game;
+        scorePlayer = ArcadeRecords.currentPlayer();
+        bestChips = 0;
+        submittedPeak = game.peakChips();   // the starting chips aren't a score
+        HighScores.best(scorePlayer, highScoreColumn(started.mode())).whenComplete((best, failure) -> {
+            if (failure != null) {
+                System.err.println("Couldn't load the Blackjack high score: " + failure.getMessage());
+                return;
+            }
+            Platform.runLater(() -> {
+                if (game == started) {
+                    bestChips = Math.max(bestChips, best);
+                }
+            });
+        });
+    }
+
+    /** After each hand: a new peak above the starting chips goes to the database. */
+    private void recordPeak() {
+        int peak = game.peakChips();
+        if (peak <= submittedPeak) {
+            return;
+        }
+        submittedPeak = peak;
+        bestChips = Math.max(bestChips, peak);
+        BlackJackMechanics current = game;
+        HighScores.submit(scorePlayer, highScoreColumn(current.mode()), peak).whenComplete((best, failure) -> {
+            if (failure != null) {
+                System.err.println("Couldn't save the Blackjack high score: " + failure.getMessage());
+                return;
+            }
+            Platform.runLater(() -> {
+                if (game == current) {
+                    bestChips = Math.max(bestChips, best);
+                }
+            });
+        });
     }
 
     /** Keeps a bet between the table minimum and the chips you have (you can't bet more than that). */
@@ -394,6 +457,7 @@ public class BlackJackController {
             return;
         }
         syncCards(System.nanoTime(), true);
+        recordPeak();   // a natural blackjack settles the hand right away
     }
 
     private void hit() {
@@ -420,6 +484,7 @@ public class BlackJackController {
     private void afterAction() {
         shotClockDeadline = 0;
         syncCards(System.nanoTime(), false);
+        recordPeak();
     }
 
     /** Speed mode: a fresh shot clock for each decision, once the cards have landed. */
@@ -1647,7 +1712,10 @@ public class BlackJackController {
         tx += fancyButton(g, mode.displayName().toUpperCase(), tx, TOP_Y, 0, CREAM)[2] + 10;
         tx += fancyButton(g, "ROUND " + (game.roundsCompleted() + 1), tx, TOP_Y, 0, CREAM)[2] + 10;
         if (mode == Mode.SURVIVAL) {
-            fancyButton(g, "GOAL $" + BlackJackMechanics.SURVIVAL_TARGET, tx, TOP_Y, 0, FLAME);
+            tx += fancyButton(g, "GOAL $" + BlackJackMechanics.SURVIVAL_TARGET, tx, TOP_Y, 0, FLAME)[2] + 10;
+        }
+        if (bestChips > 0) {
+            fancyButton(g, "BEST $" + bestChips, tx, TOP_Y, 0, GOOD);
         }
         // top right: the shot clock in Speed mode (under where the bet goes)
         if (game.usesShotClock() && game.state() == State.PLAYER_TURN && shotClockDeadline != 0) {
