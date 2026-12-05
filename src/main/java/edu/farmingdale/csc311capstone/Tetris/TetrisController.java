@@ -59,15 +59,32 @@ public class TetrisController {
     private Label scores;
 
     @FXML
+    public ImageView holdPiece;
+
+    @FXML
+    public ImageView next3;
+
+    @FXML
+    public ImageView next2;
+
+    @FXML
+    public ImageView next1;
+
+    @FXML
     private void initialize(){
+        holdPiece.setVisible(false);
         badPopUp.setTranslateX(-250.0);
         badPopUp.setTranslateY(100.0);
         badPopUp.setVisible(false);
         scores.setText("Score:\n00000\nHighscore:\n");
         tm= new TetrisMechanics();
         next3Blocks.add(tm.getBlock());
-        next3Blocks.add(tm.getBlock());
-        next3Blocks.add(tm.getBlock());
+        int midwayBlockHolding=tm.getBlock();
+        next3Blocks.add(midwayBlockHolding);
+        next2.setImage(tm.setGraphic(midwayBlockHolding, true));
+        int midwayBlockHolding2=tm.getBlock();
+        next3Blocks.add(midwayBlockHolding2);
+        next3.setImage(tm.setGraphic(midwayBlockHolding2, true));
         root.setFocusTraversable(true);
         gamespace.setPickOnBounds(true);
         grid= new boolean[10][24];
@@ -96,7 +113,7 @@ public class TetrisController {
                 }
                 double elapsedSeconds = (now - lastUpdate) / 1_000_000_000.0;
                 lastUpdate = now;
-                if(!TetrisMechanics.checkCollisionDown(pieceCords)) {
+                if(!tm.checkCollisionDown(pieceCords)) {
                     lockDelayAccumulator = 0.0;
 
                     fastSnapInterval = snapInterval / 4.0;
@@ -119,11 +136,11 @@ public class TetrisController {
                     lockDelayAccumulator += elapsedSeconds;
                     if (lockDelayAccumulator >= lockDelayTime) {
                         stop();
-                        TetrisMechanics.setCollision(pieceCords);
-                        List<Integer> linesCleared= TetrisMechanics.linesCleared(grid);
+                        tm.setCollision(pieceCords);
+                        List<Integer> linesCleared= tm.linesCleared(grid);
                         if(!linesCleared.isEmpty()){
-                            grid= TetrisMechanics.fixGrid(grid, linesCleared);
-                            gamespace= TetrisMechanics.fixBoard(gamespace, linesCleared);
+                            grid= tm.fixGrid(grid, linesCleared);
+                            gamespace= tm.fixBoard(gamespace, linesCleared);
                         }
                         newBlockEnters();
                         snapInterval = 1.0;
@@ -169,7 +186,7 @@ public class TetrisController {
 
     private void keyPressed(KeyEvent key){
         if(key.getCode()==KeyCode.RIGHT){
-            if(!TetrisMechanics.checkCollisionHorizontal(pieceCords, true)) {
+            if(!tm.checkCollisionHorizontal(pieceCords, true)) {
                 at.stop();
                 removeGridChildren();
                 pieceCords[0]++;
@@ -181,7 +198,7 @@ public class TetrisController {
             }
         }
         if(key.getCode()==KeyCode.LEFT){
-            if(!TetrisMechanics.checkCollisionHorizontal(pieceCords, false)) {
+            if(!tm.checkCollisionHorizontal(pieceCords, false)) {
                 at.stop();
                 removeGridChildren();
                 pieceCords[0]--;
@@ -194,7 +211,7 @@ public class TetrisController {
         }
         if(key.getCode()==KeyCode.UP){
             at.stop();
-            while(!TetrisMechanics.checkCollisionDown(pieceCords)){
+            while(!tm.checkCollisionDown(pieceCords)){
                 pieceCords[1]++; pieceCords[3]++; pieceCords[5]++; pieceCords[7]++;
             }
             removeGridChildren();
@@ -220,20 +237,23 @@ public class TetrisController {
             addGridChildren();
             at.start();
         }
-        if(key.getCode()==KeyCode.C){
+        if(key.getCode()==KeyCode.C){ //holding
             at.stop();
             if(blockHold==7){
+                holdPiece.setVisible(true);
+                holdPiece.setImage(tm.setGraphic(blockNumber, true));
                 removeActiveBlock();
                 blockHold=blockNumber;
                 newBlockEnters();
                 heldThisTurn=true;
             }
             else if(!heldThisTurn){
+                holdPiece.setImage(tm.setGraphic(blockNumber, true));
                 removeActiveBlock();
                 int swap= blockHold;
                 blockHold=blockNumber;
                 blockNumber=swap;
-                currentBlock=TetrisMechanics.createBlock(blockNumber);
+                currentBlock=tm.createBlock(blockNumber);
                 pieceCords=TetrisPieces.setStartPiece(blockNumber, grid);
                 if(pieceCords[0]==-1){ //game over
                     at.stop();
@@ -258,9 +278,13 @@ public class TetrisController {
 
     public void newBlockEnters(){
         heldThisTurn=false;
+        next1.setImage(next2.getImage());
+        next2.setImage(next3.getImage());
         blockNumber= next3Blocks.remove();
-        next3Blocks.add(tm.getBlock());
-        currentBlock=TetrisMechanics.createBlock(blockNumber);
+        int miniHolding= tm.getBlock();
+        next3Blocks.add(miniHolding);
+        next3.setImage(tm.setGraphic(miniHolding, true));
+        currentBlock=tm.createBlock(blockNumber);
         pieceCords=TetrisPieces.setStartPiece(blockNumber, grid);
         if(pieceCords[0]==-1){ //game over
             at.stop();

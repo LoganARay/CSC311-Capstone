@@ -4,13 +4,13 @@
 <?import javafx.scene.layout.AnchorPane?>
 
 
-<AnchorPane prefHeight="400.0" prefWidth="600.0" xmlns="http://javafx.com/javafx/23.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="edu.farmingdale.csc311capstone.Tetris.TetrisHomepage">
+<AnchorPane prefHeight="400.0" prefWidth="600.0" xmlns="http://javafx.com/javafx/23.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="edu.farmingdale.csc311capstone.Tetris.TetrisHomepage" stylesheets="@TetrisGraphics/tetrisStyles.css">
    <children>
-      <Button id="baseTetris" layoutX="44.0" layoutY="116.0" mnemonicParsing="false" prefHeight="84.0" prefWidth="154.0" text="Button" onAction="#openBaseTetris" />
-      <Button layoutX="223.0" layoutY="116.0" mnemonicParsing="false" prefHeight="84.0" prefWidth="154.0" text="Button" />
-      <Button layoutX="44.0" layoutY="238.0" mnemonicParsing="false" prefHeight="84.0" prefWidth="154.0" text="Button" />
-      <Button layoutX="223.0" layoutY="238.0" mnemonicParsing="false" prefHeight="84.0" prefWidth="154.0" text="Button" />
-      <Button layoutX="404.0" layoutY="116.0" mnemonicParsing="false" prefHeight="84.0" prefWidth="154.0" text="Button" />
-      <Button layoutX="404.0" layoutY="238.0" mnemonicParsing="false" prefHeight="84.0" prefWidth="154.0" text="Button" />
+      <Button id="baseTetris" layoutX="44.0" layoutY="116.0" styleClass="green-button" mnemonicParsing="false" prefHeight="84.0" prefWidth="154.0" text="Button" onAction="#openBaseTetris" />
+      <Button layoutX="223.0" layoutY="116.0" styleClass="yellow-button" mnemonicParsing="false" prefHeight="84.0" prefWidth="154.0" text="Button" />
+      <Button layoutX="44.0" layoutY="238.0"   styleClass="purple-button" mnemonicParsing="false" prefHeight="84.0" prefWidth="154.0" text="Button" />
+      <Button layoutX="223.0" layoutY="238.0" styleClass="blue-button" mnemonicParsing="false" prefHeight="84.0" prefWidth="154.0" text="Button" />
+      <Button layoutX="404.0" layoutY="116.0" styleClass="red-button" mnemonicParsing="false" prefHeight="84.0" prefWidth="154.0" text="Button" />
+      <Button layoutX="404.0" layoutY="238.0" styleClass="orange-button" mnemonicParsing="false" prefHeight="84.0" prefWidth="154.0" text="Button" />
    </children>
 </AnchorPane>
