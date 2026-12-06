@@ -51,6 +51,43 @@ public final class Sprites {
     public static final javafx.scene.image.Image POINT_ITEM = loadImage("score_box.png");
     /** The bomb picture: the bomb pickup, and one per bomb in stock on the HUD. */
     public static final javafx.scene.image.Image BOMB_ITEM = loadImage("bomb_stock_art.png");
+    /**
+     * The beam bomb (linkninja's "Charged Laser Beam"): 7 frames of 64x64 side by side, the beam pointing right.
+     * The first 3 frames charge up and the last 4 loop.
+     */
+    public static final javafx.scene.image.Image LASER_BEAM = loadImage("laser_beam.png");
+    /**
+     * The barrier bomb (Pipoya's "VFX HEX Shield", 192x192 frames, 9 across): frames 0-11 are the shield forming,
+     * 12-26 the shield holding (a loop).
+     */
+    public static final javafx.scene.image.Image BARRIER_SHIELD = loadImage("barrier_shield.png");
+    /** The barrier bursting as it grows over the screen (same art, 480x480 frames, 4 across, 8 frames). */
+    public static final javafx.scene.image.Image BARRIER_BURST = loadImage("barrier_burst.png");
+    /**
+     * Planet Defense's pictures, cut from Comp-3 Interactive's "Invaders From Outerspace" sheet (SpaceInvaders.png,
+     * unchanged, saved as classic_sheet.png): the UFO, the cannon, the cannon's shot, the zigzag alien shot (two
+     * frames, recolored for each alien type: squid, crab, octopus) and the explosion (two frames).
+     */
+    public static final javafx.scene.image.Image CLASSIC_SHEET = loadImage("classic_sheet.png");
+    public static final javafx.scene.image.Image CLASSIC_UFO = crop(CLASSIC_SHEET, 48, 5, 16, 7);
+    public static final javafx.scene.image.Image CLASSIC_CANNON = crop(CLASSIC_SHEET, 68, 4, 9, 10);
+    public static final javafx.scene.image.Image CLASSIC_SHOT = crop(CLASSIC_SHEET, 39, 5, 1, 6);
+    public static final javafx.scene.image.Image[] CLASSIC_EXPLOSION = {
+            crop(CLASSIC_SHEET, 34, 52, 13, 9), crop(CLASSIC_SHEET, 33, 67, 15, 11)};
+    public static final javafx.scene.image.Image[][] CLASSIC_ALIEN_SHOTS = {
+            {tint(crop(CLASSIC_SHEET, 38, 21, 3, 7), SQUID), tint(crop(CLASSIC_SHEET, 87, 21, 3, 7), SQUID)},
+            {tint(crop(CLASSIC_SHEET, 38, 21, 3, 7), CRAB), tint(crop(CLASSIC_SHEET, 87, 21, 3, 7), CRAB)},
+            {tint(crop(CLASSIC_SHEET, 38, 21, 3, 7), OCTOPUS), tint(crop(CLASSIC_SHEET, 87, 21, 3, 7), OCTOPUS)}};
+    /**
+     * The city along the bottom of Planet Defense, the planet being defended: Comp-3 Interactive's
+     * SpaceInvaders_BackgroundBuildings.png (a 64x64 skyline, saved unchanged as classic_city.png) and
+     * SpaceInvaders_BackgroundFloor.png (64x64, saved unchanged as classic_floor.png).
+     */
+    public static final javafx.scene.image.Image CLASSIC_CITY = loadImage("classic_city.png");
+    public static final javafx.scene.image.Image CLASSIC_FLOOR = loadImage("classic_floor.png");
+    /** The sheet's green, for the shields and the ground line. */
+    public static final Color CLASSIC_GREEN = Color.rgb(154, 217, 65);
+
     // Heart picture for each life in the HUD
     public static final javafx.scene.image.Image LIFE_ICON = loadImage("heart_stock_art.png");
     /** Enemy bullet pictures, all on one sheet (FoX71's shot sheet); BULLET_PICTURES says where each one is. */
@@ -104,6 +141,11 @@ public final class Sprites {
             }
         }
         return out;
+    }
+
+    /** One part of a picture (x, y, width, height in its pixels); null stays null. */
+    public static javafx.scene.image.Image crop(javafx.scene.image.Image sheet, int x, int y, int w, int h) {
+        return sheet == null ? null : new javafx.scene.image.WritableImage(sheet.getPixelReader(), x, y, w, h);
     }
 
     /** Loads a picture from the SpaceInvadersGraphics folder; null if it isn't there. */

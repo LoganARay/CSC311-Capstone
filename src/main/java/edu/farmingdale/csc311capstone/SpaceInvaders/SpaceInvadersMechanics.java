@@ -122,6 +122,8 @@ public final class SpaceInvadersMechanics {
     private final List<Bullet> alienShots = new ArrayList<>();
     private final Bullet[] shotOfType = new Bullet[ShotType.values().length];
     private final int[] shotMoves = new int[ShotType.values().length];
+    /** Which kind of alien fired each kind of shot (so each alien type's shot can look different). */
+    private final Alien.Type[] shooterOfType = new Alien.Type[ShotType.values().length];
     private int plungerIndex = 0;
     private int squigglyIndex = 0;
     private int fireDelayLeft = FIRST_SHOT_DELAY;
@@ -133,6 +135,16 @@ public final class SpaceInvadersMechanics {
     private int mysteryDirection;
     private int mysteryTimer = MYSTERY_TICKS;
     private int lastMysteryPoints = 0;
+
+    // Counts and spots for the sounds and pictures (they don't change the rules)
+    private int marchRounds = 0;            // full formation steps, one beat of the march each
+    private int aliensDestroyed = 0;
+    private int alienShotsFired = 0;
+    private int mysteriesDestroyed = 0;
+    private double mysteryHitX;
+    private long mysteryHitTick = -1000;
+    private Alien explodingAlien;           // the last alien shot, shown exploding while the formation waits
+    private double deathX;                  // where the cannon was when it was last hit
 
     /** The arcade rules don't use chance: the same moves always play out the same way. */
     public SpaceInvadersMechanics() {
@@ -219,6 +231,7 @@ public final class SpaceInvadersMechanics {
 
     /** At the start of each round of moves: if an alien is at the edge, this round drops and turns around. */
     private void startMarchRound() {
+        marchRounds++;
         if (droppingThisRound) {
             droppingThisRound = false;   // a drop is always followed by a sideways round
             return;
@@ -305,7 +318,9 @@ public final class SpaceInvadersMechanics {
         Bullet shot = new Bullet(shooter.getX(), shooter.getBottom(), ALIEN_SHOT_STEP);
         shotOfType[type.ordinal()] = shot;
         shotMoves[type.ordinal()] = 0;
+        shooterOfType[type.ordinal()] = shooter.getType();
         alienShots.add(shot);
+        alienShotsFired++;
     }
 
     /** True when every other shot on screen has moved more than the reload wait for this score. */
@@ -404,6 +419,7 @@ public final class SpaceInvadersMechanics {
     // ---------------------------------------------------------------- the cannon's shot
 
     private void loseLife() {
+        deathX = playerX;
         lives--;
         respawnTimeLeft = RESPAWN_TIME;
         for (ShotType type : ShotType.values()) {
@@ -457,6 +473,8 @@ public final class SpaceInvadersMechanics {
                 }
                 addScore(alien.getType().getPoints());
                 explodeTicksLeft = ALIEN_EXPLODE_TICKS;
+                explodingAlien = alien;
+                aliensDestroyed++;
                 playerShot = null;
                 return;
             }
@@ -466,6 +484,9 @@ public final class SpaceInvadersMechanics {
             lastMysteryPoints = MYSTERY_POINTS[(shotsFired - 1) % MYSTERY_POINTS.length];
             addScore(lastMysteryPoints);
             mysteryActive = false;
+            mysteriesDestroyed++;
+            mysteryHitX = mysteryX;
+            mysteryHitTick = ticks;
             playerShot = null;
         }
     }
@@ -598,5 +619,76 @@ public final class SpaceInvadersMechanics {
 
     public List<Shield> getShields() {
         return shields;
+    }
+
+    /** How many times the whole formation has started a step (the march plays one beat each time). */
+    public int getMarchRounds() {
+        return marchRounds;
+    }
+
+    public int getAliensDestroyed() {
+        return aliensDestroyed;
+    }
+
+    public int getAlienShotsFired() {
+        return alienShotsFired;
+    }
+
+    public int getMysteriesDestroyed() {
+        return mysteriesDestroyed;
+    }
+
+    /** The alien that was just shot, while it's exploding (the formation waits), or null. */
+    public Alien getExplodingAlien() {
+        return explodeTicksLeft > 0 ? explodingAlien : null;
+    }
+
+    /** How far the shot alien's explosion has played, from 0 (just hit) to 1 (gone). */
+    public double getExplosionProgress() {
+        return 1 - (double) explodeTicksLeft / ALIEN_EXPLODE_TICKS;
+    }
+
+    /** Where the cannon was when it was last hit (its explosion plays there; it comes back in the middle). */
+    public double getDeathX() {
+        return deathX;
+    }
+
+    /** How far the cannon's explosion has played, from 0 (just hit) to 1 (back in play). */
+    public double getRespawnProgress() {
+        return 1 - respawnTimeLeft / RESPAWN_TIME;
+    }
+
+    /** Where the last mystery ship was hit, and whether its points are still showing (for 1 s after). */
+    public double getMysteryHitX() {
+        return mysteryHitX;
+    }
+
+    public boolean isMysteryScoreShowing() {
+        return ticks - mysteryHitTick < TICKS_PER_SECOND;
+    }
+
+    /** Which kind an alien shot is (to draw each kind differently). */
+    public ShotType getShotType(Bullet shot) {
+        for (ShotType type : ShotType.values()) {
+            if (shotOfType[type.ordinal()] == shot) {
+                return type;
+            }
+        }
+        return ShotType.ROLLING;
+    }
+
+    /** Which kind of alien fired this shot (octopus if it isn't known). */
+    public Alien.Type getShooterType(Bullet shot) {
+        for (ShotType type : ShotType.values()) {
+            if (shotOfType[type.ordinal()] == shot && shooterOfType[type.ordinal()] != null) {
+                return shooterOfType[type.ordinal()];
+            }
+        }
+        return Alien.Type.OCTOPUS;
+    }
+
+    /** Arcade frames played so far (to animate the shots and explosions in step with the game). */
+    public long getTicks() {
+        return ticks;
     }
 }
