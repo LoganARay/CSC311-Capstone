@@ -228,6 +228,52 @@ public final class ExterminationDraw {
     }
 
     /** A bomb going off: the wide beam straight up from the ship, or the barrier ring around it. */
+    /** How many screen pixels each pixel of the laser picture takes. */
+    public static final double LASER_SCALE = 6;
+    /** Seconds each charge-up frame shows (at the start, and backwards as the beam ends). */
+    public static final double LASER_CHARGE_FRAME_TIME = 0.05;
+    /** Seconds each frame of the looping beam shows. */
+    public static final double LASER_LOOP_FRAME_TIME = 0.1;
+    /** Where the beam is in each 64x64 frame: rows 21 to 43, and the ship end is the first 16 columns. */
+    private static final int LASER_TOP_ROW = 21;
+    private static final int LASER_ROWS = 23;
+    private static final int LASER_END_COLUMNS = 16;
+
+    /**
+     * Draws the laser picture pointing up from (x, y) to the top of the screen. It charges up for its first
+     * three frames, loops the other four, and plays the charge-up backwards as it ends.
+     */
+    private static void drawLaserBeam(GraphicsContext g, double x, double y, double age, double timeLeft) {
+        double chargeTime = 3 * LASER_CHARGE_FRAME_TIME;
+        int frame;
+        if (age < chargeTime) {
+            frame = (int) (age / LASER_CHARGE_FRAME_TIME);
+        } else if (timeLeft < chargeTime) {
+            frame = (int) (timeLeft / LASER_CHARGE_FRAME_TIME);
+        } else {
+            frame = 3 + (int) ((age - chargeTime) / LASER_LOOP_FRAME_TIME) % 4;
+        }
+        frame = Math.max(0, Math.min(6, frame));
+        double sx = frame * 64;
+        double h = LASER_ROWS * LASER_SCALE;
+        g.save();
+        g.translate(x, y);
+        g.rotate(-90); // the picture points right; this turns it to point up
+        if (frame < 3) {
+            g.drawImage(LASER_BEAM, sx, LASER_TOP_ROW, 64, LASER_ROWS, 0, -h / 2, 64 * LASER_SCALE, h);
+        } else {
+            // The ship end once, then the rest of the frame repeated up to the top of the screen
+            double end = LASER_END_COLUMNS * LASER_SCALE;
+            g.drawImage(LASER_BEAM, sx, LASER_TOP_ROW, LASER_END_COLUMNS, LASER_ROWS, 0, -h / 2, end, h);
+            double piece = (64 - LASER_END_COLUMNS) * LASER_SCALE;
+            for (double along = end; along < y; along += piece) {
+                g.drawImage(LASER_BEAM, sx + LASER_END_COLUMNS, LASER_TOP_ROW, 64 - LASER_END_COLUMNS, LASER_ROWS,
+                        along, -h / 2, piece, h);
+            }
+        }
+        g.restore();
+    }
+
     public static void drawBombs(GraphicsContext g, Extermination level) {
         double x = level.getPlayerX();
         double y = level.getPlayerY();
@@ -255,24 +301,28 @@ public final class ExterminationDraw {
             ys[steps + 1] = 0;
             g.setGlobalBlendMode(javafx.scene.effect.BlendMode.ADD);
             g.setGlobalAlpha(fade);
-            // Brightest in the middle, fading to the edges like a bell curve
+            // A blue glow over the whole width the beam hits, brightest in the middle
             g.setFill(new javafx.scene.paint.LinearGradient(x - w / 2, 0, x + w / 2, 0, false,
                     javafx.scene.paint.CycleMethod.NO_CYCLE,
                     new javafx.scene.paint.Stop(0, Color.TRANSPARENT),
-                    new javafx.scene.paint.Stop(0.12, Color.web("#ff60c0", 0.35)),
-                    new javafx.scene.paint.Stop(0.28, Color.web("#ffb060", 0.7)),
-                    new javafx.scene.paint.Stop(0.40, Color.web("#ffe070")),
-                    new javafx.scene.paint.Stop(0.5, Color.WHITE),
-                    new javafx.scene.paint.Stop(0.60, Color.web("#ffe070")),
-                    new javafx.scene.paint.Stop(0.72, Color.web("#60e0ff", 0.7)),
-                    new javafx.scene.paint.Stop(0.88, Color.web("#6080ff", 0.35)),
+                    new javafx.scene.paint.Stop(0.15, Color.web("#01579b", 0.3)),
+                    new javafx.scene.paint.Stop(0.32, Color.web("#0288d1", 0.55)),
+                    new javafx.scene.paint.Stop(0.5, Color.web("#4fc3f7", 0.8)),
+                    new javafx.scene.paint.Stop(0.68, Color.web("#0288d1", 0.55)),
+                    new javafx.scene.paint.Stop(0.85, Color.web("#01579b", 0.3)),
                     new javafx.scene.paint.Stop(1, Color.TRANSPARENT)));
             g.fillPolygon(xs, ys, xs.length);
-            g.setGlobalAlpha(1);
             g.setGlobalBlendMode(javafx.scene.effect.BlendMode.SRC_OVER);
+            // The laser picture down the middle
+            if (LASER_BEAM != null) {
+                drawLaserBeam(g, x, y - GameSettings.PLAYER_HEIGHT / 2, GameSettings.BEAM_TIME - beam, beam); // from the ship's nose
+            }
+            g.setGlobalAlpha(1);
         }
         double r = level.getBarrierRadius();
-        if (r > 0) {
+        if (r > 0 && BARRIER_SHIELD != null && BARRIER_BURST != null) {
+            drawBarrier(g, x, y, r, level.getBarrierTime());
+        } else if (r > 0) {
             g.setGlobalBlendMode(javafx.scene.effect.BlendMode.ADD);
             g.setFill(new javafx.scene.paint.RadialGradient(0, 0, x, y, r, false,
                     javafx.scene.paint.CycleMethod.NO_CYCLE,
@@ -289,11 +339,73 @@ public final class ExterminationDraw {
         }
     }
 
-    /** Score, lives, bombs and power, bottom left of the playfield (until the side panel is made). */
+    /** Barrier picture timing (s): each forming frame, each holding frame (looped), and how see-through it is. */
+    private static final double BARRIER_FORM_FRAME = 0.03;
+    private static final double BARRIER_HOLD_FRAME = 0.06;
+    private static final double BARRIER_ALPHA = 0.85;
+    /** How strong the burst is as it starts growing; it fades to nothing as it covers the screen. */
+    private static final double BURST_ALPHA = 0.8;
+    /** Where the shield sits in its frames: the sphere's center and radius, in the 192 and 480 px frames. */
+    private static final double SHIELD_CENTER_X = 96, SHIELD_CENTER_Y = 102, SHIELD_RADIUS = 78;
+    private static final double BURST_CENTER_X = 240, BURST_CENTER_Y = 255, BURST_RADIUS = 195;
+
+    /**
+     * The barrier bomb, from Pipoya's hex shield: it forms around the ship, shimmers while it holds, then
+     * flashes, turns into a bare hex frame and fades away as it grows over the screen (its size follows the
+     * barrier's real radius, so it covers what it wipes).
+     */
+    private static void drawBarrier(GraphicsContext g, double x, double y, double r, double time) {
+        g.setImageSmoothing(true);
+        if (time < GameSettings.BARRIER_HOLD_TIME) {
+            int formFrames = 12;
+            int frame = (int) (time / BARRIER_FORM_FRAME);
+            if (frame >= formFrames) {
+                frame = formFrames + (int) ((time - formFrames * BARRIER_FORM_FRAME) / BARRIER_HOLD_FRAME) % 15;
+            }
+            double scale = r / SHIELD_RADIUS;
+            g.setGlobalAlpha(BARRIER_ALPHA);
+            g.drawImage(BARRIER_SHIELD, (frame % 9) * 192, (frame / 9) * 192, 192, 192,
+                    x - SHIELD_CENTER_X * scale, y - SHIELD_CENTER_Y * scale, 192 * scale, 192 * scale);
+        } else {
+            double grow = (time - GameSettings.BARRIER_HOLD_TIME) / GameSettings.BARRIER_EXPAND_TIME;
+            int frame = Math.max(0, Math.min(7, (int) (grow * 8)));
+            double scale = r / BURST_RADIUS;
+            // Added on as light, fading out, so the screen behind it stays visible as it grows
+            g.setGlobalBlendMode(javafx.scene.effect.BlendMode.ADD);
+            g.setGlobalAlpha(BURST_ALPHA * (1 - Math.min(1, grow)));
+            g.drawImage(BARRIER_BURST, (frame % 4) * 480, (frame / 4) * 480, 480, 480,
+                    x - BURST_CENTER_X * scale, y - BURST_CENTER_Y * scale, 480 * scale, 480 * scale);
+            g.setGlobalBlendMode(javafx.scene.effect.BlendMode.SRC_OVER);
+        }
+        g.setGlobalAlpha(1);
+    }
+
+    /** How see-through the HUD gets when the ship is on it (0 = invisible, 1 = solid). */
+    private static final double HUD_FADED_ALPHA = 0.2;
+    /** The HUD starts fading when the ship is this close to it (px), and is fully faded at HUD_FADE_NEAR. */
+    private static final double HUD_FADE_FAR = 70;
+    private static final double HUD_FADE_NEAR = 10;
+
+    /**
+     * Score, lives, bombs and power, bottom left of the playfield (until the side panel is made). It turns
+     * see-through as the ship gets near it, so it doesn't hide the ship or the bullets around it.
+     */
     public static void drawRunHud(GraphicsContext g, Extermination level, boolean inSandbox) {
         double w = g.getCanvas().getWidth();
         double left = 12;
         double top = g.getCanvas().getHeight() - 98;
+        // How far the ship's edge is from the HUD box
+        double boxLeft = left - 6;
+        double boxRight = boxLeft + 170;
+        double boxTop = top;
+        double boxBottom = top + 92;
+        double px = level.getPlayerX();
+        double py = level.getPlayerY();
+        double dx = Math.max(0, Math.max(boxLeft - px, px - boxRight));
+        double dy = Math.max(0, Math.max(boxTop - py, py - boxBottom));
+        double gap = Math.hypot(dx, dy) - GameSettings.PLAYER_HEIGHT / 2;
+        double near = Math.max(0, Math.min(1, (gap - HUD_FADE_NEAR) / (HUD_FADE_FAR - HUD_FADE_NEAR)));
+        g.setGlobalAlpha(HUD_FADED_ALPHA + (1 - HUD_FADED_ALPHA) * near);
         g.setFill(Color.color(0, 0, 0, 0.6));
         g.fillRoundRect(left - 6, top, 170, 92, 8, 8);
         g.setFont(Font.font("Monospaced", FontWeight.BOLD, 12));
@@ -337,6 +449,7 @@ public final class ExterminationDraw {
         }
         g.setFill(Color.web("#b0b0b0"));
         g.fillText("Graze  " + level.getGrazes(), left, top + 86);
+        g.setGlobalAlpha(1);
         if (level.isOutOfLives() && inSandbox) {
             g.setTextAlign(TextAlignment.CENTER);
             g.setFill(Color.RED);

@@ -53,7 +53,6 @@ import java.util.Set;
 import java.util.function.DoubleConsumer;
 
 import static edu.farmingdale.csc311capstone.SpaceInvaders.graphics.ExterminationDraw.BULLET_COLORS;
-import static edu.farmingdale.csc311capstone.SpaceInvaders.graphics.ClassicDraw.CANNON;
 import static edu.farmingdale.csc311capstone.SpaceInvaders.graphics.PixelFont.MENU_ARROW;
 import static edu.farmingdale.csc311capstone.SpaceInvaders.graphics.Sprites.*;
 
@@ -198,9 +197,12 @@ public class SpaceInvadersController {
             level = bossPart ? bossAsteroid.bossMusicLevel(sandbox) : bossAsteroid.levelMusicLevel(sandbox);
         } else if (screen == Screen.MENU || screen == Screen.MODE_SELECT || screen == Screen.SCORES) {
             wanted = GameAudio.TITLE_MUSIC;
-            // Picking Extermination fizzles the screen out; the song fades out with it
+            // Picking a mode fizzles the screen out; the song fades out with it
             double fade = screen == Screen.MODE_SELECT && modeFizzleLeft > 0 ? modeFizzleLeft / FIZZLE_TIME : 1;
             level = Math.max(0, Math.min(1, fade));
+        } else if (screen == Screen.INTRO || screen == Screen.PLAYING) {
+            // Planet Defense: one song from the intro on, carrying on through every wave, game over and replay
+            wanted = GameAudio.DEFENSE_MUSIC;
         }
         audio.updateMusic(wanted, level, runPaused);
     }
@@ -208,6 +210,7 @@ public class SpaceInvadersController {
     /** Plays the sound effects for what happened since the last frame. Called every frame. */
     private void updateSounds() {
         audio.updateSounds(sandbox, screen == Screen.RUN && !runPaused || screen == Screen.SANDBOX);
+        audio.updateClassicSounds(game, screen == Screen.PLAYING && game != null && !game.isGameOver());
     }
 
     @FXML private BorderPane root;
@@ -474,12 +477,16 @@ public class SpaceInvadersController {
                 case MODE_SELECT -> {
                     drawModeSelect();
                     if (modeFizzleLeft > 0) {
-                        // Extermination was picked: the screen fizzles out, then the run starts (its map fizzles in)
+                        // A mode was picked: the screen fizzles out, then the run's map or the Planet Defense intro fizzles in
                         modeFizzleLeft -= deltaSeconds;
                         drawFizzle(canvas.getGraphicsContext2D(), Math.min(1, 1 - modeFizzleLeft / FIZZLE_TIME));
                         if (modeFizzleLeft <= 0) {
                             modeFizzleLeft = 0;
-                            startRun();
+                            if (fizzleToDefense) {
+                                showIntro();
+                            } else {
+                                startRun();
+                            }
                         }
                     }
                 }
@@ -494,6 +501,7 @@ public class SpaceInvadersController {
                 case PLAYING -> {
                     boolean fire = heldKeys.contains(KeyCode.SPACE) && !waitForSpaceRelease;
                     game.update(deltaSeconds, horizontalInput(), fire);
+                    defenseFizzleInLeft = Math.max(0, defenseFizzleInLeft - deltaSeconds);
                     draw();
                 }
                 case RUN -> {
@@ -757,7 +765,7 @@ public class SpaceInvadersController {
             if (screen == Screen.INTRO) {
                 if (e.getCode() == KeyCode.SPACE && !waitForSpaceRelease) {
                     waitForSpaceRelease = true;
-                    startGame();
+                    introTimeLeft = Math.min(introTimeLeft, FIZZLE_TIME); // go straight to the fizzle out
                 } else if (e.getCode() == KeyCode.ESCAPE) {
                     showMenu();
                 }
@@ -2508,7 +2516,7 @@ public class SpaceInvadersController {
     /** Up/Down move the yellow arrow between modes, Space picks one, Esc goes back to the menu. */
     private void onModeSelectKey(KeyCode code) {
         if (modeFizzleLeft > 0) {
-            return; // already on the way into Extermination
+            return; // already on the way into the picked mode
         }
         switch (code) {
             case UP -> selectedMode = (selectedMode + MODE_OPTIONS.length - 1) % MODE_OPTIONS.length;
@@ -2517,8 +2525,14 @@ public class SpaceInvadersController {
             case SPACE -> {
                 waitForSpaceRelease = true;
                 switch (selectedMode) {
-                    case PLANET_DEFENSE -> showIntro();
-                    case EXTERMINATION -> modeFizzleLeft = FIZZLE_TIME; // fizzles out, then starts the run
+                    case PLANET_DEFENSE -> {
+                        fizzleToDefense = true;
+                        modeFizzleLeft = FIZZLE_TIME; // fizzles out, then the intro fizzles in
+                    }
+                    case EXTERMINATION -> {
+                        fizzleToDefense = false;
+                        modeFizzleLeft = FIZZLE_TIME; // fizzles out, then starts the run
+                    }
                     case MODE_BACK -> showMenu();
                     default -> { }
                 }
@@ -2565,8 +2579,11 @@ public class SpaceInvadersController {
         game = new SpaceInvadersMechanics();
         heldKeys.remove(KeyCode.ENTER);
         screen = Screen.PLAYING;
-        setBarsVisible(true);
+        // The score bar is drawn on the canvas in the pixel font, so only the controls line shows
+        topBar.setVisible(false);
+        controlsLabel.setVisible(true);
         controlsLabel.setText(GAME_CONTROLS);
+        defenseFizzleInLeft = FIZZLE_TIME; // fizzles in from black, like an Extermination stage after its map
         root.requestFocus();
     }
 
@@ -2653,8 +2670,12 @@ public class SpaceInvadersController {
     /** Where the ship was when the stage was cleared (it glides from here). */
     private double clearShipX, clearShipY;
 
-    /** Seconds left of the mode screen fizzling out after Extermination is picked (0 = not fizzling). */
+    /** Seconds left of the mode screen fizzling out after a mode is picked (0 = not fizzling). */
     private double modeFizzleLeft;
+    /** True when the fizzle out leads to the Planet Defense intro, false when it leads to an Extermination run. */
+    private boolean fizzleToDefense;
+    /** Seconds left of a Planet Defense game fizzling in from black after the intro. */
+    private double defenseFizzleInLeft;
 
     /** Seconds left of the stage fizzling in from black after the map. */
     private double fizzleInLeft;
@@ -2863,6 +2884,9 @@ public class SpaceInvadersController {
     }
 
     /** A run in play: the enemies, items, bullets, bombs and ship, the counters, and the level banners. */
+    /** How far (px) the screen shakes each way while the laser bomb fires. */
+    private static final double LASER_SHAKE = 4;
+
     private void drawRun() {
         GraphicsContext g = canvas.getGraphicsContext2D();
         double w = canvas.getWidth();
@@ -2877,6 +2901,14 @@ public class SpaceInvadersController {
         }
         g.setFill(Color.BLACK);
         g.fillRect(0, 0, w, h);
+        // The laser bomb shakes everything but the HUD
+        g.save();
+        double beamLeft = sandbox.getBeamTimeLeft();
+        if (beamLeft > 0) {
+            double t = sandbox.getLevelTime();
+            double strength = LASER_SHAKE * Math.min(1, beamLeft / 0.4); // calms down as the beam fades
+            g.translate(strength * Math.sin(t * 91), strength * Math.sin(t * 73 + 1.3));
+        }
         double[] asteroid = bossAsteroid.state(sandbox);
         // The boss background takes over once the asteroid is over the middle of the screen
         boolean bossBackground = runStage < BOSS_BACKGROUNDS.length && BOSS_BACKGROUNDS[runStage] && bossAsteroid.isPast(sandbox);
@@ -2908,6 +2940,7 @@ public class SpaceInvadersController {
         if (asteroidPassing) {
             bossAsteroid.draw(g, sandbox); // passing: over the ship and all
         }
+        g.restore();
         ExterminationDraw.drawRunHud(g, sandbox, screen == Screen.SANDBOX);
 
         String banner = null;
@@ -3101,28 +3134,33 @@ public class SpaceInvadersController {
             g.setFill(OPTION);
             PixelFont.drawPixelText(g, lines[i], textX, y, scale);
         }
+        // Fizzles in from black at the start and out to black at the end, like the Extermination map
+        double shown = INTRO_SECONDS - introTimeLeft;
+        double cover = Math.max(1 - shown / FIZZLE_TIME, 1 - introTimeLeft / FIZZLE_TIME);
+        if (cover > 0) {
+            drawFizzle(g, Math.min(1, cover));
+        }
     }
 
     private void draw() {
         GraphicsContext g = canvas.getGraphicsContext2D();
-        g.setFill(Color.BLACK);
-        g.fillRect(0, 0, canvas.getWidth(), canvas.getHeight());
+        Backgrounds.drawStarField(g);
+        ClassicDraw.drawCity(g); // the planet being defended
 
         ClassicDraw.drawShields(g, game);
         ClassicDraw.drawAliens(g, game);
         ClassicDraw.drawMystery(g, game);
         ClassicDraw.drawShot(g, game);
         ClassicDraw.drawPlayer(g, game);
-
-        // Ground line under the cannon
-        double groundY = SpaceInvadersMechanics.PLAYER_Y + SpaceInvadersMechanics.PLAYER_HEIGHT / 2 + 8;
-        g.setStroke(CANNON);
-        g.setLineWidth(2);
-        g.strokeLine(0, groundY, canvas.getWidth(), groundY);
+        ClassicDraw.drawGround(g);
 
         drawHud();
+        ClassicDraw.drawHud(g, game, highScore);
         if (game.isGameOver()) {
             ClassicDraw.drawGameOver(g, game);
+        }
+        if (defenseFizzleInLeft > 0) {
+            drawFizzle(g, defenseFizzleInLeft / FIZZLE_TIME); // black squares clearing away
         }
     }
 

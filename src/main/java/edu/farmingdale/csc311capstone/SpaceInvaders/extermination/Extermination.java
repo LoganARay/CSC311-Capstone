@@ -488,6 +488,11 @@ public final class Extermination {
         return beamTimeLeft;
     }
 
+    /** Seconds since the barrier bomb went off, or -1 when there's none. */
+    public double getBarrierTime() {
+        return barrierTime;
+    }
+
     /** The barrier bomb's radius right now, or 0 when there's none. */
     public double getBarrierRadius() {
         return barrierTime >= 0 ? barrierRadius : 0;
