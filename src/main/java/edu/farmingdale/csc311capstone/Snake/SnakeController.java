@@ -1,11 +1,15 @@
 package edu.farmingdale.csc311capstone.Snake;
 
+import edu.farmingdale.csc311capstone.ArcadeRecords;
+import edu.farmingdale.csc311capstone.Database.HighScores;
+import edu.farmingdale.csc311capstone.GameResult;
 import edu.farmingdale.csc311capstone.SceneSwitcher;
 import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Direction;
 import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Mode;
 import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Point;
 import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.State;
 import javafx.animation.AnimationTimer;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
@@ -154,8 +158,10 @@ public class SnakeController {
     /** Snake pieces by file name, e.g. "head-up", "turn-down-left", "tail-right". */
     private static final Map<String, Image> SNAKE = new HashMap<>();
 
-    /** Best score per mode for as long as the app is open. */
+    /** Best score per mode for the signed-in player (loaded from the Azure database at start). */
     private static final Map<Mode, Integer> HIGH_SCORES = new EnumMap<>(Mode.class);
+    /** Whose scores HIGH_SCORES holds, so a new sign-in doesn't see the last player's bests. */
+    private static GameResult.Player highScoreOwner = GameResult.Player.guest();
 
     @FXML private StackPane root;
     @FXML private Pane tvPane;
@@ -170,6 +176,8 @@ public class SnakeController {
 
     private SnakeMechanics game;
     private Mode mode = Mode.CLASSIC;
+    /** The last game whose score was sent to the database, so each game is sent once. */
+    private SnakeMechanics submittedGame;
 
     // ------------------------------------------------------------------ demo
     // Like an arcade machine, a game plays itself behind the start screen.
@@ -274,6 +282,10 @@ public class SnakeController {
             }
             if (game.isOver()) {
                 HIGH_SCORES.merge(game.mode(), game.score(), Math::max);
+                if (submittedGame != game) {
+                    submittedGame = game;
+                    submitHighScore(game.mode(), game.score());
+                }
             }
             draw();
         }
@@ -287,6 +299,7 @@ public class SnakeController {
             }
         });
 
+        loadHighScores();
         startNewGame();
         layoutTv();
         game.keepClear(hudSquares(mode));   // now that the board's size on screen is known
@@ -730,6 +743,57 @@ public class SnakeController {
             case RIGHT, D -> Direction.RIGHT;
             default -> null;
         };
+    }
+
+    // ------------------------------------------------------------------ high scores (Azure database)
+
+    /** dbo.player column holding the best score for each mode. */
+    static String highScoreColumn(Mode m) {
+        return switch (m) {
+            case CLASSIC -> "snake_hc";
+            case WRAP_AROUND -> "snake_hwa";
+            case SPEED_RUSH -> "snake_hsr";
+            case OBSTACLES -> "snake_ho";
+            case TIME_ATTACK -> "snake_hta";
+        };
+    }
+
+    /** Fills HIGH_SCORES with the signed-in player's saved bests. Guests keep this session's scores only. */
+    private void loadHighScores() {
+        GameResult.Player player = ArcadeRecords.currentPlayer();
+        if (!player.sameOwner(highScoreOwner)) {
+            HIGH_SCORES.clear();
+            highScoreOwner = player;
+        }
+        for (Mode m : Mode.values()) {
+            HighScores.best(player, highScoreColumn(m)).whenComplete((best, failure) -> {
+                if (failure != null) {
+                    System.err.println("Couldn't load the Snake high score: " + failure.getMessage());
+                    return;
+                }
+                Platform.runLater(() -> {
+                    if (player.sameOwner(highScoreOwner)) {
+                        HIGH_SCORES.merge(m, best, Math::max);
+                    }
+                });
+            });
+        }
+    }
+
+    /** Sends a finished game's score to the database; it's kept only if it beats the saved best. */
+    private void submitHighScore(Mode m, int score) {
+        GameResult.Player player = highScoreOwner;
+        HighScores.submit(player, highScoreColumn(m), score).whenComplete((best, failure) -> {
+            if (failure != null) {
+                System.err.println("Couldn't save the Snake high score: " + failure.getMessage());
+                return;
+            }
+            Platform.runLater(() -> {
+                if (player.sameOwner(highScoreOwner)) {
+                    HIGH_SCORES.merge(m, best, Math::max);
+                }
+            });
+        });
     }
 
     // ------------------------------------------------------------------ game actions
