@@ -17,6 +17,12 @@
 .bomberman-ui .check-box:selected .mark { -fx-background-color: #f1c26c; }
 .bomberman-ui .progress-bar .bar { -fx-background-color: #bd3c4b; -fx-background-radius: 0; }
 
+.bomberman-ui .developer-stage, .developer-stage .list-view { -fx-background-color: #252339; -fx-background-radius: 0; -fx-border-color: #685b64; }
+.bomberman-ui .developer-stage:focused { -fx-border-color: #ffd06a; }
+.developer-stage .list-cell { -fx-background-color: #252339; -fx-text-fill: #f6e6bb; -fx-padding: 9; }
+.developer-stage .list-view .list-cell:filled:hover, .developer-stage .list-view .list-cell:filled:selected { -fx-background-color: #8d2635; -fx-text-fill: #ffe8a1; }
+.bomberman-ui .developer-stage .arrow { -fx-background-color: #f1c26c; }
+
 .bomberman-ui .menu-scroll, .bomberman-ui .menu-scroll > .viewport { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
 .bomberman-ui .progress-bar { -fx-pref-height: 20; }
 .bomberman-ui.compact .pixel-panel { -fx-padding: 14; -fx-spacing: 9; }
