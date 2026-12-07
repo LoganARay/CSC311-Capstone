@@ -526,7 +526,9 @@ public class SpaceInvadersController {
                 case DEFENSE_NAME -> drawNameEntry(canvas.getGraphicsContext2D(), "GAME OVER", Color.RED, game.getScore());
                 case RUN -> {
                     updateRun(deltaSeconds);
-                    drawRun();
+                    if (screen == Screen.RUN) { // the run may have just ended and moved to the scoreboard
+                        drawRun();
+                    }
                 }
                 case SCORES -> drawScoreboard();
                 case SANDBOX -> {
@@ -2699,6 +2701,8 @@ public class SpaceInvadersController {
     private static final double CLEAR_BOOST_END = 3.5;     // gone off the top
     private static final double CLEAR_TOTAL = 4.1;         // then the map
     private static final double CLEAR_RECOIL = 22;         // pixels it pulls back
+    /** Seconds "ALL CLEAR!" shows after the ship flies off the last stage. */
+    private static final double ALL_CLEAR_TIME = 2;
     /** Where the ship was when the stage was cleared (it glides from here). */
     private double clearShipX, clearShipY;
 
@@ -2780,19 +2784,23 @@ public class SpaceInvadersController {
                 runWon = false;
                 runTimer = 3;
             } else if (sandbox.isLevelClear()) {
-                boolean last = runStage == runLevels.size() - 1;
-                runPhase = last ? RunPhase.ENDED : RunPhase.STAGE_CLEAR;
-                runWon = last;
-                runTimer = last ? 4 : CLEAR_TOTAL;
+                runPhase = RunPhase.STAGE_CLEAR; // the ship flies off, even after the last stage
+                runTimer = CLEAR_TOTAL;
                 clearShipX = sandbox.getPlayerX();
                 clearShipY = sandbox.getPlayerY();
             }
         } else if (runPhase == RunPhase.STAGE_CLEAR) {
             runTimer -= deltaSeconds;
             if (runTimer <= 0) {
-                runStage++;
-                sandbox.startNextLevel(runLevels.get(runStage));
-                showMapOrPlay();
+                if (runStage == runLevels.size() - 1) {
+                    runPhase = RunPhase.ENDED; // that was the last stage: "ALL CLEAR!", then the name or scoreboard
+                    runWon = true;
+                    runTimer = ALL_CLEAR_TIME;
+                } else {
+                    runStage++;
+                    sandbox.startNextLevel(runLevels.get(runStage));
+                    showMapOrPlay();
+                }
             }
         }
     }
@@ -3641,6 +3649,9 @@ public class SpaceInvadersController {
         }
         if (sandbox.isOutOfLives() && screen != Screen.SANDBOX) {
             return; // the run is over (continue or game over screen), so the ship is gone
+        }
+        if (screen == Screen.RUN && runPhase == RunPhase.ENDED && runWon) {
+            return; // it flew off after the last stage
         }
         double x = sandbox.getPlayerX();
         double y = sandbox.getPlayerY();
