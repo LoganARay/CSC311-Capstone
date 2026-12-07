@@ -34,5 +34,9 @@ public record DashboardData(
             Instant playedAt) {}
 
     public record Ranking(
-            int rank, String username, String gameId, String mode, long score, LocalDate date) {}
+            int rank, String username, String gameId, String mode, long score, LocalDate date, String playerId) {
+        public Ranking(int rank, String username, String gameId, String mode, long score, LocalDate date) {
+            this(rank, username, gameId, mode, score, date, null);
+        }
+    }
 }

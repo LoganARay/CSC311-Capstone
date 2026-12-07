@@ -1,5 +1,8 @@
 package edu.farmingdale.csc311capstone.dashboard;
 
+import edu.farmingdale.csc311capstone.ArcadeRecords;
+import edu.farmingdale.csc311capstone.GameResult;
+import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
 import javafx.scene.chart.*;
@@ -15,6 +18,7 @@ public final class StatisticsController extends PageController {
     @FXML private TilePane summary, details, individualStats;
     @FXML private FlowPane filters, charts, individualFilters;
     @FXML private TableView<DashboardData.Match> history;
+    private long historyRequest;
 
     @FXML
     private void initialize() {
@@ -132,5 +136,30 @@ public final class StatisticsController extends PageController {
     }
 
     @Override
-    protected void onShown() {}
+    protected void onShown() {
+        if (shell == null) return;
+        var player = ArcadeRecords.currentPlayer();
+        var snapshot = shell.data();
+        long request = ++historyRequest;
+        history.getItems().setAll(snapshot.historyAvailable() ? snapshot.history() : List.of());
+        history.setPlaceholder(Ui.label("Loading run history on this device…", "secondary"));
+        ArcadeRecords.results(player).whenComplete((runs, failure) -> Platform.runLater(() -> {
+            if (request != historyRequest || !player.sameOwner(ArcadeRecords.currentPlayer())) return;
+            if (failure == null) {
+                // Keep any history supplied by the dashboard separate from the local-only games.
+                var matches = new java.util.ArrayList<>(snapshot.historyAvailable() ? snapshot.history() : List.<DashboardData.Match>of());
+                var supplied = java.util.Set.copyOf(matches);
+                runs.stream().filter(run -> run.gameId().equals("bomberman") || run.gameId().equals("breakout"))
+                        .map(GameResult::toDashboardMatch).filter(match -> !supplied.contains(match)).forEach(matches::add);
+                matches.sort(java.util.Comparator.comparing(DashboardData.Match::playedAt).reversed());
+                history.getItems().setAll(matches);
+            }
+            history.setPlaceholder(Ui.label(failure == null ? "No match history on this device."
+                    : "Local history unavailable.", "secondary"));
+        }));
+    }
+
+    @Override public void onHidden() {
+        historyRequest++;
+    }
 }

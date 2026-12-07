@@ -4,6 +4,7 @@ import edu.farmingdale.csc311capstone.ArcadeAudio;
 import edu.farmingdale.csc311capstone.ArcadeAudio.Cue;
 import edu.farmingdale.csc311capstone.ArcadeRecords;
 import edu.farmingdale.csc311capstone.GameResult;
+import edu.farmingdale.csc311capstone.Database.HighScores;
 import edu.farmingdale.csc311capstone.SceneSwitcher;
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
@@ -189,6 +190,16 @@ public class BreakoutController {
         var legacy=new java.util.LinkedHashMap<BreakoutGame.Mode,Label>();
         for (var mode : BreakoutGame.selectableModes()) {
             Label label=text(mode+"\n"+highScore(owner,mode)); label.getStyleClass().add("breakout-record"); labels.put(mode,label);
+            if (owner.identity() == GameResult.Identity.VERIFIED) {
+                Label online = text("Loading online best…");
+                HighScores.best(owner, HighScores.ArcadeMode.forRun("breakout", mode.name()))
+                        .whenComplete((best, failure) -> Platform.runLater(() -> {
+                            if (disposed || screen != Screen.HIGH_SCORES || !menu.getChildren().contains(online)
+                                    || !owner.sameOwner(ArcadeRecords.currentPlayer())) return;
+                            online.setText(failure == null ? "Online best " + (best > 0 ? best : "—")
+                                    : "Online best unavailable");
+                        }));
+            }
             Label old=text(""); old.setManaged(false); old.setVisible(false); legacy.put(mode,old);
         }
         Label status=text("Loading records…");
@@ -307,12 +318,20 @@ public class BreakoutController {
         if(recordedRun) return;
         recordedRun=true; status.setText("Saving result…"); retry.setVisible(false); retry.setManaged(false);
         GameResult submitted=runResult;
-        ArcadeRecords.save(submitted).whenComplete((unused,failure)->Platform.runLater(()->{
+        ArcadeRecords.saveScore(submitted).whenComplete((saved,failure)->Platform.runLater(()->{
             if(disposed || runResult!=submitted) return;
             if(failure!=null) recordedRun=false;
             if(screen!=Screen.GAME_OVER) return;
             best.setText(highScore(submitted.player(),game.getMode()));
-            status.setText(failure==null?"Result saved locally":"Result not saved. Please retry.");
+            if (failure == null) {
+                status.setText(saved.onlineBest().isPresent()
+                        ? "Result saved • Online best " + saved.onlineBest().getAsInt()
+                        : "Result saved locally");
+            } else {
+                status.setText(ArcadeRecords.onlineSaveFailed(failure)
+                        ? "Saved locally. Online score not confirmed. Please retry."
+                        : "Result not saved. Please retry.");
+            }
             retry.setVisible(failure!=null); retry.setManaged(failure!=null);
         }));
     }
@@ -320,7 +339,7 @@ public class BreakoutController {
     private String recordKey(BreakoutGame.Mode mode) { return "breakout-" + mode.name(); }
     private String highScore(GameResult.Player owner,BreakoutGame.Mode mode) {
         var summary=ArcadeRecords.summary(owner,"breakout",mode.name());
-        return "High score "+(summary.highScore().isPresent()?summary.highScore().getAsLong():"—");
+        return "Local high score "+(summary.highScore().isPresent()?summary.highScore().getAsLong():"—");
     }
 
     private void refreshHud() {
