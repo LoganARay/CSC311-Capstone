@@ -19,6 +19,8 @@ public final class StatisticsController extends PageController {
     @FXML private FlowPane filters, charts, individualFilters;
     @FXML private TableView<DashboardData.Match> history;
     private long historyRequest;
+    private ComboBox<GameDefinition> individual;
+    private List<GameResult> localRuns = List.of();   // this player's runs saved on this computer
 
     @FXML
     private void initialize() {
@@ -97,16 +99,12 @@ public final class StatisticsController extends PageController {
                                         "Your best results will stay specific to each game and"
                                             + " mode.")));
         details.widthProperty().addListener((o, a, b) -> Ui.sizeTiles(details, 2, 320));
-        ComboBox<GameDefinition> individual = Ui.combo(GameCatalog.GAMES);
+        individual = Ui.combo(GameCatalog.GAMES);
         individual.setId("individual-game");
+        individual.getSelectionModel().selectFirst();
+        individual.valueProperty().addListener((o, previous, selected) -> showIndividualStats());
         individualFilters.getChildren().add(individual);
-        individualStats
-                .getChildren()
-                .setAll(
-                        Ui.stat("game", "Games played", "—", "History unavailable"),
-                        Ui.stat("star", "Best score", "—", "Game-specific record"),
-                        Ui.stat("stats", "Average score", "—", "Mode-specific, where meaningful"),
-                        Ui.stat("clock", "Total playtime", "—", "History unavailable"));
+        showIndividualStats();
         individualStats
                 .widthProperty()
                 .addListener((o, a, b) -> Ui.sizeStats(individualStats, 180));
@@ -149,7 +147,9 @@ public final class StatisticsController extends PageController {
                 // Keep any history supplied by the dashboard separate from the local-only games.
                 var matches = new java.util.ArrayList<>(snapshot.historyAvailable() ? snapshot.history() : List.<DashboardData.Match>of());
                 var supplied = java.util.Set.copyOf(matches);
-                runs.stream().filter(run -> run.gameId().equals("bomberman") || run.gameId().equals("breakout"))
+                localRuns = runs;
+                showIndividualStats();
+                runs.stream().filter(run -> java.util.Set.of("bomberman", "breakout", "blackjack", "snake").contains(run.gameId()))
                         .map(GameResult::toDashboardMatch).filter(match -> !supplied.contains(match)).forEach(matches::add);
                 matches.sort(java.util.Comparator.comparing(DashboardData.Match::playedAt).reversed());
                 history.getItems().setAll(matches);
@@ -161,5 +161,32 @@ public final class StatisticsController extends PageController {
 
     @Override public void onHidden() {
         historyRequest++;
+    }
+
+    /** The boxes for the game picked under the individual game filter, from the runs on this computer. */
+    private void showIndividualStats() {
+        GameDefinition selected = individual.getValue();
+        RunStats stats = selected == null ? null : RunStats.of(localRuns, selected.id());
+        if (stats == null || stats.gamesPlayed() == 0) {
+            String note = selected == null ? "Choose a game" : "No runs on this computer yet";
+            individualStats.getChildren().setAll(
+                    Ui.stat("game", "Games played", "0", note),
+                    Ui.stat("star", "Best score", "—", "Game-specific record"),
+                    Ui.stat("stats", "Average score", "—", "Across finished runs"),
+                    Ui.stat("clock", "Total playtime", "—", note));
+            Ui.sizeStats(individualStats, 180);
+            return;
+        }
+        individualStats.getChildren().setAll(
+                Ui.stat("game", "Games played", DisplayFormats.number(stats.gamesPlayed()), "On this computer"),
+                Ui.stat("star", "Best score",
+                        stats.bestScore().isPresent() ? DisplayFormats.number(stats.bestScore().getAsLong()) : "—",
+                        "Best run, any mode"),
+                Ui.stat("stats", "Average score",
+                        stats.averageScore().isPresent()
+                                ? DisplayFormats.number(Math.round(stats.averageScore().getAsDouble())) : "—",
+                        "Across " + stats.scoredRuns() + (stats.scoredRuns() == 1 ? " finished run" : " finished runs")),
+                Ui.stat("clock", "Total playtime", DisplayFormats.duration(stats.playtime()), "All runs"));
+        Ui.sizeStats(individualStats, 180);
     }
 }

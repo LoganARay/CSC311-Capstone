@@ -182,6 +182,9 @@ public class SnakeController {
     private Mode mode = Mode.CLASSIC;
     /** The last game whose score was sent to the database, so each game is sent once. */
     private SnakeMechanics submittedGame;
+    // run history for the Statistics tab (saved on this computer, like the other games)
+    private SnakeMechanics historyGame;         // the last game saved to the history, so each is saved once
+    private long runStartedNs;                  // when the current game started moving (0 = not yet)
 
     // ------------------------------------------------------------------ demo
     // Like an arcade machine, a game plays itself behind the start screen.
@@ -296,8 +299,15 @@ public class SnakeController {
             }
             if (game.state() != State.RUNNING) {
                 lastTick = now;
+            } else if (runStartedNs == 0) {
+                runStartedNs = now;
             }
             if (game.isOver()) {
+                if (historyGame != game) {
+                    saveRun(game.state() == State.WON ? GameResult.Outcome.VICTORY
+                            : game.mode() == Mode.TIME_ATTACK && game.timeLeftMs() <= 0 ? GameResult.Outcome.TIMEOUT
+                            : GameResult.Outcome.DEFEAT);
+                }
                 HIGH_SCORES.merge(game.mode(), game.score(), Math::max);
                 if (submittedGame != game) {
                     submittedGame = game;
@@ -345,6 +355,7 @@ public class SnakeController {
         // Stop the loop when the player goes back to the main menu.
         scene.windowProperty().addListener((obs, oldWin, win) -> {
             if (win == null) {
+                saveRunIfLeft();
                 intro.stop();
                 loop.stop();
                 sounds.stopAll();
@@ -809,6 +820,29 @@ public class SnakeController {
         }
     }
 
+    /** A game that was started but not finished (restarted or quit) goes in the history as abandoned. */
+    private void saveRunIfLeft() {
+        if (game != null && historyGame != game && runStartedNs != 0 && !game.isOver()) {
+            saveRun(GameResult.Outcome.ABANDONED);
+        }
+    }
+
+    /** Saves this game to the run history shown on the Statistics tab. Dev mode games aren't saved. */
+    private void saveRun(GameResult.Outcome outcome) {
+        historyGame = game;
+        if (cheatedGame || devMode || runStartedNs == 0) {
+            return;
+        }
+        java.time.Duration played = java.time.Duration.ofNanos(Math.max(0, System.nanoTime() - runStartedNs));
+        GameResult run = new GameResult(java.util.UUID.randomUUID(), ArcadeRecords.currentPlayer(), "snake", "Snake",
+                game.mode().name(), game.score(), 1, outcome == GameResult.Outcome.VICTORY ? 1 : 0,
+                outcome, played, java.time.Instant.now());
+        ArcadeRecords.save(run).exceptionally(failure -> {
+            System.err.println("Couldn't save the Snake run to the history: " + failure.getMessage());
+            return null;
+        });
+    }
+
     /** Sends a finished game's score to the database; it's kept only if it beats the saved best. */
     private void submitHighScore(Mode m, int score) {
         GameResult.Player player = highScoreOwner;
@@ -831,7 +865,9 @@ public class SnakeController {
         sounds.stopAll(); // cut off the game-over / win sounds from the last round
         cancelCrashSequence();
         resetSecretChance();   // only hearts from this game count toward the black market
+        saveRunIfLeft();       // restarting in the middle of a game
         game = newGameFor(mode);
+        runStartedNs = 0;
         cheatedGame = devMode;
         lastTick = 0;
         if (cell > 0) {

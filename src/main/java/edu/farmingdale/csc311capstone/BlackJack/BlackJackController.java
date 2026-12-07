@@ -207,6 +207,7 @@ public class BlackJackController {
     private int hoveredCard = -1;     // the card in your hand under the mouse
     private boolean lowerHeld;        // SHIFT or the right mouse button is held
     private double handDown;          // 0 = hand up, 1 = lowered
+    private boolean handPutDown;      // you lost the hand: your cards are put down until the next deal
     private final double[][] embers = new double[40][3];
 
     private BlackJackMechanics game;
@@ -223,6 +224,10 @@ public class BlackJackController {
     private static boolean devMode;
     private CheatTerminal terminal;     // the EXTRA terminal while it's open, else null
     private boolean cheatedRun;         // dev mode was on during this run: no high score is saved
+
+    // run history for the Statistics tab (saved on this computer, like the other games)
+    private BlackJackMechanics historyGame;   // the last run saved to the history, so each is saved once
+    private long runStartedNs;
     private final Random random = new Random();
     private AudioClip[] cardSounds = new AudioClip[0];
 
@@ -372,6 +377,7 @@ public class BlackJackController {
         });
         scene.windowProperty().addListener((obs, oldWin, win) -> {
             if (win == null) {
+                saveRunIfLeft();
                 intro.stop();
                 loop.stop();
                 tv.stop();
@@ -384,7 +390,9 @@ public class BlackJackController {
 
     private void newGame(Mode m) {
         mode = m;
+        saveRunIfLeft();                  // switching modes in the middle of a run
         game = new BlackJackMechanics(m);
+        runStartedNs = System.nanoTime();
         game.setDevMode(devMode);
         cheatedRun = devMode;
         dealerShown.clear();
@@ -423,8 +431,37 @@ public class BlackJackController {
         });
     }
 
-    /** After each hand: a new peak above the starting chips goes to the database. */
+    /** A run that was played but not finished (left or switched modes) goes in the history as abandoned. */
+    private void saveRunIfLeft() {
+        if (game != null && historyGame != game && game.roundsCompleted() > 0 && !game.isGameFinished()) {
+            saveRun(GameResult.Outcome.ABANDONED);
+        }
+    }
+
+    /**
+     * Saves this run to the history shown on the Statistics tab. Its score is the most chips held,
+     * the same as the leaderboard. Dev mode runs aren't saved.
+     */
+    private void saveRun(GameResult.Outcome outcome) {
+        historyGame = game;
+        if (cheatedRun) {
+            return;
+        }
+        java.time.Duration played = java.time.Duration.ofNanos(Math.max(0, System.nanoTime() - runStartedNs));
+        GameResult run = new GameResult(java.util.UUID.randomUUID(), ArcadeRecords.currentPlayer(), "blackjack",
+                "Blackjack", game.mode().name(), game.peakChips(), 1,
+                outcome == GameResult.Outcome.VICTORY ? 1 : 0, outcome, played, java.time.Instant.now());
+        ArcadeRecords.save(run).exceptionally(failure -> {
+            System.err.println("Couldn't save the Blackjack run to the history: " + failure.getMessage());
+            return null;
+        });
+    }
+
+    /** After each hand: a new peak above the starting chips goes to the database; a finished run goes in the history. */
     private void recordPeak() {
+        if (game.isGameFinished() && historyGame != game) {
+            saveRun(game.state() == State.WON ? GameResult.Outcome.VICTORY : GameResult.Outcome.DEFEAT);
+        }
         if (cheatedRun) {
             return;                       // dev mode wins don't count
         }
@@ -837,8 +874,9 @@ public class BlackJackController {
     private void drawFrame(long now) {
         double flicker = 0.88 + 0.12 * Math.random() * Math.random();   // candle flames aren't steady
 
-        double target = lowerHeld ? 1 : 0;              // ease the hand down / back up
-        handDown += (target - handDown) * 0.25;
+        updatePutDown(now);
+        double target = lowerHeld || handPutDown ? 1 : 0;   // ease the hand down / back up
+        handDown += (target - handDown) * (handPutDown && !lowerHeld ? 0.12 : 0.25);
         if (ending == Ending.DOOR || ending == Ending.WALK) {
             drawDoorScene(now);         // just the door, in the dark
         } else {
@@ -1525,12 +1563,29 @@ public class BlackJackController {
         return chestOpen && (now - chestChangedAt) / (CHEST_FRAME_MS * 1_000_000L) >= 6;
     }
 
+    /**
+     * When you lose a hand, you put your cards down once the dealer's cards are out (which also
+     * shows the totals on the table). They come back up with the next deal.
+     */
+    private void updatePutDown(long now) {
+        boolean lost = ending == Ending.NONE && game.state() == State.ROUND_OVER && !dealing(now)
+                && (game.lastOutcome() == BlackJackMechanics.Outcome.DEALER_WIN
+                    || game.lastOutcome() == BlackJackMechanics.Outcome.PLAYER_BUST);
+        if (lost != handPutDown) {
+            handPutDown = lost;
+            AudioClip cloth = lost ? clothDown : clothUp;
+            if (cloth != null && !lowerHeld) {        // already down with SHIFT: no second rustle
+                cloth.play(CLOTH_VOLUME);
+            }
+        }
+    }
+
     /** Lowers or raises your hand, with a rustle of cloth when it changes. */
     private void setLower(boolean down) {
         if (down != lowerHeld) {
             lowerHeld = down;
             AudioClip cloth = down ? clothDown : clothUp;
-            if (cloth != null) {
+            if (cloth != null && !handPutDown) {      // cards put down after a loss: the hand doesn't move
                 cloth.play(CLOTH_VOLUME);
             }
         }
