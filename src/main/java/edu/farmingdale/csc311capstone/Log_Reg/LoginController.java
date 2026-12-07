@@ -1,14 +1,12 @@
 package edu.farmingdale.csc311capstone.Log_Reg;
 
 import edu.farmingdale.csc311capstone.SceneSwitcher;
-import edu.farmingdale.csc311capstone.Database.DatabaseConnect;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.TextField;
 
-import java.sql.SQLException;
 
 
 public class LoginController {
@@ -25,20 +23,12 @@ public class LoginController {
     private Button sub;
 
     @FXML
-    private void initialize(){
-
-    }
-
-
-    @FXML
     private void goReg(ActionEvent event) {
         SceneSwitcher.switchTo((Node) event.getSource(), "register.fxml", "Register");
     }
 
     @FXML
-    private void attempt(ActionEvent event) throws SQLException {
-        if(DatabaseConnect.login(user.getText(),pass.getText())){
-            SceneSwitcher.showSignedInMenu((Node) event.getSource(), user.getText());
-        }
+    private void attempt() {
+        LegacyAuth.submit(user, pass, sub, reg, false);
     }
 }

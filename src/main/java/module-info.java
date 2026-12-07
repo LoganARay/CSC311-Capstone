@@ -2,9 +2,8 @@ module edu.farmingdale.csc311capstone {
     requires javafx.controls;
     requires javafx.fxml;
     requires javafx.media;
-    requires java.sql;
-    requires com.microsoft.sqlserver.jdbc;
-    requires jbcrypt;
+    requires java.net.http;
+    requires com.fasterxml.jackson.databind;
     requires jdk.httpserver;
     requires java.desktop;
     requires java.prefs;
@@ -26,6 +25,6 @@ module edu.farmingdale.csc311capstone {
     opens edu.farmingdale.csc311capstone.Log_Reg to javafx.fxml;
     exports edu.farmingdale.csc311capstone;
     exports edu.farmingdale.csc311capstone.Database;
-    opens edu.farmingdale.csc311capstone.Database to javafx.fxml;
+    opens edu.farmingdale.csc311capstone.Database to com.fasterxml.jackson.databind;
     exports edu.farmingdale.csc311capstone.Tetris;
 }

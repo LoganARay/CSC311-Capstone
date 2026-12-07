@@ -1,5 +1,14 @@
 package edu.farmingdale.csc311capstone.Pacman;
 
+import edu.farmingdale.csc311capstone.ArcadeRecords;
+import edu.farmingdale.csc311capstone.ArcadeRun;
+import edu.farmingdale.csc311capstone.DeveloperAccess;
+import edu.farmingdale.csc311capstone.GameResult;
+import edu.farmingdale.csc311capstone.Database.HighScores;
+import edu.farmingdale.csc311capstone.Database.HighScores.ArcadeMode;
+import javafx.application.Platform;
+import java.time.Duration;
+
 import static edu.farmingdale.csc311capstone.Pacman.PacmanMechanics.*;
 
 import edu.farmingdale.csc311capstone.SceneSwitcher;
@@ -32,6 +41,12 @@ public class PacmanController {
     @FXML private HBox livesDisplay;
     @FXML private FlowPane ghostLegend;
     @FXML private Button pauseButton, restartButton, muteButton;
+    private final DeveloperAccess developer = new DeveloperAccess();
+    private ArcadeRun run;
+    private int personalBest;
+    private boolean bestAvailable;
+    private boolean developerPanel;
+
     private static final PseudoClass SCORE_FLASH = PseudoClass.getPseudoClass("score-flash");
     private final PacmanAudio audio = new PacmanAudio();
     private final EnumSet<KeyCode> held = EnumSet.noneOf(KeyCode.class);
@@ -161,6 +176,23 @@ public class PacmanController {
     }
 
     private void keyPressed(KeyEvent event) {
+        if (event.getCode() == KeyCode.F8 || event.getCode() == KeyCode.F9 || event.getCode() == KeyCode.F10) {
+            if (held.add(event.getCode())) {
+                switch (event.getCode()) {
+                    case F8 -> showDeveloperTools();
+                    case F9 -> skipLevel();
+                    case F10 -> restartLevel();
+                    default -> { }
+                }
+            }
+            event.consume();
+            return;
+        }
+        if (developerPanel && event.getCode() == KeyCode.ESCAPE) {
+            closeDeveloperTools();
+            event.consume();
+            return;
+        }
         KeyCode code = event.getCode();
         if (menu) {
             if (code == KeyCode.ESCAPE) {
@@ -221,6 +253,7 @@ public class PacmanController {
     }
 
     private void panel(String title, String description) {
+        developerPanel = false;
         menuScroll.setVisible(true);
         menuScroll.setMaxHeight(Region.USE_PREF_SIZE);
         menuScroll.setVvalue(0);
@@ -230,6 +263,7 @@ public class PacmanController {
     @FXML
     private void showMenu() {
         menu = true;
+        run = null;
         showingResult = false;
         held.clear();
         audio.stop();
@@ -246,6 +280,7 @@ public class PacmanController {
                 primary("Play Classic", () -> start(PacmanMode.CLASSIC)),
                 button("Choose Mode", this::showModes),
                 button("How to Play", this::showHelp));
+        addDeveloperButton();
         pauseButton.setDisable(true);
         restartButton.setDisable(true);
     }
@@ -296,6 +331,7 @@ public class PacmanController {
 
     private void start(PacmanMode mode) {
         mechanics = new PacmanMechanics(mode, System.nanoTime());
+        beginRun();
         menu = false;
         showingResult = false;
         held.clear();
@@ -315,12 +351,7 @@ public class PacmanController {
         mechanics.togglePause();
         audio.stop();
         if (mechanics.getState() == State.PAUSED) {
-            panel("PAUSED", mechanics.getMode().title);
-            overlay.getChildren()
-                    .addAll(
-                            primary("Resume", this::togglePause),
-                            button("Restart run", this::restartGame),
-                            button("Pac-Man Menu", this::showMenu));
+            showPausePanel();
         } else {
             menuScroll.setVisible(false);
             last = 0;
@@ -332,6 +363,8 @@ public class PacmanController {
     private void restartGame() {
         if (menu) return;
         mechanics.resetGame();
+        developerPanel = false;
+        beginRun();
         showingResult = false;
         held.clear();
         renderer.clear();
@@ -346,6 +379,27 @@ public class PacmanController {
         showingResult = true;
         held.clear();
         var result = mechanics.getResult().orElseThrow();
+        var outcome = switch (result.outcome()) {
+            case CHALLENGE_COMPLETED -> GameResult.Outcome.VICTORY;
+            case TIME_EXPIRED -> GameResult.Outcome.TIMEOUT;
+            case GAME_OVER, CHALLENGE_FAILED -> GameResult.Outcome.DEFEAT;
+        };
+        Label record = text(run.assisted() ? "DEV MODE — RECORDS DISABLED"
+                : bestAvailable ? "Personal best " + Math.max(personalBest, result.score()) : "Saving result…",
+                "description");
+        ArcadeRun completed = run;
+        run.finish(result.score(), result.levelReached(), result.levelsCompleted(), outcome,
+                Duration.ofMillis(Math.round(result.durationSeconds() * 1000)),
+                java.util.Map.of(GameResult.Metric.GHOST_CAPTURES, (long) result.ghostsCaptured(),
+                        GameResult.Metric.PELLETS, (long) result.pelletsCollected(),
+                        GameResult.Metric.POWER_PELLETS, (long) result.powerPelletsCollected())).whenComplete((saved, failure) ->
+                Platform.runLater(() -> {
+                    if (completed != run || completed.assisted()) return;
+                    record.setText(failure != null ? (ArcadeRecords.onlineSaveFailed(failure)
+                            ? "Saved on this device · Online sync pending" : "Records unavailable")
+                            : saved.onlineBest().isPresent() ? "Online best " + saved.onlineBest().getAsInt()
+                            : "Result saved on this device");
+                }));
         String title =
                 switch (result.outcome()) {
                     case CHALLENGE_COMPLETED -> "CHALLENGE COMPLETE";
@@ -379,6 +433,7 @@ public class PacmanController {
                                         + Math.round(result.durationSeconds())
                                         + " seconds",
                                 "description"),
+                        record,
                         primary("Play Again", this::restartGame),
                         button("Pac-Man Menu", this::showMenu),
                         button("Back to Arcade", this::backToArcade));
@@ -417,8 +472,107 @@ public class PacmanController {
         if (mechanics.getFrightenedSeconds() > 0)
             objective += String.format(" / POWER\u00a0%.1fs", mechanics.getFrightenedSeconds());
         objectiveLabel.setText(menu ? "FIVE CHALLENGES" : objective);
+        if (!menu && run != null) {
+            if (run.assisted()) objectiveLabel.setText("DEV MODE — RECORDS DISABLED");
+            else if (bestAvailable) objectiveLabel.setText(objectiveLabel.getText() + " / BEST " + personalBest);
+        }
         pauseButton.setText(mechanics.getState() == State.PAUSED ? "Resume" : "Pause");
         if (!menu) pauseButton.setDisable(mechanics.isFinished());
+    }
+
+    private void beginRun() {
+        String mode = mechanics.getMode().name();
+        ArcadeRun started = new ArcadeRun(ArcadeMode.forRun("pacman", mode), "Pac-Man");
+        run = started;
+        developer.begin(run);
+        bestAvailable = false;
+        if (started.player().identity() == GameResult.Identity.VERIFIED) {
+            HighScores.best(started.player(), started.mode()).whenComplete((best, failure) ->
+                    Platform.runLater(() -> {
+                        if (started == run && started.player().sameOwner(ArcadeRecords.currentPlayer()) && failure == null) {
+                            personalBest = best;
+                            bestAvailable = true;
+                        }
+                    }));
+        } else if (started.player().identity() == GameResult.Identity.GUEST) {
+            personalBest = (int) ArcadeRecords.summary(started.player(), started.mode().gameId(), mode).highScore().orElse(0);
+            bestAvailable = true;
+        }
+    }
+
+    private void showPausePanel() {
+        panel("PAUSED", mechanics.getMode().title);
+        overlay.getChildren()
+                .addAll(
+                        primary("Resume", this::togglePause),
+                        button("Restart run", this::restartGame),
+                        button("Pac-Man Menu", this::showMenu));
+        addDeveloperButton();
+    }
+
+    private void addDeveloperButton() {
+        if (developer.authorized()) overlay.getChildren().add(button("Developer Tools", this::showDeveloperTools));
+    }
+
+    private void showDeveloperTools() {
+        if (!developer.authorized() || (!menu && mechanics.isFinished())) return;
+        if (!menu && mechanics.getState() != State.PAUSED) togglePause();
+        panel("DEVELOPER TOOLS", developer.active() ? "DEV MODE — RECORDS DISABLED" : "Developer mode is off");
+        developerPanel = true;
+        overlay.getChildren().add(button(developer.active() ? "Disable Developer Mode" : "Enable Developer Mode",
+                this::toggleDeveloper));
+        if (!menu && developer.active()) {
+            overlay.getChildren().addAll(button("Next level", this::skipLevel),
+                    button("Previous level", () -> changeLevel(mechanics.getLevel() - 1)),
+                    button("Restart current level", this::restartLevel));
+            javafx.scene.control.ComboBox<Integer> levels = new javafx.scene.control.ComboBox<>();
+            for (int level = 1; level <= PacmanMazeCatalog.mazes().size(); level++) levels.getItems().add(level);
+            levels.setValue(Math.min(mechanics.getLevel(), PacmanMazeCatalog.mazes().size()));
+            overlay.getChildren().addAll(levels, button("Go to selected level", () -> changeLevel(levels.getValue())),
+                    button("Complete current level", this::completeLevel));
+        }
+        overlay.getChildren().add(button("Back", this::closeDeveloperTools));
+    }
+
+    private void toggleDeveloper() {
+        if (!developer.authorized()) return;
+        if (developer.active()) developer.disable();
+        else developer.enable(run);
+        showDeveloperTools();
+    }
+
+    private void closeDeveloperTools() {
+        if (!developerPanel) return;
+        if (menu) showMenu();
+        else showPausePanel();
+    }
+
+    private boolean canAssist() {
+        if (!developer.active() || menu || run == null || !run.player().sameOwner(ArcadeRecords.currentPlayer())
+                || mechanics.isFinished()) return false;
+        run.markAssisted();
+        return true;
+    }
+
+    private void changeLevel(int level) {
+        if (!canAssist()) return;
+        if (mechanics.developerLevel(level)) resumeDeveloperRun();
+    }
+
+    private void skipLevel() { changeLevel(mechanics.getLevel() + 1); }
+    private void restartLevel() { changeLevel(mechanics.getLevel()); }
+
+    private void completeLevel() {
+        if (!canAssist()) return;
+        if (mechanics.developerCompleteLevel()) resumeDeveloperRun();
+    }
+
+    private void resumeDeveloperRun() {
+        developerPanel = false;
+        menuScroll.setVisible(false);
+        renderer.clear();
+        last = 0;
+        root.requestFocus();
     }
 
     @FXML

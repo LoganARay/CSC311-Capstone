@@ -139,14 +139,20 @@ public final class ArcadeShellController {
 
     public void signIn(String username) {
         edu.farmingdale.csc311capstone.ArcadeRecords.usePlayer(
-                edu.farmingdale.csc311capstone.Database.DatabaseConnect.playerFor(username));
-        HelloApplication.username = username;
-        setData(new DashboardData(Optional.of(new DashboardData.Player(username, username, null, "")),
-                data.history(), data.rankings(), data.historyAvailable(), data.rankingsAvailable()));
+                edu.farmingdale.csc311capstone.Database.ArcadeApi.playerFor(username));
+        edu.farmingdale.csc311capstone.Database.ArcadeApi.onExpiration(player -> javafx.application.Platform.runLater(() -> {
+            if (edu.farmingdale.csc311capstone.ArcadeRecords.currentPlayer() != player) return;
+            signOut();
+            pageDescription.setText("Your session expired. Sign in again to use online records.");
+        }));
+        String verifiedName = edu.farmingdale.csc311capstone.ArcadeRecords.currentPlayer().username();
+        HelloApplication.username = verifiedName;
+        setData(new DashboardData(Optional.of(new DashboardData.Player(verifiedName, verifiedName, null, "")),
+                List.of(), List.of(), false, false));
     }
 
     public void signOut() {
-        edu.farmingdale.csc311capstone.Database.DatabaseConnect.clearPlayer();
+        edu.farmingdale.csc311capstone.Database.ArcadeApi.logout();
         edu.farmingdale.csc311capstone.ArcadeRecords.usePlayer(edu.farmingdale.csc311capstone.GameResult.Player.guest());
         HelloApplication.username = "no_user";
         setData(new DashboardData(Optional.empty(), List.of(), data.rankings(),
@@ -161,9 +167,7 @@ public final class ArcadeShellController {
         return data;
     }
 
-    /**
-     * Integration point for an eventual authenticated backend snapshot, not a persistence service.
-     */
+    /** Replaces the presentation snapshot and refreshes the current page. */
     public void setData(DashboardData snapshot) {
         data = Objects.requireNonNull(snapshot);
         updateAccount();

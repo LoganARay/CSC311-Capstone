@@ -2,7 +2,9 @@ package edu.farmingdale.csc311capstone.dashboard;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.microsoft.sqlserver.jdbc.SQLServerDriver;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.core.JsonFactory;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.farmingdale.csc311capstone.HelloApplication;
 import javafx.beans.Observable;
 import javafx.fxml.FXMLLoader;
@@ -11,7 +13,6 @@ import javafx.scene.control.Control;
 import javafx.scene.media.Media;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.mindrot.jbcrypt.BCrypt;
 
 import java.io.File;
 import java.nio.file.*;
@@ -33,7 +34,7 @@ class DashboardSceneTest {
                         "surefire.test.class.path", System.getProperty("java.class.path"));
         var modulePath = new ArrayList<String>();
         for (Class<?> type : List.of(HelloApplication.class, Observable.class, Scene.class,
-                Control.class, FXMLLoader.class, Media.class, SQLServerDriver.class, BCrypt.class)) {
+                Control.class, FXMLLoader.class, Media.class, ObjectMapper.class, JsonFactory.class, JsonProperty.class)) {
             modulePath.add(location(type));
         }
         var command = new ArrayList<>(List.of(java, "--enable-native-access=javafx.graphics,javafx.media",

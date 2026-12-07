@@ -1,26 +1,18 @@
 package edu.farmingdale.csc311capstone.dashboard;
 
-import edu.farmingdale.csc311capstone.ArcadeRecords;
+import edu.farmingdale.csc311capstone.Database.HighScores.ArcadeMode;
 import edu.farmingdale.csc311capstone.GameResult;
-import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
-import java.time.Duration;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * The Profile page. The name and handle come from the signed-in account; the numbers, records, favorites
- * and recent activity come from the runs saved on this device (ArcadeRecords) for that player.
- */
+/** Account records and activity from the dashboard's authenticated history. */
 public final class ProfileController extends PageController {
-    /** Games whose finished runs are saved through ArcadeRecords. */
-    private static final Set<String> RECORDED_GAMES = Set.of("bomberman", "breakout", "invaders", "moleminer",
-            "blackjack", "snake");
     private static final int RECENT_RUNS = 5;
     private static final int FAVORITES = 3;
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.US);
@@ -31,7 +23,8 @@ public final class ProfileController extends PageController {
     @FXML private Button accountAction;
     private VBox records;
     private VBox favorites;
-    private long runsRequest;
+    private Map<ArcadeMode, Integer> personal = Map.of();
+    private String recordStatus = "";
 
     @FXML
     private void initialize() {
@@ -43,7 +36,7 @@ public final class ProfileController extends PageController {
         recordsAndFavorites
                 .widthProperty()
                 .addListener((o, a, b) -> Ui.sizeTiles(recordsAndFavorites, 2, 320));
-        showRuns(List.of());
+        summary.widthProperty().addListener((o, a, b) -> Ui.sizeStats(summary, 180));
     }
 
     @Override
@@ -61,18 +54,7 @@ public final class ProfileController extends PageController {
         memberSince.setManaged(joined.isPresent());
         accountAction.setText(player.isPresent() ? "Settings  →" : "Sign in  →");
 
-        var owner = ArcadeRecords.currentPlayer();
-        long request = ++runsRequest;
-        ArcadeRecords.results(owner).whenComplete((loaded, failure) -> Platform.runLater(() -> {
-            if (request != runsRequest || !owner.sameOwner(ArcadeRecords.currentPlayer())) return;
-            showRuns(failure == null
-                    ? loaded.stream().filter(run -> RECORDED_GAMES.contains(run.gameId())).toList()
-                    : List.of());
-        }));
-    }
-
-    @Override public void onHidden() {
-        runsRequest++;
+        loadActivity();
     }
 
     @FXML
@@ -86,53 +68,40 @@ public final class ProfileController extends PageController {
         shell.showPage("Statistics");
     }
 
-    // ------------------------------------------------------------------ filling in the page
-
-    /** Fills in every part of the page from the player's saved runs (newest first). */
-    private void showRuns(List<GameResult> runs) {
-        drawSummary(runs);
-        drawRecords(runs);
-        drawFavorites(runs);
-        drawRecent(runs);
-    }
-
-    /** The four numbers under the name: runs, time played, personal bests, wins. */
-    private void drawSummary(List<GameResult> runs) {
-        if (runs.isEmpty()) {
-            Ui.statGrid(summary);
-            return;
-        }
-        long bests = runs.stream().map(run -> run.gameId() + "/" + run.mode()).distinct().count();
+    @Override
+    protected void showHistory(List<GameResult> runs, String status) {
+        boolean available = DashboardActivity.historyAvailable(status);
         long wins = runs.stream().filter(run -> run.outcome() == GameResult.Outcome.VICTORY).count();
         summary.getChildren().setAll(
-                Ui.stat("game", "Games played", DisplayFormats.number(runs.size()), "Runs saved on this device"),
-                Ui.stat("clock", "Time played", playtime(total(runs)), "Across your arcade sessions"),
-                Ui.stat("star", "Personal bests", DisplayFormats.number(bests), "One per game and mode played"),
-                Ui.stat("trophy", "Wins", DisplayFormats.number(wins), "For games with win outcomes"));
-        Ui.sizeStats(summary, 210);
+                Ui.stat("game", "Games played", available ? DisplayFormats.number(runs.size()) : "—", status),
+                Ui.stat("clock", "Time played", available
+                        ? DisplayFormats.preciseDuration(DashboardActivity.playtime(runs)) : "—", status),
+                Ui.stat("star", "Personal bests", personal.isEmpty() ? "—" : DisplayFormats.number(
+                        personal.values().stream().filter(value -> value > 0).count()), recordStatus),
+                Ui.stat("trophy", "Wins", available ? DisplayFormats.number(wins) : "—", "Completed games"));
+        Ui.sizeStats(summary, 180);
+        drawFavorites(runs, available ? "Your most-played games will show here once you finish a game." : status);
+        drawRecent(runs, available ? "Finished games will show here." : status);
     }
 
-    /**
-     * One row per game with its best score. A game played in more than one mode gets one row per mode,
-     * since scores from different modes (like Planet Defense and Extermination) aren't comparable.
-     */
-    private void drawRecords(List<GameResult> runs) {
-        records.getChildren().setAll(Ui.label("PERSONAL RECORDS", "section-title"));
+    @Override
+    protected void showRecords(Map<ArcadeMode, Integer> personal, String status) {
+        this.personal = personal;
+        recordStatus = status;
+        records.getChildren().setAll(Ui.label("PERSONAL RECORDS", "section-title"), Ui.label(status, "small,muted"));
         for (GameDefinition game : GameCatalog.GAMES) {
-            Map<String, Long> bestByMode = runs.stream().filter(run -> run.gameId().equals(game.id()))
-                    .collect(Collectors.toMap(GameResult::mode, GameResult::finalScore, Math::max, TreeMap::new));
-            if (bestByMode.isEmpty()) {
-                records.getChildren().add(recordRow(game, game.title(), "—"));
-            } else {
-                bestByMode.forEach((mode, best) -> records.getChildren().add(recordRow(game,
-                        bestByMode.size() == 1 && game.id().equals("moleminer") ? game.title()
-                                : game.title() + "  ·  " + mode,
-                        DisplayFormats.number(best))));
+            for (ArcadeMode mode : ArcadeMode.forGame(game.id())) {
+                Integer best = personal.get(mode);
+                String value = best == null && !personal.isEmpty() ? "Unavailable"
+                        : best != null && best > 0 ? DisplayFormats.recordValue(mode, best) : "—";
+                String title = game.id().equals("moleminer") ? game.title() : game.title() + "  ·  " + mode;
+                records.getChildren().add(recordRow(game, title, value));
             }
         }
-        records.getChildren().add(Ui.label(runs.isEmpty()
-                ? "Game and mode records will appear once you finish a game."
-                : "Best score in each game and mode, from runs on this device.", "small,muted"));
+        if (summary.getChildren().size() == 4) {
+            summary.getChildren().set(2, Ui.stat("star", "Personal bests", personal.isEmpty() ? "—"
+                    : DisplayFormats.number(personal.values().stream().filter(value -> value > 0).count()), status));
+        }
     }
 
     private static HBox recordRow(GameDefinition game, String name, String value) {
@@ -150,49 +119,37 @@ public final class ProfileController extends PageController {
     }
 
     /** The games played the most, with how many runs and how long. */
-    private void drawFavorites(List<GameResult> runs) {
+    private void drawFavorites(List<GameResult> runs, String emptyMessage) {
         favorites.getChildren().setAll(Ui.label("FAVORITE GAMES", "section-title"));
         if (runs.isEmpty()) {
             favorites.getChildren().add(Ui.empty("game", "No favorites available",
-                    "Your most-played games will show here once you finish a game."));
+                    emptyMessage));
             return;
         }
         runs.stream().collect(Collectors.groupingBy(GameResult::gameId)).entrySet().stream()
-                .sorted(Comparator.comparingInt((Map.Entry<String, List<GameResult>> e) -> e.getValue().size()).reversed())
+                .sorted(Comparator.comparingInt((Map.Entry<String, List<GameResult>> e) -> e.getValue().size())
+                        .reversed().thenComparing(Map.Entry::getKey))
                 .limit(FAVORITES)
                 .forEach(entry -> favorites.getChildren().add(recordRow(GameCatalog.byId(entry.getKey()),
                         GameCatalog.byId(entry.getKey()).title(),
                         entry.getValue().size() + (entry.getValue().size() == 1 ? " play" : " plays")
-                                + "  ·  " + playtime(total(entry.getValue())))));
+                                + "  ·  " + DisplayFormats.preciseDuration(DashboardActivity.playtime(entry.getValue())))));
     }
 
     /** The last few finished runs. */
-    private void drawRecent(List<GameResult> runs) {
+    private void drawRecent(List<GameResult> runs, String emptyMessage) {
         if (runs.isEmpty()) {
             recent.getChildren().setAll(Ui.empty("clock", "No recent activity",
-                    "Finished games will show here."));
+                    emptyMessage));
             return;
         }
         recent.getChildren().setAll(runs.stream().limit(RECENT_RUNS).map(run -> {
             GameDefinition game = GameCatalog.byId(run.gameId());
             String when = WHEN.format(run.completedAt().atZone(ZoneId.systemDefault()));
-            return recordRow(game, game.title() + "  ·  " + run.mode() + "  ·  "
+            return recordRow(game, game.title() + "  ·  " + DashboardActivity.modeLabel(run.gameId(), run.mode()) + "  ·  "
                     + DisplayFormats.outcome(run.outcome().name()) + "  ·  " + when,
-                    DisplayFormats.number(run.finalScore()));
+                    run.eligibleScore() ? DisplayFormats.number(run.finalScore()) : "—");
         }).toList());
     }
 
-    // ------------------------------------------------------------------ helpers
-
-    private static Duration total(List<GameResult> list) {
-        return list.stream().map(GameResult::duration).reduce(Duration.ZERO, Duration::plus);
-    }
-
-    /** Like DisplayFormats.duration, but short games show seconds instead of "0m". */
-    private static String playtime(Duration duration) {
-        long seconds = Math.max(0, duration.toSeconds());
-        if (seconds < 60) return seconds + "s";
-        if (seconds < 3600) return seconds / 60 + "m " + seconds % 60 + "s";
-        return DisplayFormats.duration(duration);
-    }
 }

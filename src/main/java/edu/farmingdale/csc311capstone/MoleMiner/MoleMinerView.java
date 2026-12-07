@@ -1,6 +1,9 @@
 package edu.farmingdale.csc311capstone.MoleMiner;
 
 import edu.farmingdale.csc311capstone.ArcadeRecords;
+import edu.farmingdale.csc311capstone.ArcadeRun;
+import edu.farmingdale.csc311capstone.Database.HighScores;
+import javafx.application.Platform;
 import edu.farmingdale.csc311capstone.GameResult;
 import edu.farmingdale.csc311capstone.MoleMiner.MoleMinerGame.Critter;
 import edu.farmingdale.csc311capstone.MoleMiner.MoleMinerGame.CritterState;
@@ -76,7 +79,8 @@ public class MoleMinerView extends StackPane {
     /** The table line to light up (the game just added), or -1. */
     private int highlightPlace = -1;
     /** Who is playing (the signed-in player, or a guest), taken when the game starts. */
-    private GameResult.Player runPlayer = GameResult.Player.guest();
+    private ArcadeRun run;
+    private int onlineBest;
     private final List<KeyCode> heldArrows = new ArrayList<>(); // latest pressed last
     private boolean spaceHeld;
     private boolean waitForSpaceRelease;
@@ -219,7 +223,15 @@ public class MoleMinerView extends StackPane {
         gameOverTicks = 0;
         resultSaved = false;
         highlightPlace = -1;
-        runPlayer = ArcadeRecords.currentPlayer();
+        ArcadeRun started = new ArcadeRun(HighScores.ArcadeMode.MOLE_MINER, "Mole Miner");
+        run = started;
+        onlineBest = started.player().identity() == GameResult.Identity.GUEST
+                ? (int) ArcadeRecords.summary(started.player(), "moleminer", "Classic").highScore().orElse(0) : 0;
+        if (started.player().identity() == GameResult.Identity.VERIFIED) {
+            HighScores.personalBest(started.player(), started.mode()).thenAccept(best -> Platform.runLater(() -> {
+                if (started == run && started.player().sameOwner(ArcadeRecords.currentPlayer())) onlineBest = best;
+            }));
+        }
         audio.restartMusic();
         waitForSpaceRelease = spaceHeld; // the Space that started the game doesn't pump
     }
@@ -244,7 +256,7 @@ public class MoleMinerView extends StackPane {
 
     /** The best score to show: the table's best, or this game's if it's higher. */
     private int hiScore() {
-        return Math.max(scores.best(), game == null ? 0 : game.score);
+        return Math.max(onlineBest, game == null ? 0 : game.score);
     }
 
     // ---------------------------------------------------------------- high scores
@@ -255,22 +267,14 @@ public class MoleMinerView extends StackPane {
      */
     private void saveResult() {
         resultSaved = true;
-        try {
-            GameResult result = new GameResult(java.util.UUID.randomUUID(), runPlayer, "moleminer", "Mole Miner",
-                    "Classic", game.score, game.round, game.round - 1, GameResult.Outcome.DEFEAT,
-                    java.time.Duration.ofMillis(game.ticks * 1000L / 60), java.time.Instant.now());
-            ArcadeRecords.save(result).exceptionally(failure -> {
-                System.err.println("Couldn't save the Mole Miner result: " + failure.getMessage());
-                return null;
-            });
-            edu.farmingdale.csc311capstone.Database.HighScores.submit(runPlayer, "dig_h", game.score)
-                    .exceptionally(failure -> {
-                        System.err.println("Couldn't save the Mole Miner high score online: " + failure.getMessage());
-                        return null;
-                    });
-        } catch (RuntimeException e) {
-            System.err.println("Couldn't save the Mole Miner result: " + e.getMessage());
-        }
+        ArcadeRun completed = run;
+        completed.finish(game.score, game.round, game.round - 1, GameResult.Outcome.DEFEAT,
+                java.time.Duration.ofMillis(game.ticks * 1000L / 60)).thenAccept(saved ->
+                Platform.runLater(() -> {
+                    if (completed == run && completed.player().sameOwner(ArcadeRecords.currentPlayer())) {
+                        saved.onlineBest().ifPresent(best -> onlineBest = best);
+                    }
+                }));
     }
 
     /** After game over: the name entry if the score made the table, otherwise straight to the table. */
@@ -286,7 +290,7 @@ public class MoleMinerView extends StackPane {
     private void enterName() {
         screen = Screen.NAME;
         nameSlot = 0;
-        String start = runPlayer.username() == null ? "" : runPlayer.username().toUpperCase().replaceAll("[^A-Z]", "");
+        String start = run.player().username() == null ? "" : run.player().username().toUpperCase().replaceAll("[^A-Z]", "");
         for (int i = 0; i < 3; i++) {
             nameLetters[i] = i < start.length() ? start.charAt(i) : 'A';
         }

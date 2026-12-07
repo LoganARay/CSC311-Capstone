@@ -427,4 +427,23 @@ class PongMechanicsTest {
         assertEquals(a.getBallX(), b.getBallX(), 1e-6);
         assertEquals(a.getBallY(), b.getBallY(), 1e-6);
     }
+
+    @Test
+    void developerVictoryUsesTheNormalTerminalResultAndDelivery() {
+        var standard = new PongMechanics(PongConfig.local(), 311);
+        standard.developerPoint(false, WIDTH, HEIGHT);
+        standard.developerVictory(WIDTH, HEIGHT);
+        var victory = standard.consumeResult().orElseThrow();
+        assertEquals(WINNING_SCORE, victory.playerScore());
+        assertEquals(1, victory.opponentScore());
+        assertEquals(PongResult.Outcome.WIN, victory.outcome());
+        assertTrue(standard.consumeResult().isEmpty());
+
+        var blitz = new PongMechanics(new PongConfig(PongConfig.Mode.BLITZ,
+                PongConfig.Opponent.HUMAN, PongConfig.Difficulty.MEDIUM), 311);
+        for (int i = 0; i < 8; i++) blitz.developerPoint(false, WIDTH, HEIGHT);
+        assertFalse(blitz.isGameOver());
+        blitz.developerVictory(WIDTH, HEIGHT);
+        assertEquals(9, blitz.consumeResult().orElseThrow().playerScore());
+    }
 }

@@ -187,9 +187,15 @@ public class PongMechanics {
 
     public boolean checkScore(double width, double height, double radius) {
         if (state != State.PLAYING) return false;
-        if (ballX + radius < 0) player2Score++;
-        else if (ballX - radius > width) player1Score++;
+        if (ballX + radius < 0) award(false, width, height);
+        else if (ballX - radius > width) award(true, width, height);
         else return false;
+        return true;
+    }
+
+    private void award(boolean playerOne, double width, double height) {
+        if (playerOne) player1Score++;
+        else player2Score++;
         emit(Event.SCORE);
         rally = 0;
         if (config.mode() != Mode.BLITZ && Math.max(player1Score, player2Score) >= WINNING_SCORE)
@@ -199,7 +205,20 @@ public class PongMechanics {
             ready = SERVE_SECONDS;
             state = State.READY;
         }
-        return true;
+    }
+
+    void developerPoint(boolean playerOne, double width, double height) {
+        if (!isGameOver()) award(playerOne, width, height);
+    }
+
+    void developerVictory(double width, double height) {
+        if (isGameOver()) return;
+        if (config.mode() == Mode.BLITZ) {
+            while (player1Score <= player2Score) award(true, width, height);
+            finish();
+        } else {
+            while (!isGameOver()) award(true, width, height);
+        }
     }
 
     private void resetBall(double width, double height) {

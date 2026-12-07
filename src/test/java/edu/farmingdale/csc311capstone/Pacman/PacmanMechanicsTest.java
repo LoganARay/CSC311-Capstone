@@ -957,4 +957,25 @@ class PacmanMechanicsTest {
             current = new Cell(m.getPlayerRow(), m.getPlayerCol());
         }
     }
+
+    @Test
+    void developerLevelChangeRebuildsMazeAndCompleteUsesNormalProgression() {
+        for (PacmanMode mode : PacmanMode.values()) {
+            var game = new PacmanMechanics(mode, 311);
+            assertFalse(game.developerLevel(0));
+            assertFalse(game.developerLevel(PacmanMazeCatalog.mazes().size() + 1));
+            assertTrue(game.developerLevel(2));
+            assertEquals(2, game.getLevel());
+            assertEquals(PacmanMazeCatalog.forLevel(2).pelletCount(), game.getRemainingPellets());
+            assertEquals(game.getMode().duration, game.getRemainingSeconds(), 0.001);
+            assertTrue(game.developerCompleteLevel());
+            assertEquals(PacmanMechanics.State.LEVEL_COMPLETE, game.getState());
+            assertFalse(game.developerCompleteLevel());
+            game.update(2.01);
+            assertEquals(3, game.getLevel());
+            assertTrue(game.developerLevel(3));
+            assertEquals(PacmanMechanics.State.READY, game.getState());
+            assertEquals(PacmanMazeCatalog.forLevel(3).pelletCount(), game.getRemainingPellets());
+        }
+    }
 }

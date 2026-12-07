@@ -1,5 +1,7 @@
 package edu.farmingdale.csc311capstone.dashboard;
 
+import edu.farmingdale.csc311capstone.GameResult;
+import edu.farmingdale.csc311capstone.Database.HighScores.ArcadeMode;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
@@ -14,6 +16,10 @@ public final class HomeController extends PageController {
     @FXML private ComboBox<String> sort;
     @FXML private Label resultCount, featuredDescription;
     @FXML private VBox noResults, recent;
+    private List<GameResult> runs = List.of();
+    private Map<ArcadeMode, Integer> records = Map.of();
+    private String historyStatus = "";
+    private String recordStatus = "";
     private String category = "All games";
 
     @FXML
@@ -21,13 +27,6 @@ public final class HomeController extends PageController {
         featuredDescription.setText(GameCatalog.byId("pacman").description());
         featuredArt.getChildren().add(new ArcadeArt("featured"));
         searchIcon.getChildren().add(Icons.of("search"));
-        quickStats
-                .getChildren()
-                .setAll(
-                        Ui.stat("game", "Games played", "—", "Account history unavailable"),
-                        Ui.stat("star", "Personal bests", "—", "Your records, per game"),
-                        Ui.stat("clock", "Time played", "—", "Account history unavailable"),
-                        Ui.stat("trophy", "Total points", "—", "No cross-game scoring defined"));
         sort.getItems().setAll("Featured order", "Name A–Z", "Name Z–A");
         sort.getSelectionModel().selectFirst();
         ToggleGroup group = new ToggleGroup();
@@ -68,16 +67,38 @@ public final class HomeController extends PageController {
 
     @Override
     protected void onShown() {
-        if (recent.getChildren().isEmpty())
-            recent.getChildren()
-                    .add(
-                            Ui.card(
-                                    null,
-                                    Ui.empty(
-                                            "clock",
-                                            "No recent sessions",
-                                            "Session history is currently unavailable.")));
+        loadActivity();
         refresh();
+    }
+
+    @Override
+    protected void showHistory(List<GameResult> runs, String status) {
+        this.runs = runs;
+        historyStatus = status;
+        recent.getChildren().setAll(DashboardActivity.recent(runs,
+                DashboardActivity.historyAvailable(status)
+                        ? "Play a game to start your history." : status));
+        renderSummary();
+    }
+
+    @Override
+    protected void showRecords(Map<ArcadeMode, Integer> records, String status) {
+        this.records = records;
+        recordStatus = status;
+        renderSummary();
+    }
+
+    private void renderSummary() {
+        boolean available = DashboardActivity.historyAvailable(historyStatus);
+        long bests = records.values().stream().filter(value -> value > 0).count();
+        quickStats.getChildren().setAll(
+                Ui.stat("game", "Games played", available ? DisplayFormats.number(runs.size()) : "—",
+                        available ? DashboardActivity.plays(runs).size() + " different games" : historyStatus),
+                Ui.stat("star", "Personal bests", records.isEmpty() ? "—" : Long.toString(bests), recordStatus),
+                Ui.stat("clock", "Time played", available ? DisplayFormats.preciseDuration(DashboardActivity.playtime(runs)) : "—",
+                        historyStatus),
+                Ui.stat("trophy", "Most-played game", DashboardActivity.mostPlayed(runs), historyStatus));
+        Ui.sizeStats(quickStats, 184);
     }
 
     private void refresh() {

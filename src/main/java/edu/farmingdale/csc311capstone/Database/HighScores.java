@@ -1,72 +1,57 @@
 package edu.farmingdale.csc311capstone.Database;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import edu.farmingdale.csc311capstone.GameResult;
-
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import edu.farmingdale.csc311capstone.dashboard.DashboardData;
+import edu.farmingdale.csc311capstone.dashboard.GameCatalog;
 
-import java.util.ArrayList;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
-import java.util.Set;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
-/**
- * Per-mode high scores stored as columns on dbo.player in the Azure database
- * (for example bj_hc = Blackjack Classic, snake_hta = Snake Time Attack).
- *
- * Only signed-in (VERIFIED) players have a database row, so guests and unresolved
- * accounts are skipped and get 0 back. All database work runs on one background
- * thread, so the game loop never waits on the network.
- */
+/** Arcade modes and the desktop adapter for online records. */
 public final class HighScores {
-
-    /** Opens a database connection. Tests swap this for a fake. */
-    @FunctionalInterface
-    interface ConnectionSource {
-        Connection open() throws SQLException;
-    }
-
-    /**
-     * Every column this class may touch. Column names can't be sent as query parameters,
-     * so they are checked against this list before they go into the SQL text.
-     */
-    private static final Set<String> COLUMNS = Set.of(
-            "bj_hc", "bj_hsp", "bj_hde", "bj_hsv",
-            "snake_hc", "snake_hwa", "snake_hsr", "snake_ho", "snake_hta",
-            "dig_h", "space_hpd", "space_he",
-            "bomb_hs", "bomb_hts", "bomb_hbr", "break_h", "break_hmb", "break_hta", "break_hp");
-
-    /** The published modes and their existing columns on dbo.player. */
     public enum ArcadeMode {
+        PONG_EASY("pong", "EASY", "AI · Easy", "pong_he"),
+        PONG_MEDIUM("pong", "MEDIUM", "AI · Medium", "pong_hm"),
+        PONG_HARD("pong", "HARD", "AI · Hard", "pong_hh"),
+        PONG_LOCAL("pong", "LOCAL_MULTIPLAYER", "Local Multiplayer", "pong_hlm"),
+        PONG_BLITZ("pong", "BLITZ", "Blitz · Human", "pong_hb"),
+        PONG_BLITZ_EASY("pong", "BLITZ_EASY", "Blitz · AI Easy", "pong_hbe"),
+        PONG_BLITZ_MEDIUM("pong", "BLITZ_MEDIUM", "Blitz · AI Medium", "pong_hbm"),
+        PONG_BLITZ_HARD("pong", "BLITZ_HARD", "Blitz · AI Hard", "pong_hbh"),
+        PAC_CLASSIC("pacman", "CLASSIC", "Classic", "pac_hc"),
+        PAC_TIME_ATTACK("pacman", "TIME_ATTACK", "Time Attack", "pac_hta"),
+        PAC_SPEED_UP("pacman", "SPEED_UP", "Speed-Up", "pac_hsu"),
+        PAC_HARD("pacman", "HARD", "Hard Mode", "pac_hh"),
+        PAC_GHOST_CHALLENGE("pacman", "GHOST_CHALLENGE", "Ghost Challenge", "pac_hgc"),
+        TETRIS_STANDARD("tetris", "STANDARD", "Base Tetris", "tetris_h"),
+        TETRIS_MARATHON("tetris", "MARATHON", "Marathon", "tetris_h6"),
+        TETRIS_BLITZ("tetris", "BLITZ", "Blitz", "tetris_hl"),
+        SNAKE_CLASSIC("snake", "CLASSIC", "Classic", "snake_hc"),
+        SNAKE_WRAP("snake", "WRAP_AROUND", "Wrap Around", "snake_hwa"),
+        SNAKE_RUSH("snake", "SPEED_RUSH", "Speed Rush", "snake_hsr"),
+        SNAKE_OBSTACLES("snake", "OBSTACLES", "Obstacles", "snake_ho"),
+        SNAKE_TIME_ATTACK("snake", "TIME_ATTACK", "Time Attack", "snake_hta"),
+        BLACKJACK_CLASSIC("blackjack", "CLASSIC", "Classic", "bj_hc"),
+        BLACKJACK_SPEED("blackjack", "SPEED", "Speed", "bj_hsp"),
+        BLACKJACK_DOUBLE("blackjack", "DOUBLE_EXPOSURE", "Double Exposure", "bj_hde"),
+        BLACKJACK_SURVIVAL("blackjack", "SURVIVAL", "Survival", "bj_hsv"),
+        INVADERS_DEFENSE("invaders", "Planet Defense", "Planet Defense", "space_hpd"),
+        INVADERS_EXTERMINATION("invaders", "Extermination", "Extermination", "space_he"),
+        MOLE_MINER("moleminer", "Classic", "Classic", "dig_h"),
         STORY("bomberman", "STORY", "Story", "bomb_hs"),
         BOMBERMAN_TIME_ATTACK("bomberman", "TIME_ATTACK", "Time Attack", "bomb_hts"),
         BOSS_RUSH("bomberman", "BOSS_RUSH", "Boss Rush", "bomb_hbr"),
         NORMAL("breakout", "NORMAL", "Normal", "break_h"),
         MULTI_BALL("breakout", "MULTI_BALL", "Multi-Ball", "break_hmb"),
         BREAKOUT_TIME_ATTACK("breakout", "TIME_ATTACK", "Time Attack", "break_hta"),
-        POWER_UP("breakout", "POWER_UP", "Power-Up", "break_hp"),
-        PLANET_DEFENSE("invaders", "Planet Defense", "Planet Defense", "space_hpd"),
-        EXTERMINATION("invaders", "Extermination", "Extermination", "space_he"),
-        MOLE_MINER("moleminer", "Classic", "Classic", "dig_h"),
-        // Blackjack: score = most chips held during a run (mode = BlackJackMechanics.Mode name)
-        BLACKJACK_CLASSIC("blackjack", "CLASSIC", "Classic", "bj_hc"),
-        BLACKJACK_SPEED("blackjack", "SPEED", "Speed", "bj_hsp"),
-        BLACKJACK_DOUBLE_EXPOSURE("blackjack", "DOUBLE_EXPOSURE", "Double Exposure", "bj_hde"),
-        BLACKJACK_SURVIVAL("blackjack", "SURVIVAL", "Survival", "bj_hsv"),
-        // Snake (mode = SnakeMechanics.Mode name)
-        SNAKE_CLASSIC("snake", "CLASSIC", "Classic", "snake_hc"),
-        SNAKE_WRAP_AROUND("snake", "WRAP_AROUND", "Wrap-Around", "snake_hwa"),
-        SNAKE_SPEED_RUSH("snake", "SPEED_RUSH", "Speed Rush", "snake_hsr"),
-        SNAKE_OBSTACLES("snake", "OBSTACLES", "Obstacles", "snake_ho"),
-        SNAKE_TIME_ATTACK("snake", "TIME_ATTACK", "Time Attack", "snake_hta");
+        POWER_UP("breakout", "POWER_UP", "Power-Up", "break_hp");
 
         private final String gameId, mode, label, column;
 
@@ -77,10 +62,14 @@ public final class HighScores {
             this.column = column;
         }
 
-        @Override public String toString() { return label; }
+        public boolean lowerIsBetter() { return this == TETRIS_BLITZ; }
+        public boolean requiresVictory() { return this == TETRIS_BLITZ || this == TETRIS_MARATHON; }
 
-        /** The dbo.player column holding this mode's personal bests. */
+        public String gameId() { return gameId; }
+        public String mode() { return mode; }
         public String column() { return column; }
+
+        @Override public String toString() { return label; }
 
         public static List<ArcadeMode> forGame(String gameId) {
             return Arrays.stream(values()).filter(mode -> mode.gameId.equals(gameId)).toList();
@@ -92,165 +81,85 @@ public final class HighScores {
         }
     }
 
-    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "high-scores");
-        thread.setDaemon(true);   // never keeps the app open after the window closes
-        return thread;
-    });
-
-    private static volatile ConnectionSource connections = DatabaseConnect::connect;
-
-    private HighScores() { }
-
-    /** Test hook: use another connection source. */
-    static void useConnections(ConnectionSource source) {
-        connections = Objects.requireNonNull(source);
-    }
-
-    /** The player's stored best in 'column', or 0 for guests. */
-    public static CompletableFuture<Integer> best(GameResult.Player player, String column) {
-        checkColumn(column);
-        Integer id = databaseId(player);
-        if (id == null) {
-            return CompletableFuture.completedFuture(0);
+    private record Saved(int best) {}
+    private record Run(UUID runId, ArcadeMode mode, long finalScore, int highestLevel, int completedLevels,
+                       GameResult.Outcome outcome, long durationMs, String completedAt,
+                       Map<GameResult.Metric, Long> metrics, boolean eligible) {
+        GameResult resultFor(GameResult.Player player) {
+            return new GameResult(runId, player, mode.gameId(), GameCatalog.byId(mode.gameId()).title(), mode.mode(),
+                    finalScore, highestLevel, completedLevels, outcome, Duration.ofMillis(durationMs),
+                    Instant.parse(completedAt), metrics);
         }
-        return CompletableFuture.supplyAsync(() -> {
-            try (Connection connection = connections.open()) {
-                return read(connection, id, column);
-            } catch (SQLException failure) {
-                throw new CompletionException(failure);
-            }
-        }, WORKER);
     }
-
-    /**
-     * Saves 'score' if it beats the stored best, then returns the stored best
-     * (the new score, or the older higher one). Guests get 'score' back and nothing is saved.
-     */
-    public static CompletableFuture<Integer> submit(GameResult.Player player, String column, int score) {
-        checkColumn(column);
-        Integer id = databaseId(player);
-        if (id == null || score <= 0) {
-            return CompletableFuture.completedFuture(Math.max(0, score));
+    private record Statistics(long runs, long wins, long losses, long playtimeMs, int highestLevel, List<Run> history) {}
+    private record ApiRanking(int rank, String username, String gameId, String mode, long score, String achievedOn,
+                              String playerId) {
+        DashboardData.Ranking display() {
+            return new DashboardData.Ranking(rank, username, gameId, mode, score,
+                    achievedOn == null ? null : LocalDate.parse(achievedOn), playerId);
         }
-        return CompletableFuture.supplyAsync(() -> {
-            try (Connection connection = connections.open()) {
-                raiseBest(connection, id, column, score);
-                return read(connection, id, column);
-            } catch (SQLException failure) {
-                throw new CompletionException(failure);
-            }
-        }, WORKER);
     }
+    private record Rankings(List<ApiRanking> leaders, Standing personal) {
+        PeriodRankings display() {
+            return new PeriodRankings(leaders.stream().map(ApiRanking::display).toList(), personal);
+        }
+    }
+    public record Standing(int rank, long score) {}
+    public record PeriodRankings(List<DashboardData.Ranking> leaders, Standing personal) {}
+
+    private HighScores() {}
 
     public static CompletableFuture<Integer> best(GameResult.Player player, ArcadeMode mode) {
-        return withAccount(player, (connection, id) -> read(connection, id, mode.column, true));
+        return ArcadeApi.get("/high-scores/" + mode.name(), player, new TypeReference<Saved>() {})
+                .thenApply(Saved::best);
+    }
+
+    public static CompletableFuture<Integer> personalBest(GameResult.Player player, ArcadeMode mode) {
+        return player.identity() == GameResult.Identity.VERIFIED
+                ? best(player, mode) : CompletableFuture.completedFuture(0);
     }
 
     public static CompletableFuture<Integer> submit(GameResult result, ArcadeMode mode) {
-        if (!mode.gameId.equals(result.gameId()) || !mode.mode.equals(result.mode()) || !result.eligibleScore()) {
-            return CompletableFuture.failedFuture(new IllegalArgumentException("Result does not match an eligible mode"));
+        if (result.player().identity() != GameResult.Identity.VERIFIED || !result.eligibleScore()
+                || !mode.gameId().equals(result.gameId()) || !mode.mode().equals(result.mode())) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Verified eligible run required"));
         }
-        return withAccount(result.player(), (connection, id) -> {
-            int score = Math.toIntExact(result.finalScore());
-            if (score > 0) raiseBest(connection, id, mode.column, score);
-            return read(connection, id, mode.column, true);
-        });
+        var run = new Run(result.runId(), mode, result.finalScore(), result.highestLevel(), result.completedLevels(),
+                result.outcome(), result.duration().toMillis(), result.completedAt().toString(), result.metrics(), true);
+        return ArcadeApi.post("/results", run, result.player(), new TypeReference<Saved>() {}).thenApply(Saved::best);
     }
 
-    /** One ranked personal best per account, limited to the selected mode. */
+    public static CompletableFuture<Map<ArcadeMode, Integer>> personalRecords(GameResult.Player player) {
+        return ArcadeApi.get("/high-scores?expandedModes=true", player, new TypeReference<>() {});
+    }
+
+    public static CompletableFuture<Standing> standing(GameResult.Player player, ArcadeMode mode) {
+        return ArcadeApi.get("/high-scores/" + mode.name() + "/standing", player, new TypeReference<>() {});
+    }
+
+    public static CompletableFuture<List<GameResult>> history(GameResult.Player player) {
+        return ArcadeApi.get("/statistics?expandedModes=true", player, new TypeReference<Statistics>() {})
+                .thenApply(response -> response.history().stream().map(run -> run.resultFor(player)).toList());
+    }
+
     public static CompletableFuture<List<DashboardData.Ranking>> leaderboard(ArcadeMode mode) {
-        return CompletableFuture.supplyAsync(() -> {
-            String sql = "SELECT TOP (20) username, " + mode.column + ", id FROM dbo.player WHERE "
-                    + mode.column + " > ? ORDER BY " + mode.column + " DESC, id ASC";
-            try (Connection connection = connections.open();
-                 PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setQueryTimeout(10);
-                statement.setInt(1, 0);
-                try (ResultSet rows = statement.executeQuery()) {
-                    List<DashboardData.Ranking> result = new ArrayList<>();
-                    int index = 0, rank = 0;
-                    int previousScore = -1;
-                    while (rows.next()) {
-                        int score = rows.getInt(2);
-                        index++;
-                        if (score != previousScore) rank = index;
-                        previousScore = score;
-                        result.add(new DashboardData.Ranking(rank, rows.getString(1), mode.gameId, mode.label, score, null, Integer.toString(rows.getInt(3))));
-                    }
-                    return List.copyOf(result);
-                }
-            } catch (SQLException failure) {
-                throw new CompletionException(failure);
-            }
-        }, WORKER);
+        return leaderboardRequest(mode, null, null).thenApply(PeriodRankings::leaders);
     }
 
-    @FunctionalInterface
-    private interface AccountQuery {
-        int run(Connection connection, int id) throws SQLException;
+    public static CompletableFuture<PeriodRankings> leaderboardSince(
+            ArcadeMode mode, Instant since, GameResult.Player player) {
+        return leaderboardRequest(mode, since, player);
     }
 
-    private static CompletableFuture<Integer> withAccount(GameResult.Player player, AccountQuery query) {
-        Integer id = databaseId(player);
-        if (id == null || id <= 0) {
-            return CompletableFuture.failedFuture(new IllegalArgumentException("A verified database player is required"));
-        }
-        return CompletableFuture.supplyAsync(() -> {
-            try (Connection connection = connections.open()) {
-                return query.run(connection, id);
-            } catch (SQLException failure) {
-                throw new CompletionException(failure);
-            }
-        }, WORKER);
+    private static CompletableFuture<PeriodRankings> leaderboardRequest(
+            ArcadeMode mode, Instant since, GameResult.Player player) {
+        String path = "/leaderboards?mode=" + mode.name();
+        if (since != null) path += "&since=" + since;
+        return ArcadeApi.get(path, player, new TypeReference<Rankings>() {}).thenApply(Rankings::display);
     }
 
-    private static void raiseBest(Connection connection, int id, String column, int score) throws SQLException {
-        // The predicate and update are a single statement. A retry cannot insert another row,
-        // and a lower or older submission cannot reduce a stored best.
-        String sql = "UPDATE dbo.player SET " + column + " = ? WHERE id = ? AND ("
-                + column + " IS NULL OR " + column + " < ?)";
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setQueryTimeout(10);
-            statement.setInt(1, score);
-            statement.setInt(2, id);
-            statement.setInt(3, score);
-            statement.executeUpdate();
-        }
-    }
-
-    private static int read(Connection connection, int id, String column) throws SQLException {
-        return read(connection, id, column, false);
-    }
-
-    private static int read(Connection connection, int id, String column, boolean requirePlayer) throws SQLException {
-        String sql = "SELECT " + column + " FROM dbo.player WHERE id = ?";
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setQueryTimeout(10);
-            statement.setInt(1, id);
-            try (ResultSet row = statement.executeQuery()) {
-                if (row.next()) return row.getInt(1); // getInt gives 0 for NULL.
-                if (requirePlayer) throw new SQLException("The verified player row no longer exists");
-                return 0;
-            }
-        }
-    }
-
-    private static void checkColumn(String column) {
-        if (!COLUMNS.contains(column)) {
-            throw new IllegalArgumentException("Not a high-score column: " + column);
-        }
-    }
-
-    /** dbo.player.id for a signed-in player, or null for guests and unresolved accounts. */
-    private static Integer databaseId(GameResult.Player player) {
-        if (player == null || player.identity() != GameResult.Identity.VERIFIED) {
-            return null;
-        }
-        try {
-            return Integer.valueOf(player.playerId().trim());
-        } catch (NumberFormatException notAnId) {
-            return null;
-        }
+    public static CompletableFuture<Boolean> supportsDatedRankings() {
+        return ArcadeApi.get("/leaderboards/dated", null, new TypeReference<Boolean>() {})
+                .exceptionally(failure -> false);
     }
 }

@@ -3,6 +3,9 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
+# Local Azure SQL credentials
+/database.local.properties
+
 ### IntelliJ IDEA ###
 .idea/modules.xml
 .idea/jarRepositories.xml
@@ -36,3 +39,12 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+# Local database metadata and deployment secrets
+/.idea/dataSources.xml
+/.idea/dataSources.local.xml
+/.idea/dataSources/
+/backend/.env
+/.env
+
+/backend/.render.env

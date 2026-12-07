@@ -92,11 +92,21 @@ public final class SceneSwitcher {
         switchTo((Stage) source.getScene().getWindow(), fxml, title);
     }
 
+    public static void switchTo(Node source, String fxml, String title,
+                                javafx.util.Callback<Class<?>, Object> controllerFactory) {
+        switchTo((Stage) source.getScene().getWindow(), fxml, title, controllerFactory);
+    }
+
     public static void showLogin(Stage stage) {
         switchTo(stage, LOGIN_VIEW, LOGIN_TITLE);
     }
 
     private static void switchTo(Stage stage, String fxml, String title) {
+        switchTo(stage, fxml, title, null);
+    }
+
+    private static void switchTo(Stage stage, String fxml, String title,
+                                 javafx.util.Callback<Class<?>, Object> controllerFactory) {
         if (MENU_VIEW.equals(fxml)
                 && stage.getProperties().get(STATE_KEY) instanceof DashboardWindow state) {
             if (stage.getScene() == state.scene) return;
@@ -109,6 +119,7 @@ public final class SceneSwitcher {
         var resource = SceneSwitcher.class.getResource(fxml);
         if (resource == null) throw new IllegalArgumentException("Missing FXML resource: " + fxml);
         FXMLLoader loader = new FXMLLoader(resource);
+        if (controllerFactory != null) loader.setControllerFactory(controllerFactory);
         Parent root;
         try {
             root = loader.load();

@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: csc311-arcade-api
+    runtime: docker
+    branch: master
+    region: virginia
+    plan: starter
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: commit
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: AZURE_SQL_URL
+        value: "jdbc:sqlserver://csc311.database.windows.net:1433;databaseName=CSC311-Arcade;encrypt=true;trustServerCertificate=false;loginTimeout=30;"
+      - key: AZURE_SQL_USERNAME
+        sync: false
+      - key: AZURE_SQL_PASSWORD
+        sync: false
+      - key: CSC311_DEVELOPER_PLAYER_ID
+        sync: false

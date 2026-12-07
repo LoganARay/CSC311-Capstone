@@ -27,24 +27,29 @@ Arcade Frenzy is a JavaFX desktop arcade application developed for CSC311 Advanc
 
 ## Getting Started
 
-Install JDK 25 and clone the repository:
+You need JDK 25, Maven, and an internet connection.
+
+If this is your first clone:
 
 ```bash
 git clone https://github.com/LoganARay/CSC311-Capstone.git
 cd CSC311-Capstone
+git switch master
+mvn clean javafx:run
 ```
 
-Run the application with the Maven wrapper:
+If you already have the repository:
 
 ```bash
-./mvnw clean javafx:run
+git fetch origin
+git switch master
+git pull origin master
+mvn clean javafx:run
 ```
 
-On Windows, use `mvnw.cmd clean javafx:run`.
+JavaFX runs on your computer and connects over HTTPS to the Spring Boot backend hosted on Render. The backend uses the existing Azure SQL database. You can register or sign in without Azure credentials, a Render account, a local Spring Boot process, or an API URL override. Backend changes on `master` automatically trigger production deployments when applicable. See the [Render deployment guide](docs/RENDER_DEPLOYMENT.md) for service settings.
 
-Run automated tests with `./mvnw test` (or `mvnw.cmd test` on Windows).
-
-Database-dependent features require the appropriate database configuration. Do not commit database credentials to the repository.
+Run the frontend tests with `mvn clean test` and the backend verification with `mvn -f backend/pom.xml clean verify`.
 
 ## Project Structure
 

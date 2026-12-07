@@ -248,6 +248,21 @@ public final class DashboardSceneProbe {
                                 gameRoot = stage.getScene().getRoot();
                                 check(gameRoot.lookup("#baseTetris") != null, "Tetris game-over action restores its own menu");
                             }
+                            if (game.id().equals("pong") || game.id().equals("pacman")) {
+                                key(gameRoot, KeyCode.F8);
+                                check(all(gameRoot).stream().filter(Button.class::isInstance).map(Button.class::cast)
+                                                .map(Button::getText).noneMatch("Developer Tools"::equals),
+                                        "Guest developer tools unavailable in " + game.title());
+                                String start = game.id().equals("pong") ? "Local Multiplayer" : "Play Classic";
+                                findButton(gameRoot, start).fire();
+                                key(gameRoot, KeyCode.F9);
+                                key(gameRoot, KeyCode.F10);
+                                check(all(gameRoot).stream().filter(Label.class::isInstance).map(Label.class::cast)
+                                                .noneMatch(label -> label.getText().contains("RECORDS DISABLED")),
+                                        "Guest developer shortcuts ignored in " + game.title());
+                                key(gameRoot, KeyCode.P);
+                                findButton(gameRoot, game.id().equals("pong") ? "Pong Menu" : "Pac-Man Menu").fire();
+                            }
                             check(!stage.getScene().getStylesheets().stream().anyMatch(path -> path.endsWith("arcade-theme.css"))
                                             && !gameRoot.getStylesheets().stream().anyMatch(path -> path.endsWith("arcade-theme.css")),
                                     "Dashboard stylesheet isolated from " + game.title());
@@ -263,10 +278,18 @@ public final class DashboardSceneProbe {
                                     key(gameRoot, KeyCode.ENTER);
                                 }
                                 case "breakout", "bomberman" -> findButton(gameRoot, "Back to Arcade").fire();
-                                // The upstream Tetris menu has no arcade button. Verify the shared restore path.
-                                case "tetris" -> SceneSwitcher.showMenu(gameRoot);
+                                case "tetris" -> ((Button) gameRoot.lookup("#mainMenu")).fire();
                                 default -> findButton(gameRoot, "Back to Arcade").fire();
                             }
+                            if (game.id().equals("snake") || game.id().equals("blackjack")) {
+                                check(stage.getScene().getRoot() == gameRoot,
+                                        game.title() + " waits for the TV shutdown");
+                                key(gameRoot, KeyCode.ENTER);
+                                check(stage.getScene().getRoot() == gameRoot,
+                                        game.title() + " ignores input during TV shutdown");
+                            }
+                        });
+                after(() -> stage.getScene().getRoot() == dashboard, () -> {
                             check(
                                     stage.getScene().getRoot() == dashboard,
                                     "Retained dashboard after " + game.title());
@@ -286,6 +309,39 @@ public final class DashboardSceneProbe {
                             ((TextField) dashboard.lookup("#search")).clear();
                         });
             }
+            steps.add(() -> {
+                shell.launch(GameCatalog.byId("tetris"));
+                ((Button) stage.getScene().getRoot().lookup("#leaderboard")).fire();
+                Parent rankings = stage.getScene().getRoot();
+                rankings.applyCss();
+                for (String table : List.of("main", "marathon", "blitz")) {
+                    check(rankings.lookup("#" + table) instanceof javafx.scene.control.TableView<?>,
+                            "Tetris leaderboard includes " + table);
+                }
+                ((Button) rankings.lookup("#back")).fire();
+                ((Button) stage.getScene().getRoot().lookup("#mainMenu")).fire();
+                check(stage.getScene().getRoot() == dashboard, "Return to arcade after Tetris leaderboard");
+                for (String mode : List.of("baseTetris", "marathon", "blitz")) {
+                    shell.launch(GameCatalog.byId("tetris"));
+                    Parent menu = stage.getScene().getRoot();
+                    menu.applyCss();
+                    ((Button) menu.lookup("#" + mode)).fire();
+                    Parent board = stage.getScene().getRoot();
+                    board.applyCss();
+                    Label record = (Label) board.lookup("#personalBest");
+                    String prefix = mode.equals("blitz") ? "Best time" : "Personal best";
+                    check(record != null && record.getText().startsWith(prefix),
+                            "Tetris " + mode + " launches with its records");
+                    ((Button) board.lookup("#retry")).fire();
+                    board = stage.getScene().getRoot();
+                    board.applyCss();
+                    check(((Label) board.lookup("#personalBest")).getText().startsWith(prefix),
+                            "Tetris " + mode + " retry retains its records");
+                    ((Button) board.lookup("#main")).fire();
+                    ((Button) stage.getScene().getRoot().lookup("#mainMenu")).fire();
+                    check(stage.getScene().getRoot() == dashboard, "Return to arcade after Tetris " + mode);
+                }
+            });
             steps.add(
                     () -> {
                         shell.showPage("Home");
@@ -431,7 +487,7 @@ public final class DashboardSceneProbe {
                 @Override
                 public void run() {
                     if (ready.getAsBoolean()) action.run();
-                    else if (++attempts == 20) throw new AssertionError("Authentication did not complete");
+                    else if (++attempts == 20) throw new AssertionError("Timed out waiting for the expected dashboard state");
                     else steps.addFirst(this);
                 }
             });
