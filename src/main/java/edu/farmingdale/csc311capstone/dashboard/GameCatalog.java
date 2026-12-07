@@ -16,7 +16,7 @@ public final class GameCatalog {
                             "The original head-to-head rivalry.",
                             "pong-view.fxml",
                             "Arcade",
-                            "#5DDDD3",
+                            "#86b7b4",
                             "Multiplayer"),
                     game(
                             "pacman",
@@ -24,49 +24,56 @@ public final class GameCatalog {
                             "Chase the dots. Dodge the ghosts.",
                             "pacman-view.fxml",
                             "Arcade",
-                            "#F4C65D"),
+                            "#d3b670"),
                     game(
                             "tetris",
                             "Tetris",
                             "Find your flow, one block at a time.",
                             "tetris-home.fxml",
                             "Puzzle",
-                            "#A78BFA"),
+                            "#aa9ac4"),
                     game(
                             "snake",
                             "Snake",
                             "One more bite. One less way out.",
                             "snake-view.fxml",
                             "Arcade",
-                            "#A3E66E"),
+                            "#a8b079"),
                     game(
                             "invaders",
                             "Space Invaders",
                             "Hold the line. Save the planet.",
                             "spaceinvaders-view.fxml",
                             "Action",
-                            "#F582BD"),
+                            "#c088a7"),
                     game(
                             "blackjack",
                             "Blackjack",
                             "Beat the house with strategy.",
                             "blackjack-view.fxml",
                             "Card",
-                            "#5DDDD3"),
+                            "#89a8c3"),
                     game(
                             "breakout",
                             "Breakout",
                             "Break bricks. Build a new best.",
                             "breakout-view.fxml",
                             "Arcade",
-                            "#A78BFA"),
+                            "#8883b1"),
                     game(
                             "bomberman",
                             "Bomberman",
                             "Explore the arena. Plan your next move.",
                             "bomberman-view.fxml",
                             "Action",
-                            "#F582BD"));
+                            "#bc8894"),
+                    game(
+                            "moleminer",
+                            "Mole Miner",
+                            "Dig deep. Pump them up until they pop.",
+                            "moleminer-view.fxml",
+                            "Arcade",
+                            "#b9926a"));
 
     private static GameDefinition game(
             String id,

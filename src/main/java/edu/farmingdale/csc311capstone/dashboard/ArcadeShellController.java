@@ -15,12 +15,15 @@ import java.io.*;
 import java.util.*;
 
 public final class ArcadeShellController {
+    private static final Map<String, String> PAGE_ICONS = Map.of(
+            "Home", "home", "Leaderboards", "trophy", "Statistics", "stats",
+            "Profile", "profile", "Settings", "settings");
     @FXML private BorderPane root;
     @FXML private VBox sidebar, navigation;
     @FXML private HBox brand;
     @FXML private ScrollPane scroll;
     @FXML private StackPane pageHost;
-    @FXML private Label pageTitle, pageDescription, breadcrumb;
+    @FXML private Label pageTitle, pageDescription, sidebarMark;
     @FXML private Button accountButton;
     private final Map<String, Button> nav = new LinkedHashMap<>();
     private final Map<String, Parent> pages = new HashMap<>();
@@ -42,27 +45,21 @@ public final class ArcadeShellController {
     @FXML
     private void initialize() {
         root.setUserData(this);
-        Label logo = Ui.label("", "brand-icon");
-        logo.setGraphic(Icons.of("game"));
-        brand.getChildren().setAll(logo, Ui.label("arcade", "brand-name"));
+        Ui.brand(brand);
+        sidebarMark.setGraphic(Icons.of("mascot"));
         String[] names = {"Home", "Leaderboards", "Statistics", "Profile", "Settings"};
-        String[] icons = {"home", "trophy", "stats", "profile", "settings"};
         for (int i = 0; i < names.length; i++) {
             String name = names[i];
             Button b = Ui.button(name, () -> showPage(name), "nav-button");
             b.setId("nav-" + name.toLowerCase(Locale.ROOT));
-            b.setGraphic(Icons.of(icons[i]));
+            b.setGraphic(Icons.of(PAGE_ICONS.get(name)));
             b.setMaxWidth(Double.MAX_VALUE);
             nav.put(name, b);
             navigation.getChildren().add(b);
         }
-        Label avatar = Ui.label("G", "small-avatar");
-        avatar.setMinWidth(Region.USE_PREF_SIZE);
-        accountButton.setGraphic(avatar);
-        accountButton.setWrapText(true);
-        accountButton.setText("Guest player\nExplore the arcade");
+        updateAccount();
         root.widthProperty()
-                .addListener((o, a, b) -> sidebar.setPrefWidth(b.doubleValue() < 1150 ? 190 : 220));
+                .addListener((o, a, b) -> sidebar.setPrefWidth(b.doubleValue() < 1150 ? 168 : 180));
         showPage("Home");
     }
 
@@ -88,16 +85,16 @@ public final class ArcadeShellController {
                         if (key.equals(name)) b.getStyleClass().add("selected");
                         b.setAccessibleText(key.equals(name) ? key + ", current page" : key);
                     });
-            pageTitle.setText(name.equals("Home") ? "Welcome to your arcade" : name);
-            pageDescription.setText(
-                    switch (name) {
-                        case "Home" -> "Pick a classic. Make your next high score.";
-                        case "Leaderboards" -> "A little friendly rivalry. A new score to chase.";
-                        case "Statistics" -> "Every session counts. Here’s your progress.";
-                        case "Profile" -> "Your corner of the arcade.";
-                        default -> "Make yourself at home. Keep your game your way.";
-                    });
-            breadcrumb.setText("ARCADE  /  " + name.toUpperCase(Locale.ROOT));
+            pageTitle.setGraphic(Icons.of(PAGE_ICONS.get(name)));
+            pageTitle.setText(name.equals("Leaderboards") ? "HIGH SCORES" : name.toUpperCase(Locale.ROOT));
+            pageDescription.setText(switch (name) {
+                case "Home" -> data.player().map(p -> "Welcome back, " + p.displayName() + ".")
+                        .orElse("Browse the arcade library.");
+                case "Leaderboards" -> "Rankings by game";
+                case "Statistics" -> "Session history and game records";
+                case "Profile" -> "Player identity and personal scores";
+                default -> "Arcade preferences and account controls";
+            });
             scroll.setVvalue(0);
             pageHost.setOpacity(1);
             if (preferences.animate()) {
@@ -169,17 +166,17 @@ public final class ArcadeShellController {
      */
     public void setData(DashboardData snapshot) {
         data = Objects.requireNonNull(snapshot);
-        ((Label) accountButton.getGraphic()).setText(
-                snapshot.player().map(p -> avatar(p.displayName())).orElse("G"));
-        accountButton.setText(
-                snapshot.player()
-                        .map(p -> p.displayName() + "\n@" + p.username())
-                        .orElse("Guest player\nExplore the arcade"));
+        updateAccount();
         if (active != null) showPage(active);
     }
 
-    static String avatar(String name) {
-        return name.isEmpty() ? "G" : Character.toString(name.codePointAt(0)).toUpperCase(Locale.ROOT);
+    private void updateAccount() {
+        Label avatar = Ui.label("", "small-avatar");
+        avatar.setGraphic(Icons.player(data.player().isEmpty(), 1));
+        accountButton.setGraphic(avatar);
+        accountButton.setText(data.player().map(p -> "Player · " + p.displayName()).orElse("Guest · Sign in"));
+        accountButton.setTooltip(Ui.tooltip(data.player().map(p -> "Open profile for " + p.username())
+                .orElse("Sign in to " + SceneSwitcher.MENU_TITLE)));
     }
 
     public BorderPane root() {

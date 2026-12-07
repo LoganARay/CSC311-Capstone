@@ -1,5 +1,7 @@
 package edu.farmingdale.csc311capstone;
 
+import edu.farmingdale.csc311capstone.Database.HighScores;
+
 import java.nio.file.*;
 import java.nio.channels.FileChannel;
 import java.io.*;
@@ -71,6 +73,34 @@ public final class ArcadeRecords {
                 throw new CompletionException(failure);
             }
         }, WORKER);
+    }
+
+    public record SavedScore(OptionalInt onlineBest) {}
+
+    /** Distinguishes a failed Azure sync from a successful local run save. */
+    public static final class OnlineScoreException extends RuntimeException {
+        private OnlineScoreException(Throwable cause) { super("Online high score could not be saved", cause); }
+    }
+
+    public static CompletableFuture<SavedScore> saveScore(GameResult result) {
+        if (result.player().identity() != GameResult.Identity.VERIFIED || !result.eligibleScore()) {
+            return save(result).thenApply(ignored -> new SavedScore(OptionalInt.empty()));
+        }
+
+        var mode = HighScores.ArcadeMode.forRun(result.gameId(), result.mode());
+        return save(result).thenApplyAsync(ignored -> {
+            // Drain submissions on normal exit using the existing non-daemon records worker.
+            // JDBC runs on the shared high-score worker. Neither operation uses the FX thread.
+            try {
+                return new SavedScore(OptionalInt.of(HighScores.submit(result, mode).join()));
+            } catch (CompletionException failure) {
+                throw new OnlineScoreException(failure.getCause());
+            }
+        }, WORKER);
+    }
+
+    public static boolean onlineSaveFailed(Throwable failure) {
+        return (failure instanceof CompletionException ? failure.getCause() : failure) instanceof OnlineScoreException;
     }
 
     public static CompletableFuture<List<GameResult>> results(GameResult.Player player) {

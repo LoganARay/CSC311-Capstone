@@ -1,12 +1,31 @@
 package edu.farmingdale.csc311capstone.dashboard;
 
+import edu.farmingdale.csc311capstone.SceneSwitcher;
+
 import javafx.geometry.*;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
+import java.util.Locale;
+
 public final class Ui {
+    static final String BRAND = SceneSwitcher.MENU_TITLE.toUpperCase(Locale.ROOT);
+
     private Ui() {}
+
+    static void brand(HBox brand) {
+        ArcadeArt.loadPixelFont();
+        Label logo = label("", "brand-icon");
+        logo.setGraphic(Icons.of("mascot"));
+        brand.getChildren().setAll(logo, label(BRAND, "brand-name"));
+    }
+
+    static Tooltip tooltip(String text) {
+        Tooltip tip = new Tooltip(text);
+        tip.getStyleClass().add("arcade-tooltip");
+        return tip;
+    }
 
     public static Label label(String text, String style) {
         Label l = new Label(text);
@@ -46,7 +65,10 @@ public final class Ui {
     public static VBox stat(String icon, String title, String value, String note) {
         HBox name = new HBox(10, Icons.of(icon), label(title, "secondary"));
         name.setAlignment(Pos.CENTER_LEFT);
-        VBox box = new VBox(10, name, label(value, "stat-value"), label(note, "small,muted"));
+        Label number = new Label(value);
+        number.getStyleClass().add("stat-value");
+        number.setMaxWidth(Double.MAX_VALUE);
+        VBox box = new VBox(7, name, number, label(note, "small,muted"));
         box.getStyleClass().add("stat-card");
         box.setMinWidth(0);
         box.setMaxWidth(Double.MAX_VALUE);

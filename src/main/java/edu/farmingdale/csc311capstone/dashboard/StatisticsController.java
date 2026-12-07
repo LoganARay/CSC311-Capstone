@@ -1,5 +1,8 @@
 package edu.farmingdale.csc311capstone.dashboard;
 
+import edu.farmingdale.csc311capstone.ArcadeRecords;
+import edu.farmingdale.csc311capstone.GameResult;
+import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
 import javafx.scene.chart.*;
@@ -15,6 +18,7 @@ public final class StatisticsController extends PageController {
     @FXML private TilePane summary, details, individualStats;
     @FXML private FlowPane filters, charts, individualFilters;
     @FXML private TableView<DashboardData.Match> history;
+    private long historyRequest;
 
     @FXML
     private void initialize() {
@@ -44,25 +48,24 @@ public final class StatisticsController extends PageController {
         line.setMinHeight(235);
         VBox linePanel =
                 Ui.card(
-                        "Score Progression",
+                        "SCORE HISTORY",
                         new StackPane(
                                 line,
                                 Ui.empty(
                                         "stats",
-                                        "Your progress starts with a session",
-                                        "No score history is connected for this game.")));
+                                        "No score history",
+                                        "Session history is currently unavailable.")));
         Circle ring = new Circle(61, Color.TRANSPARENT);
-        ring.setStroke(Color.web("#343047"));
+        ring.setStroke(Color.web("#515a7a"));
         ring.setStrokeWidth(19);
         StackPane donut = new StackPane(ring, Ui.label("—\nGames", "secondary"));
         donut.setPrefHeight(155);
         VBox category =
                 Ui.card(
-                        "Games by Category",
+                        "PLAYS BY CATEGORY",
                         donut,
                         Ui.label(
-                                "No category history yet. Each session will count once using its"
-                                    + " game’s primary category.",
+                                "No category totals available.",
                                 "small,muted"));
         linePanel.setMinWidth(0);
         category.setMinWidth(0);
@@ -71,7 +74,7 @@ public final class StatisticsController extends PageController {
                 .addListener(
                         (o, a, b) -> {
                             double w = b.doubleValue();
-                            boolean wide = w > 820;
+                            boolean wide = w >= 680;
                             linePanel.setPrefWidth(
                                     wide ? Math.floor((w - 24) * .64) : Math.floor(w));
                             category.setPrefWidth(
@@ -80,17 +83,17 @@ public final class StatisticsController extends PageController {
         details.getChildren()
                 .addAll(
                         Ui.card(
-                                "Most-Played Games",
+                                "MOST-PLAYED GAMES",
                                 Ui.empty(
                                         "game",
-                                        "Find your next favorite",
+                                        "No play counts",
                                         "Play counts and playtime will appear with account"
                                             + " history.")),
                         Ui.card(
-                                "Personal Bests",
+                                "PERSONAL RECORDS",
                                 Ui.empty(
                                         "star",
-                                        "A fresh set of records",
+                                        "No personal records",
                                         "Your best results will stay specific to each game and"
                                             + " mode.")));
         details.widthProperty().addListener((o, a, b) -> Ui.sizeTiles(details, 2, 320));
@@ -121,16 +124,42 @@ public final class StatisticsController extends PageController {
         column("Date", 150, m -> m.playedAt().toString());
         history.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         history.setPlaceholder(
-                Ui.label("No match history connected. Your next chapter is waiting.", "secondary"));
+                Ui.label("No match history available.", "secondary"));
     }
 
     private void column(String title, int width, Function<DashboardData.Match, String> value) {
         TableColumn<DashboardData.Match, String> c = new TableColumn<>(title);
         c.setPrefWidth(width);
+        if (title.equals("Score")) c.getStyleClass().add("score-cell");
         c.setCellValueFactory(r -> new ReadOnlyStringWrapper(value.apply(r.getValue())));
         history.getColumns().add(c);
     }
 
     @Override
-    protected void onShown() {}
+    protected void onShown() {
+        if (shell == null) return;
+        var player = ArcadeRecords.currentPlayer();
+        var snapshot = shell.data();
+        long request = ++historyRequest;
+        history.getItems().setAll(snapshot.historyAvailable() ? snapshot.history() : List.of());
+        history.setPlaceholder(Ui.label("Loading run history on this device…", "secondary"));
+        ArcadeRecords.results(player).whenComplete((runs, failure) -> Platform.runLater(() -> {
+            if (request != historyRequest || !player.sameOwner(ArcadeRecords.currentPlayer())) return;
+            if (failure == null) {
+                // Keep any history supplied by the dashboard separate from the local-only games.
+                var matches = new java.util.ArrayList<>(snapshot.historyAvailable() ? snapshot.history() : List.<DashboardData.Match>of());
+                var supplied = java.util.Set.copyOf(matches);
+                runs.stream().filter(run -> run.gameId().equals("bomberman") || run.gameId().equals("breakout"))
+                        .map(GameResult::toDashboardMatch).filter(match -> !supplied.contains(match)).forEach(matches::add);
+                matches.sort(java.util.Comparator.comparing(DashboardData.Match::playedAt).reversed());
+                history.getItems().setAll(matches);
+            }
+            history.setPlaceholder(Ui.label(failure == null ? "No match history on this device."
+                    : "Local history unavailable.", "secondary"));
+        }));
+    }
+
+    @Override public void onHidden() {
+        historyRequest++;
+    }
 }

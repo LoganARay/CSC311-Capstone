@@ -9,6 +9,6 @@ public final class LoginController extends AuthController {
     private void register() {
         if (isSubmitting()) return;
         clearSecrets();
-        SceneSwitcher.switchTo(root, "dashboard/registration-view.fxml", "Arcade · Create account");
+        SceneSwitcher.switchTo(root, "dashboard/registration-view.fxml", SceneSwitcher.MENU_TITLE + " · Create account");
     }
 }

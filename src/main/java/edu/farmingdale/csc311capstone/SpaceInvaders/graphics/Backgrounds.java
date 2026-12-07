@@ -40,6 +40,38 @@ public final class Backgrounds {
     public static final double RING_BOB = 6;                        // screen pixels the planet drifts up and down
     public static final double RING_BOB_TIME = 10;                  // seconds for one slow trip up and back down
 
+    /** Planet Defense's stars: the blue stage's star layer, how big its pixels are, how bright, and how fast it drifts down. */
+    public static final javafx.scene.image.Image CLASSIC_STARS = loadImage("bg_blue_stars.png");
+    public static final double CLASSIC_STARS_SCALE = 2;
+    public static final double CLASSIC_STARS_ALPHA = 0.6;
+    public static final double CLASSIC_STARS_SPEED = 6;   // screen pixels per second
+
+    /** Planet Defense's night sky: the dark blue-green of Comp-3 Interactive's pack (the inside of SpaceInvaders_Borders.png). */
+    public static final Color CLASSIC_SKY = Color.rgb(0, 43, 64);
+
+    /** Planet Defense's background: the night sky with the blue stage's stars drifting slowly down, repeated to fill the screen. */
+    public static void drawStarField(GraphicsContext g) {
+        double w = g.getCanvas().getWidth();
+        double h = g.getCanvas().getHeight();
+        g.setFill(CLASSIC_SKY);
+        g.fillRect(0, 0, w, h);
+        if (CLASSIC_STARS == null) {
+            return;
+        }
+        double lw = CLASSIC_STARS.getWidth() * CLASSIC_STARS_SCALE;
+        double lh = CLASSIC_STARS.getHeight() * CLASSIC_STARS_SCALE;
+        double offset = (System.nanoTime() / 1e9 * CLASSIC_STARS_SPEED) % lh;
+        g.save();
+        g.setImageSmoothing(false); // keeps pixel art sharp
+        g.setGlobalAlpha(CLASSIC_STARS_ALPHA);
+        for (double y = offset - lh; y < h; y += lh) {
+            for (double x = 0; x < w; x += lw) {
+                g.drawImage(CLASSIC_STARS, x, y, lw, lh);
+            }
+        }
+        g.restore();
+    }
+
     /** A small right-pointing pixel arrow, as tall as one line of option text. */
     /** The main menu's moving background, under the menu text. */
     public static void drawMenuBackground(GraphicsContext g) {
