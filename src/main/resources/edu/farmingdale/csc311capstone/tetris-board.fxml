@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.Label?>
+<AnchorPane fx:id="root" prefHeight="800.0" prefWidth="1200.0" stylesheets="@TetrisGraphics/tetrisStyles.css" xmlns="http://javafx.com/javafx/23.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="edu.farmingdale.csc311capstone.Tetris.TetrisBoard">
+    <children>
+        <Button fx:id="back" styleClass="back-button" prefHeight="50" prefWidth="70" onAction="#backHome"></Button>
+        <Label fx:id="endless" text="Endless" styleClass="leaderboard-title"></Label>
+        <TableView fx:id="main" prefWidth="300" styleClass="leaderboard-table" prefHeight="600"></TableView>
+        <Label fx:id="mara" text="Marathon" styleClass="leaderboard-title"></Label>
+        <TableView fx:id="marathon" styleClass="leaderboard-table" prefWidth="300" prefHeight="600"></TableView>
+        <Label fx:id="bli" text="Blitz" styleClass="leaderboard-title"></Label>
+        <TableView fx:id="blitz" prefWidth="300" styleClass="leaderboard-table" prefHeight="600"></TableView>
+    </children>
+</AnchorPane>

@@ -13,6 +13,7 @@ import javafx.fxml.FXML;
 import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
@@ -25,6 +26,7 @@ import javafx.scene.media.MediaPlayer;
 import javafx.scene.paint.Color;
 import javafx.util.Duration;
 
+import java.io.IOException;
 import java.net.URL;
 import java.sql.SQLException;
 import java.util.*;
@@ -41,13 +43,13 @@ public class TetrisController {
         UPDATE dbo.player
         SET tetris_h6 = ?
         WHERE username = ?
-        AND (tetris_h < ? OR tetris_h IS NULL)
+        AND (tetris_h6 < ? OR tetris_h6 IS NULL)
         """;
     private String sql2 ="""
         UPDATE dbo.player
         SET tetris_hl = ?
         WHERE username = ?
-        AND (tetris_h > ? OR tetris_h IS NULL)
+        AND (tetris_hl > ? OR tetris_hl IS NULL)
         """;
 
     public ImageView gameOver;
@@ -65,7 +67,7 @@ public class TetrisController {
     private TetrisMechanics tm;
     private ArrayList<ImageView> score= new ArrayList<>();
     private int playerScore=0;
-    private int lines=100;
+    private int lines=190;
     private boolean hardDrop = false;
     private MediaPlayer mainMenuTheme;
     private int level=1;
@@ -77,25 +79,27 @@ public class TetrisController {
     private int secondsElapsed = 0;
 
     @FXML
-    public RowConstraints row20;
+    private Button retry;
+    @FXML
+    private RowConstraints row20;
 
     @FXML
-    public AnchorPane badPopUp;
+    private AnchorPane badPopUp;
 
     @FXML
-    public ImageView boardBorder;
+    private ImageView boardBorder;
 
     @FXML
-    public HBox innerRoot;
+    private HBox innerRoot;
 
     @FXML
-    public RowConstraints row21;
+    private RowConstraints row21;
 
     @FXML
-    public RowConstraints row22;
+    private RowConstraints row22;
 
     @FXML
-    public RowConstraints row23;
+    private RowConstraints row23;
 
     @FXML
     private HBox root;
@@ -139,6 +143,7 @@ public class TetrisController {
         }
 
         if(mode==1 || mode==2){//1 = marathon: first to 200 || 2 = blitz: get to 40 fast
+            retry.setVisible(false);
             ImageView digit1 = new ImageView(new Image(TetrisMechanics.class.getResourceAsStream("/edu/farmingdale/csc311capstone/TetrisGraphics/ScoreNumbers/0.png")));
             lineClearDisplay.add(digit1);
             ImageView digit2 = new ImageView(new Image(TetrisMechanics.class.getResourceAsStream("/edu/farmingdale/csc311capstone/TetrisGraphics/ScoreNumbers/0.png")));
@@ -225,16 +230,9 @@ public class TetrisController {
             private double accumulatedTime = 0.0; // Tracks time between snaps
             private double lockDelayAccumulator = 0.0;
             private final double lockDelayTime = 1.0;
-            private final double gridStep = 20.0;    // Number of pixels to snap down each time
 
             @Override
             public void handle(long now) {
-                if(level<19) {
-                    snapInterval = 1.0 - (level * .05);
-                }
-                else{
-                    snapInterval= .1/(level-18);
-                }
                 if (lastUpdate == 0) {
                     lastUpdate = now;
                     return;
@@ -324,7 +322,12 @@ public class TetrisController {
                                     playSound("/edu/farmingdale/csc311capstone/TetrisSoundsEffects/greatLine.wav");
                                 }
                             }
-                            System.out.println(playerScore);
+                            if(level<19) {
+                                snapInterval = 1.0 - (level * .05);
+                            }
+                            else{
+                                snapInterval= .1/(level-18);
+                            }
                             grid= tm.fixGrid(grid, linesCleared);
                             gamespace= tm.fixBoard(gamespace, linesCleared);
                             updateScore();
@@ -340,7 +343,7 @@ public class TetrisController {
                             }
                             else if(mode==2) {
                                 try {
-                                    DatabaseConnect.updateTetrisHighScore((int) timer.getCurrentTime().toSeconds(), sql2);
+                                    DatabaseConnect.updateTetrisHighScore(((int) timer.getCurrentTime().toSeconds()), sql2);
                                 } catch (SQLException e) {
                                     throw new RuntimeException(e);
                                 }
@@ -434,7 +437,7 @@ public class TetrisController {
             }
             if (key.getCode() == KeyCode.DOWN) {
                 at.stop();
-                snapInterval = fastSnapInterval;
+                snapInterval = .15;
                 at.start();
             }
             if (key.getCode() == KeyCode.Z || key.getCode() == KeyCode.R) {
@@ -606,7 +609,7 @@ public class TetrisController {
         gamespace.getChildren().remove(currentBlock[3]);
     }
 
-    public void tryAgain(ActionEvent actionEvent) {
+    public void tryAgain(ActionEvent actionEvent) throws IOException {
         mainMenuTheme.stop();
         SceneSwitcher.switchTo((Node) actionEvent.getSource(), "tetris-view.fxml", "Tetris");
     }
