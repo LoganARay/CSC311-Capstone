@@ -44,6 +44,17 @@ The rest are from [Pixabay](https://pixabay.com) under the Pixabay Content Licen
 | `door-creak.mp3` | Reaching the black market door | DRAGON-STUDIO | 472357 |
 
 
+## TV intro (Snake and Blackjack)
+
+The loading screen both TV games show when they open (`TvIntro/`, played by `TvBootIntro.java`). From [Pixabay](https://pixabay.com) under the Pixabay Content License (free to use, credit not required).
+
+| File in `TvIntro/` | Used for | Pixabay source | Pixabay ID |
+|---|---|---|---|
+| `tv-on.mp3` (only the power-on click, 0.15–1.1 s, faded out) | The TV switching on | freesound_community, "tv television on off" | 6224 |
+| `test-card.mp4` (6 s cut from 0:02, resized to 640×480, sound removed) | The test card | ["Test Picture TV Broadcast Break"](https://pixabay.com/videos/test-picture-tv-broadcast-break-2141/) | 2141 |
+| `glitch.mp3` (first 7 s, faded out) | The sound over the test card | soundreality, "glitch effect 3" | 530928 |
+
+
 ## Blackjack
 
 Played inside the same TV as Snake, so it also uses the TV picture (`SnakeGraphics/tv.png`), the static sound (`SnakeSounds/static.mp3`) and the Press Start 2P font credited above.

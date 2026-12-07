@@ -78,9 +78,15 @@ final class BlackMarket {
     private boolean altarDismissed;       // pressed Esc at the altar: don't ask again until the snake walks away
     private boolean doorDismissed;
     private String message = "";          // e.g. "Not enough apples"
+    private final boolean infiniteApples; // dev mode: everything is free and the apples never run out
 
     BlackMarket(SnakeSave save) {
+        this(save, false);
+    }
+
+    BlackMarket(SnakeSave save, boolean infiniteApples) {
         this.save = save;
+        this.infiniteApples = infiniteApples;
         for (int i = 0; i < 3; i++) {
             body.addLast(new Point(START.x() - i, START.y()));
         }
@@ -203,11 +209,13 @@ final class BlackMarket {
         if (item == null) {
             return BuyResult.NOTHING_SELECTED;
         }
-        if (save.apples < item.price) {
-            message = "Not enough apples";
-            return BuyResult.NOT_ENOUGH_APPLES;
+        if (!infiniteApples) {
+            if (save.apples < item.price) {
+                message = "Not enough apples";
+                return BuyResult.NOT_ENOUGH_APPLES;
+            }
+            save.apples -= item.price;     // dev mode spends nothing, so the real count is kept
         }
-        save.apples -= item.price;
         switch (item) {
             case CLOCK -> save.clockUses = SnakeMechanics.CLOCK_USES;
             case HAMMER -> save.hammerUses = SnakeMechanics.HAMMER_USES;
@@ -251,5 +259,6 @@ final class BlackMarket {
     Point head() { return body.peekFirst(); }
     Direction direction() { return direction; }
     int apples() { return save.apples; }
+    boolean infiniteApples() { return infiniteApples; }
     String message() { return message; }
 }

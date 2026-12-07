@@ -1,9 +1,13 @@
 package edu.farmingdale.csc311capstone.Snake;
 
 import edu.farmingdale.csc311capstone.ArcadeRecords;
+import edu.farmingdale.csc311capstone.CheatTerminal;
+import edu.farmingdale.csc311capstone.CheatTerminal.Arrow;
 import edu.farmingdale.csc311capstone.Database.HighScores;
 import edu.farmingdale.csc311capstone.GameResult;
 import edu.farmingdale.csc311capstone.SceneSwitcher;
+import edu.farmingdale.csc311capstone.TerminalScreen;
+import edu.farmingdale.csc311capstone.TvBootIntro;
 import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Direction;
 import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Mode;
 import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Point;
@@ -200,6 +204,7 @@ public class SnakeController {
                               boolean withSound, boolean locksKeys, Runnable atPeak, Runnable atEnd) { }
 
     private StaticPlan staticPlan;              // the static running right now, or null
+    private TvBootIntro intro;                  // the TV powering on with the test card, when the game opens
     private long staticStartedAt;
     private boolean staticSoundStarted;
     private boolean staticPeakDone;
@@ -232,7 +237,17 @@ public class SnakeController {
     private double buttonHeight;  // size of the menu buttons, in pixels
 
     // ------------------------------------------------------------------ menus
-    private enum Menu { NONE, START, LEVELS, PAUSE }
+    private enum Menu { NONE, START, LEVELS, PAUSE, TERMINAL }
+
+    // dev mode (EXTRA menu): infinite apples in the black market, and every crash goes there.
+    // Stays on until the code is typed again.
+    private static final Arrow[] DEV_CODE = {Arrow.RIGHT, Arrow.RIGHT, Arrow.DOWN, Arrow.RIGHT, Arrow.UP};
+    private static boolean devMode;
+    private CheatTerminal terminal;            // the EXTRA terminal while it's open, else null
+    private boolean cheatedGame;               // dev mode was on for this game: its score isn't saved
+    private MenuItem extraItem;                // EXTRA on the start screen ("Secrets?" shows when it's picked)
+    private Label menuSubtitle;                // the line under a menu's title, or null
+    private String menuSubtitleText;
 
     private Menu menu = Menu.NONE;
     private Menu levelsBackTo = Menu.START;   // where Back on the Levels screen goes
@@ -251,7 +266,9 @@ public class SnakeController {
                 return;
             }
             if (demoIsShowing()) {
-                runDemo(now);
+                if (intro == null || !intro.isRunning()) {
+                    runDemo(now);         // the demo (and its sounds) waits for the intro
+                }
                 lastTick = now;   // the real game waits while the start screen is up
                 draw();
                 return;
@@ -284,7 +301,9 @@ public class SnakeController {
                 HIGH_SCORES.merge(game.mode(), game.score(), Math::max);
                 if (submittedGame != game) {
                     submittedGame = game;
-                    submitHighScore(game.mode(), game.score());
+                    if (!cheatedGame && !devMode) {
+                        submitHighScore(game.mode(), game.score());   // dev mode games don't count
+                    }
                 }
             }
             draw();
@@ -304,7 +323,20 @@ public class SnakeController {
         layoutTv();
         game.keepClear(hudSquares(mode));   // now that the board's size on screen is known
         showStartScreen();
+        playIntro();
         loop.start();
+    }
+
+    /**
+     * The TV powers on and shows the test card, then static clears to the start screen.
+     * It sits under the TV frame and CRT glass, over the board; the menu waits until it's gone.
+     */
+    private void playIntro() {
+        menuBox.setVisible(false);
+        intro = TvBootIntro.play(tvPane, tvPane.getChildren().indexOf(tvImage),
+                screenGlass.getX(), screenGlass.getY(), screenGlass.getWidth(), screenGlass.getHeight(),
+                atPeak -> startStatic(System.nanoTime(), new StaticPlan(0, 300, 500, 700, true, true, atPeak, null)),
+                () -> menuBox.setVisible(menu != Menu.NONE));
     }
 
     private void attachTo(Scene scene) {
@@ -313,6 +345,7 @@ public class SnakeController {
         // Stop the loop when the player goes back to the main menu.
         scene.windowProperty().addListener((obs, oldWin, win) -> {
             if (win == null) {
+                intro.stop();
                 loop.stop();
                 sounds.stopAll();
             }
@@ -382,7 +415,8 @@ public class SnakeController {
 
     /** The demo plays on the start screen and on the Levels screen opened from it. */
     private boolean demoIsShowing() {
-        return menu == Menu.START || (menu == Menu.LEVELS && levelsBackTo == Menu.START);
+        return menu == Menu.START || menu == Menu.TERMINAL
+                || (menu == Menu.LEVELS && levelsBackTo == Menu.START);
     }
 
     /** Moves the demo snake along, and starts a new demo when it crashes or runs too long. */
@@ -489,7 +523,7 @@ public class SnakeController {
      */
     private void startCrashSequence(long now) {
         sounds.playCrash();
-        if (save.rollForMarket(random)) {
+        if (devMode || save.rollForMarket(random)) {   // dev mode: straight to the secret room
             startStatic(now, new StaticPlan(STATIC_DELAY_MS, STATIC_FADE_IN_MS, SECRET_HOLD_MS,
                     STATIC_FADE_OUT_MS, true, true, () -> {
                         resetSecretChance();         // the chance starts over at 0
@@ -652,7 +686,7 @@ public class SnakeController {
     /** Switches the TV to the black market (called at the peak of the static). */
     private void enterMarket() {
         view = View.MARKET;
-        market = new BlackMarket(save);
+        market = new BlackMarket(save, devMode);
         screenGlass.setFill(Color.BLACK);            // no grass in here: just black
         sounds.startMarketMusic();                   // loops until the player leaves
         marketLastTick = 0;
@@ -803,6 +837,7 @@ public class SnakeController {
         cancelCrashSequence();
         resetSecretChance();   // only hearts from this game count toward the black market
         game = newGameFor(mode);
+        cheatedGame = devMode;
         lastTick = 0;
         if (cell > 0) {
             draw();
@@ -869,8 +904,18 @@ public class SnakeController {
     }
 
     private void onKey(KeyEvent e) {
+        if (intro != null && intro.isRunning()) {
+            intro.skip();              // any key skips the test card
+            e.consume();
+            return;
+        }
         if (staticPlan != null && staticPlan.locksKeys()) {
             e.consume();               // switching screens: wait for the static
+            return;
+        }
+        if (menu == Menu.TERMINAL) {
+            onTerminalKey(e.getCode());
+            e.consume();
             return;
         }
         if (view == View.MARKET) {
@@ -930,8 +975,46 @@ public class SnakeController {
             startNewGame();
         }));
         list.add(item("Levels", () -> showLevels(Menu.START)));
+        extraItem = item("Extra", this::openTerminal);
+        list.add(extraItem);
         list.add(quitItem(this::quitToMainMenu));
         openMenu(Menu.START, "SNAKE", "Level: " + mode.displayName(), list, 0);
+    }
+
+    // ------------------------------------------------------------------ EXTRA: the cheat terminal
+
+    /** EXTRA: a terminal pops up over the board for typing a cheat code with the arrow keys. */
+    private void openTerminal() {
+        menu = Menu.TERMINAL;
+        menuBox.setVisible(false);
+        terminal = new CheatTerminal(devMode, "INFINITE APPLES AND INSTANT SECRET ROOM", "DEV MODE OFF", DEV_CODE);
+    }
+
+    /** Esc: back to the start screen, with EXTRA still picked. */
+    private void closeTerminal() {
+        terminal = null;
+        showStartScreen();
+        select(items.indexOf(extraItem));
+    }
+
+    private void onTerminalKey(KeyCode k) {
+        Arrow arrow = switch (k) {
+            case UP -> Arrow.UP;
+            case RIGHT -> Arrow.RIGHT;
+            case DOWN -> Arrow.DOWN;
+            case LEFT -> Arrow.LEFT;
+            default -> null;
+        };
+        if (arrow != null) {
+            CheatTerminal.Result result = terminal.press(arrow);
+            if (result == CheatTerminal.Result.TURNED_ON || result == CheatTerminal.Result.TURNED_OFF) {
+                devMode = terminal.isOn();
+            }
+        } else if (k == KeyCode.BACK_SPACE) {
+            terminal.erase();
+        } else if (k == KeyCode.ESCAPE) {
+            closeTerminal();
+        }
     }
 
     /** Every level, plus Back. The current level is shown in gold and starts out highlighted. */
@@ -1008,8 +1091,11 @@ public class SnakeController {
 
         List<Node> children = new ArrayList<>();
         children.add(menuLabel(title, cell * 2, TITLE));
+        menuSubtitle = null;
+        menuSubtitleText = subtitle;
         if (subtitle != null) {
-            children.add(menuLabel(subtitle, cell * 0.5, SOFT_TEXT));
+            menuSubtitle = menuLabel(subtitle, cell * 0.5, SOFT_TEXT);
+            children.add(menuSubtitle);
         }
         // Every button on a screen gets the same text size: the size that fits the longest label.
         double textSize = Double.MAX_VALUE;
@@ -1043,6 +1129,10 @@ public class SnakeController {
         selected = Math.floorMod(index, items.size());
         for (int i = 0; i < items.size(); i++) {
             items.get(i).setHighlighted(i == selected);
+        }
+        if (menuSubtitle != null) {
+            boolean extra = menu == Menu.START && items.get(selected) == extraItem;
+            menuSubtitle.setText(extra ? "Secrets?" : menuSubtitleText);
         }
     }
 
@@ -1198,6 +1288,10 @@ public class SnakeController {
             }
         }
         drawOverlay(g);
+        if (terminal != null) {
+            TerminalScreen.draw(g, terminal, canvas.getWidth(), canvas.getHeight(),
+                    pixelFont(cell * 0.5), System.nanoTime());
+        }
     }
 
     /**
@@ -1457,7 +1551,8 @@ public class SnakeController {
         g.drawImage(APPLE, pad, pad, cell, cell);
         g.setFont(pixelFont(cell * 0.6));
         g.setTextAlign(TextAlignment.LEFT);
-        shadowText(g, "x " + market.apples(), pad + cell * 1.2, pad + cell * 0.8, Color.WHITE);
+        String count = market.infiniteApples() ? "INFINITE" : String.valueOf(market.apples());
+        shadowText(g, "x " + count, pad + cell * 1.2, pad + cell * 0.8, Color.WHITE);
     }
 
     /** A dark box at the bottom of the screen with a title, some lines, and an optional message. */
@@ -1515,6 +1610,11 @@ public class SnakeController {
             g.setTextAlign(TextAlignment.LEFT);
             g.setFont(pixelFont(cell * 0.45));
             shadowText(g, info, pad, pad + cell * 0.7, lowTime ? Color.web("#ff6b6b") : Color.WHITE);
+        }
+        if (devMode) {
+            g.setTextAlign(TextAlignment.LEFT);
+            g.setFont(pixelFont(cell * 0.45));
+            shadowText(g, "DEV MODE", pad, pad + cell * (info != null ? 1.6 : 0.7), Color.web("#ff6b6b"));
         }
     }
 

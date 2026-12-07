@@ -48,6 +48,7 @@ public final class BlackJackMechanics {
     private int losses;
     private int pushes;
     private int peakChips;
+    private boolean devMode;   // every deal is a blackjack for the player (the EXTRA menu's cheat code)
 
     public BlackJackMechanics(Mode mode) {
         this(mode, new Deck(DECKS_IN_SHOE, new Random()));
@@ -87,10 +88,14 @@ public final class BlackJackMechanics {
         currentBet = bet;
         chips -= bet;
 
-        playerHand.add(deck.draw());
-        dealerHand.add(deck.draw());
-        playerHand.add(deck.draw());
-        dealerHand.add(deck.draw());
+        if (devMode) {
+            dealRigged();
+        } else {
+            playerHand.add(deck.draw());
+            dealerHand.add(deck.draw());
+            playerHand.add(deck.draw());
+            dealerHand.add(deck.draw());
+        }
 
         state = State.PLAYER_TURN;
         message = "Hit or stand?";
@@ -266,6 +271,28 @@ public final class BlackJackMechanics {
 
     public boolean isGameFinished() {
         return state == State.GAME_OVER || state == State.WON;
+    }
+
+    /** Dev mode: the player is dealt 21 (a blackjack) every hand, and the dealer never is. */
+    public void setDevMode(boolean on) { devMode = on; }
+    public boolean devMode() { return devMode; }
+
+    /** Ace + King for the player; two dealer cards from the shoe that aren't a blackjack. */
+    private void dealRigged() {
+        playerHand.add(new Card(Card.Rank.ACE, Card.Suit.SPADES));
+        dealerHand.add(deck.draw());
+        playerHand.add(new Card(Card.Rank.KING, Card.Suit.HEARTS));
+        dealerHand.add(deck.draw());
+        for (int tries = 0; dealerHand.isBlackjack() && tries < 20; tries++) {
+            dealerHand.clear();
+            dealerHand.add(deck.draw());
+            dealerHand.add(deck.draw());
+        }
+        if (dealerHand.isBlackjack()) {          // a shoe stacked against us (only in tests)
+            dealerHand.clear();
+            dealerHand.add(new Card(Card.Rank.TEN, Card.Suit.CLUBS));
+            dealerHand.add(new Card(Card.Rank.SEVEN, Card.Suit.DIAMONDS));
+        }
     }
 
     public Mode mode() { return mode; }
