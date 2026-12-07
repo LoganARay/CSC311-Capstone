@@ -1,5 +1,6 @@
 package edu.farmingdale.csc311capstone.dashboard;
 
+import edu.farmingdale.csc311capstone.ArcadeRecords;
 import edu.farmingdale.csc311capstone.Database.HighScores.ArcadeMode;
 import edu.farmingdale.csc311capstone.GameResult;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -11,12 +12,20 @@ import javafx.scene.layout.*;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 public final class StatisticsController extends PageController {
+    private static final int CHART_POINTS = 30;
+    private static final DateTimeFormatter CHART_DATE = DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.US);
+    private GameResult.Player selectionOwner;
+    private boolean pickedDefaultGame;
     @FXML private TilePane summary, details, individualStats;
     @FXML private FlowPane filters, charts, individualFilters;
     @FXML private TableView<DashboardData.Match> history;
@@ -32,7 +41,7 @@ public final class StatisticsController extends PageController {
     private PieChart distribution;
     private BarChart<String, Number> frequency;
     private Label trendStatus, distributionStatus;
-    private VBox mostPlayed, personalRecords;
+    private VBox mostPlayed, personalRecords, categoryList;
 
     @FXML
     private void initialize() {
@@ -67,7 +76,8 @@ public final class StatisticsController extends PageController {
         distribution.setLabelsVisible(false);
         distribution.setPrefHeight(200);
         distributionStatus = Ui.label("", "small,muted");
-        VBox category = Ui.card("PLAYS BY GAME", distribution, distributionStatus);
+        categoryList = new VBox(6);
+        VBox category = Ui.card("PLAYS BY CATEGORY", distribution, categoryList, distributionStatus);
         linePanel.setMinWidth(0);
         category.setMinWidth(0);
         charts.getChildren().addAll(linePanel, category);
@@ -107,7 +117,7 @@ public final class StatisticsController extends PageController {
 
         column("Game", 125, m -> GameCatalog.byId(m.gameId()).title());
         column("Mode", 120, m -> DashboardActivity.modeLabel(m.gameId(), m.mode()));
-        column("Score", 90, m -> DisplayFormats.number(m.score()));
+        column("Score", 90, m -> DisplayFormats.recordValue(m.gameId(), m.mode(), m.score()));
         column("Outcome", 105, m -> DisplayFormats.outcome(m.outcome()));
         column("Reached", 85, m -> m.highestLevel() > 0 && tracksProgress(m.gameId()) ? Integer.toString(m.highestLevel()) : "—");
         column("Duration", 90, m -> DisplayFormats.preciseDuration(m.duration()));
@@ -132,12 +142,29 @@ public final class StatisticsController extends PageController {
         history.getColumns().add(column);
     }
 
-    @Override protected void onShown() { loadActivity(); }
+    @Override
+    protected void onShown() {
+        var player = ArcadeRecords.currentPlayer();
+        if (selectionOwner != player) {
+            selectionOwner = player;
+            pickedDefaultGame = false;
+        }
+        loadActivity();
+    }
 
     @Override
     protected void showHistory(List<GameResult> runs, String status) {
         this.runs = runs;
         historyStatus = status;
+        if (!pickedDefaultGame && !runs.isEmpty()) {
+            pickedDefaultGame = true;
+            var latest = runs.getFirst();
+            var latestGame = GameCatalog.byId(latest.gameId());
+            game.setValue(latestGame);
+            individual.setValue(latestGame);
+            selectRunMode(mode, latest);
+            selectRunMode(individualMode, latest);
+        }
         render();
     }
 
@@ -146,6 +173,11 @@ public final class StatisticsController extends PageController {
         this.records = records;
         recordStatus = status;
         render();
+    }
+
+    private static void selectRunMode(ComboBox<ArcadeMode> modes, GameResult run) {
+        modes.getItems().stream().filter(mode -> mode.mode().equals(run.mode()))
+                .findFirst().ifPresent(modes::setValue);
     }
 
     static List<GameResult> filter(List<GameResult> runs, ArcadeMode mode, Instant since) {
@@ -174,21 +206,38 @@ public final class StatisticsController extends PageController {
                         available ? byGame.size() + " different games" : historyStatus),
                 Ui.stat("clock", "Time played", available ? DisplayFormats.preciseDuration(DashboardActivity.playtime(inPeriod)) : "—",
                         available ? daysPlayed + " active days" : historyStatus),
-                Ui.stat("star", "Most-played game", DashboardActivity.mostPlayed(inPeriod), "Selected date range"),
+                Ui.stat("star", "Personal bests", records.isEmpty() ? "—" : DisplayFormats.number(
+                        records.values().stream().filter(value -> value > 0).count()), "All time"),
                 Ui.stat("trophy", "Wins / losses", available ? winsAndLosses(inPeriod) : "—", "Decided matches"));
         Ui.sizeStats(summary, 180);
 
-        Map<LocalDate, Long> dailyBest = new TreeMap<>();
-        for (var run : trendRuns) dailyBest.merge(run.completedAt().atZone(zone).toLocalDate(), run.finalScore(), Math::max);
+        var selectedMode = mode.getValue();
+        boolean timed = selectedMode != null && selectedMode.lowerIsBetter();
+        ((NumberAxis) trend.getYAxis()).setLabel(timed ? "Time (seconds)" : "Score");
+        var shown = trendRuns.stream()
+                .filter(run -> !timed || run.outcome() == GameResult.Outcome.VICTORY)
+                .limit(CHART_POINTS).sorted(Comparator.comparing(GameResult::completedAt)).toList();
         XYChart.Series<String, Number> series = new XYChart.Series<>();
-        dailyBest.forEach((date, best) -> series.getData().add(new XYChart.Data<>(date.toString(), best)));
+        Map<String, Integer> labelCounts = new java.util.HashMap<>();
+        for (var run : shown) {
+            String date = CHART_DATE.format(run.completedAt().atZone(zone));
+            int count = labelCounts.merge(date, 1, Integer::sum);
+            series.getData().add(new XYChart.Data<>(count == 1 ? date : date + " (" + count + ")", run.finalScore()));
+        }
         trend.getData().clear();
-        if (!dailyBest.isEmpty()) trend.getData().add(series);
-        trendStatus.setText(dailyBest.isEmpty() ? (available ? "No scores for this mode and date range." : historyStatus)
-                : "Best score per day · " + mode.getValue());
-        distribution.getData().setAll(byGame.entrySet().stream()
+        if (!shown.isEmpty()) trend.getData().add(series);
+        trendStatus.setText(shown.isEmpty() ? (available ? "No scores for this mode and date range." : historyStatus)
+                : "Most recent " + shown.size() + (shown.size() == 1 ? " run · " : " runs · ") + selectedMode);
+
+        var categories = inPeriod.stream().collect(Collectors.groupingBy(
+                run -> GameCatalog.byId(run.gameId()).category(), TreeMap::new, Collectors.counting()));
+        distribution.getData().setAll(categories.entrySet().stream()
                 .map(entry -> new PieChart.Data(entry.getKey() + " · " + entry.getValue(), entry.getValue())).toList());
-        distributionStatus.setText(byGame.isEmpty() ? (available ? "No sessions in this date range." : historyStatus)
+        categoryList.getChildren().setAll(categories.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+                .map(entry -> Ui.label(entry.getKey() + " · " + DisplayFormats.number(entry.getValue()), "secondary"))
+                .toList());
+        distributionStatus.setText(categories.isEmpty() ? (available ? "No sessions in this date range." : historyStatus)
                 : inPeriod.size() + " completed runs across " + daysPlayed + " active days");
 
         Map<LocalDate, Long> dailyPlays = new TreeMap<>();
@@ -200,28 +249,36 @@ public final class StatisticsController extends PageController {
         frequency.setVisible(!dailyPlays.isEmpty());
         frequency.setManaged(frequency.isVisible());
         mostPlayed.getChildren().remove(2, mostPlayed.getChildren().size());
-        byGame.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed())
-                .forEach(entry -> mostPlayed.getChildren().add(Ui.label(entry.getKey() + " · " + entry.getValue(), "secondary")));
+        var playtimeByGame = inPeriod.stream().collect(Collectors.groupingBy(GameResult::gameName,
+                Collectors.mapping(GameResult::duration, Collectors.reducing(java.time.Duration.ZERO, java.time.Duration::plus))));
+        byGame.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(5)
+                .forEach(entry -> mostPlayed.getChildren().add(Ui.label(entry.getKey() + " · " + entry.getValue()
+                        + " · " + DisplayFormats.preciseDuration(playtimeByGame.get(entry.getKey())), "secondary")));
         if (byGame.isEmpty()) mostPlayed.getChildren().add(Ui.label(available ? "No sessions yet." : historyStatus, "small,muted"));
 
         personalRecords.getChildren().remove(1, personalRecords.getChildren().size());
         Integer best = mode.getValue() == null ? null : records.get(mode.getValue());
         personalRecords.getChildren().add(Ui.label(best != null && best > 0
-                ? mode.getValue() + " · " + DisplayFormats.number(best) : recordStatus, "secondary"));
+                ? mode.getValue() + " · " + DisplayFormats.recordValue(mode.getValue(), best) : recordStatus, "secondary"));
         var progression = trendRuns.stream().mapToInt(GameResult::completedLevels).max();
         if (progression.isPresent() && tracksProgress(mode.getValue().gameId())) {
             personalRecords.getChildren().add(Ui.label("Most stages or rounds completed · " + progression.getAsInt(), "small,muted"));
         }
 
         Integer individualBest = individualMode.getValue() == null ? null : records.get(individualMode.getValue());
-        var average = individualRuns.stream().mapToLong(GameResult::finalScore).average();
+        boolean individualTimed = individualMode.getValue() != null && individualMode.getValue().lowerIsBetter();
+        var average = individualRuns.stream()
+                .filter(run -> !individualTimed || run.outcome() == GameResult.Outcome.VICTORY)
+                .mapToLong(GameResult::finalScore).average();
         var reached = individualRuns.stream().mapToInt(GameResult::highestLevel).max();
         var fastest = individualRuns.stream().filter(GameResult::eligibleCompletionTime).map(GameResult::duration)
                 .min(java.time.Duration::compareTo);
         individualStats.getChildren().setAll(
                 Ui.stat("game", "Completed runs", available ? DisplayFormats.number(individualRuns.size()) : "—", "Mode and date range"),
-                Ui.stat("star", "Personal best", individualBest != null && individualBest > 0 ? DisplayFormats.number(individualBest) : "—", "All time"),
-                Ui.stat("stats", "Average score", average.isPresent() ? DisplayFormats.number(Math.round(average.getAsDouble())) : "—", "Mode and date range"),
+                Ui.stat("star", "Personal best", individualBest != null && individualBest > 0 ? DisplayFormats.recordValue(individualMode.getValue(), individualBest) : "—", "All time"),
+                Ui.stat("stats", individualTimed ? "Average time" : "Average score", average.isPresent()
+                        ? DisplayFormats.recordValue(individualMode.getValue(), Math.round(average.getAsDouble())) : "—",
+                        "Mode and date range"),
                 Ui.stat("clock", "Time played", available ? DisplayFormats.preciseDuration(DashboardActivity.playtime(individualRuns)) : "—", "Mode and date range"),
                 Ui.stat("game", "Highest level or round", reached.isPresent() && tracksProgress(individualMode.getValue().gameId())
                         ? Integer.toString(reached.getAsInt()) : "—", "Mode and date range"),

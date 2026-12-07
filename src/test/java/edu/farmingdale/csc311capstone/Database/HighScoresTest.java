@@ -27,6 +27,8 @@ class HighScoresTest {
                 new String[]{"pacman", "HARD", "pac_hh"},
                 new String[]{"pacman", "GHOST_CHALLENGE", "pac_hgc"},
                 new String[]{"tetris", "STANDARD", "tetris_h"},
+                new String[]{"tetris", "MARATHON", "tetris_h6"},
+                new String[]{"tetris", "BLITZ", "tetris_hl"},
                 new String[]{"snake", "CLASSIC", "snake_hc"},
                 new String[]{"snake", "WRAP_AROUND", "snake_hwa"},
                 new String[]{"snake", "SPEED_RUSH", "snake_hsr"},

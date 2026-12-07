@@ -300,6 +300,28 @@ public final class DashboardSceneProbe {
                             ((TextField) dashboard.lookup("#search")).clear();
                         });
             }
+            steps.add(() -> {
+                for (String mode : List.of("baseTetris", "marathon", "blitz")) {
+                    shell.launch(GameCatalog.byId("tetris"));
+                    Parent menu = stage.getScene().getRoot();
+                    menu.applyCss();
+                    ((Button) menu.lookup("#" + mode)).fire();
+                    Parent board = stage.getScene().getRoot();
+                    board.applyCss();
+                    Label record = (Label) board.lookup("#personalBest");
+                    String prefix = mode.equals("blitz") ? "Best time" : "Personal best";
+                    check(record != null && record.getText().startsWith(prefix),
+                            "Tetris " + mode + " launches with its records");
+                    ((Button) board.lookup("#retry")).fire();
+                    board = stage.getScene().getRoot();
+                    board.applyCss();
+                    check(((Label) board.lookup("#personalBest")).getText().startsWith(prefix),
+                            "Tetris " + mode + " retry retains its records");
+                    ((Button) board.lookup("#main")).fire();
+                    ((Button) stage.getScene().getRoot().lookup("#mainMenu")).fire();
+                    check(stage.getScene().getRoot() == dashboard, "Return to arcade after Tetris " + mode);
+                }
+            });
             steps.add(
                     () -> {
                         shell.showPage("Home");

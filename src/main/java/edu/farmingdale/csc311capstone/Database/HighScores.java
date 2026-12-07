@@ -31,6 +31,8 @@ public final class HighScores {
         PAC_HARD("pacman", "HARD", "Hard Mode", "pac_hh"),
         PAC_GHOST_CHALLENGE("pacman", "GHOST_CHALLENGE", "Ghost Challenge", "pac_hgc"),
         TETRIS_STANDARD("tetris", "STANDARD", "Base Tetris", "tetris_h"),
+        TETRIS_MARATHON("tetris", "MARATHON", "Marathon", "tetris_h6"),
+        TETRIS_BLITZ("tetris", "BLITZ", "Blitz", "tetris_hl"),
         SNAKE_CLASSIC("snake", "CLASSIC", "Classic", "snake_hc"),
         SNAKE_WRAP("snake", "WRAP_AROUND", "Wrap Around", "snake_hwa"),
         SNAKE_RUSH("snake", "SPEED_RUSH", "Speed Rush", "snake_hsr"),
@@ -59,6 +61,9 @@ public final class HighScores {
             this.label = label;
             this.column = column;
         }
+
+        public boolean lowerIsBetter() { return this == TETRIS_BLITZ; }
+        public boolean requiresVictory() { return this == TETRIS_BLITZ || this == TETRIS_MARATHON; }
 
         public String gameId() { return gameId; }
         public String mode() { return mode; }
@@ -125,7 +130,7 @@ public final class HighScores {
     }
 
     public static CompletableFuture<Map<ArcadeMode, Integer>> personalRecords(GameResult.Player player) {
-        return ArcadeApi.get("/high-scores", player, new TypeReference<>() {});
+        return ArcadeApi.get("/high-scores?expandedModes=true", player, new TypeReference<>() {});
     }
 
     public static CompletableFuture<Standing> standing(GameResult.Player player, ArcadeMode mode) {
@@ -133,7 +138,7 @@ public final class HighScores {
     }
 
     public static CompletableFuture<List<GameResult>> history(GameResult.Player player) {
-        return ArcadeApi.get("/statistics", player, new TypeReference<Statistics>() {})
+        return ArcadeApi.get("/statistics?expandedModes=true", player, new TypeReference<Statistics>() {})
                 .thenApply(response -> response.history().stream().map(run -> run.resultFor(player)).toList());
     }
 

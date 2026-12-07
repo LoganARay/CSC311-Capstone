@@ -5,8 +5,10 @@ import edu.farmingdale.csc311capstone.ArcadeRecords;
 import edu.farmingdale.csc311capstone.ArcadeRun;
 import edu.farmingdale.csc311capstone.Database.HighScores;
 import edu.farmingdale.csc311capstone.GameResult;
-import javafx.application.Platform;
 import javafx.animation.AnimationTimer;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -22,12 +24,15 @@ import javafx.scene.layout.*;
 import javafx.scene.media.AudioClip;
 import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
+import javafx.scene.paint.Color;
+import javafx.util.Duration;
 
 import java.net.URL;
 import java.util.*;
 
 
 public class TetrisController {
+    public ImageView gameOver;
     private AnimationTimer at;
     private ImageView[] currentBlock;
     public static boolean[][] grid;
@@ -42,13 +47,17 @@ public class TetrisController {
     private TetrisMechanics tm;
     private ArrayList<ImageView> score= new ArrayList<>();
     private int playerScore=0;
-    private int lines=0;
+    private int lines;
     private boolean hardDrop = false;
     private MediaPlayer mainMenuTheme;
-    private int level=0;
+    private int level=1;
     private boolean t_spin;
     private ArcadeRun run;
     @FXML private Label personalBest;
+    private final ArrayList<ImageView> lineClearDisplay = new ArrayList<>();
+    private HighScores.ArcadeMode mode = HighScores.ArcadeMode.TETRIS_STANDARD;
+    private Label timerLabel=new Label();
+    private Timeline timer;
 
     @FXML
     public RowConstraints row20;
@@ -89,22 +98,17 @@ public class TetrisController {
     @FXML
     public ImageView next1;
 
+    public void setGameMode(HighScores.ArcadeMode mode) {
+        this.mode = mode;
+    }
+
     @FXML
     private void initialize(){
-        playSound("edu/farmingdale/csc311capstone/TetrisBackgroundMusic/mainMenuTheme.mp3");
-        URL maintheme = getClass().getResource("/edu/farmingdale/csc311capstone/TetrisBackgroundMusic/inGameTheme.mp3");
-        if (maintheme != null) {
-            Media media = new Media(maintheme.toExternalForm());
-            mainMenuTheme = new MediaPlayer(media);
-            mainMenuTheme.setCycleCount(MediaPlayer.INDEFINITE);
-            mainMenuTheme.play();
-        }
-
         holdPiece.setVisible(false);
         badPopUp.setTranslateX(-620.0);
         badPopUp.setTranslateY(150.0);
         badPopUp.setVisible(false);
-
+        tm= new TetrisMechanics();
         for(int i=0; i<8; i++){
             ImageView newImage = new ImageView(new Image(TetrisMechanics.class.getResourceAsStream("/edu/farmingdale/csc311capstone/TetrisGraphics/ScoreNumbers/0.png")));
             score.add(newImage);
@@ -116,7 +120,69 @@ public class TetrisController {
             newImage.setTranslateX(-825 + x);
             innerRoot.getChildren().add(newImage);
         }
-        tm= new TetrisMechanics();
+
+        if (mode.requiresVictory()) {
+            ImageView digit1 = new ImageView(new Image(TetrisMechanics.class.getResourceAsStream("/edu/farmingdale/csc311capstone/TetrisGraphics/ScoreNumbers/0.png")));
+            lineClearDisplay.add(digit1);
+            ImageView digit2 = new ImageView(new Image(TetrisMechanics.class.getResourceAsStream("/edu/farmingdale/csc311capstone/TetrisGraphics/ScoreNumbers/0.png")));
+            lineClearDisplay.add(digit2);
+            ImageView digit3 = new ImageView(new Image(TetrisMechanics.class.getResourceAsStream("/edu/farmingdale/csc311capstone/TetrisGraphics/ScoreNumbers/0.png")));
+            lineClearDisplay.add(digit3);
+            digit1.setScaleX(.5); digit2.setScaleX(.5); digit3.setScaleX(.5);
+            digit1.setScaleY(.5); digit2.setScaleY(.5); digit3.setScaleY(.5);
+            digit1.setScaleZ(.5); digit2.setScaleZ(.5); digit3.setScaleZ(.5);
+            digit1.setManaged(false); digit2.setManaged(false); digit3.setManaged(false);
+            digit3.setTranslateX(-200); digit2.setTranslateX(-225); digit1.setTranslateX(-250);
+            digit1.setTranslateY(50); digit2.setTranslateY(50); digit3.setTranslateY(50);
+            innerRoot.getChildren().add(digit1);
+            innerRoot.getChildren().add(digit2);
+            innerRoot.getChildren().add(digit3);
+            if (mode == HighScores.ArcadeMode.TETRIS_MARATHON) {
+                ImageView prompt = new ImageView(new Image(TetrisMechanics.class.getResourceAsStream("/edu/farmingdale/csc311capstone/TetrisGraphics/MenuButtons/200.png")));
+                prompt.setManaged(false);
+                innerRoot.getChildren().add(prompt);
+                prompt.setScaleX(.5);
+                prompt.setScaleY(.5);
+                prompt.setScaleZ(.5);
+                prompt.setTranslateX(-560);
+            }else{
+                ImageView prompt = new ImageView(new Image(TetrisMechanics.class.getResourceAsStream("/edu/farmingdale/csc311capstone/TetrisGraphics/MenuButtons/40.png")));
+                prompt.setManaged(false);
+                innerRoot.getChildren().add(prompt);
+                prompt.setScaleX(.5);
+                prompt.setScaleY(.5);
+                prompt.setScaleZ(.5);
+                prompt.setTranslateX(-500);
+                prompt.setTranslateY(-60);
+                for(int i=0; i<8; i++){
+                    score.get(i).setVisible(false);
+                }
+                timerLabel.setManaged(false);
+                timerLabel.setVisible(true);
+                timerLabel.setText("00:00");
+                innerRoot.getChildren().add(timerLabel);
+                timerLabel.getStyleClass().add("timer-label");
+                Platform.runLater(() -> {
+                    if (root.getScene() == null || badPopUp.isVisible()) return;
+                    timerLabel.applyCss();
+                    timerLabel.resize(150, 40);
+                    timerLabel.setTranslateX(20);
+                    timerLabel.setTranslateY(430);
+                    timerLabel.setLayoutX(50);
+                    timerLabel.setLayoutY(50);
+                    timerLabel.toFront();
+                    startTimer();
+                });
+            }
+        }
+        playSound("edu/farmingdale/csc311capstone/TetrisBackgroundMusic/mainMenuTheme.mp3");
+        URL maintheme = getClass().getResource("/edu/farmingdale/csc311capstone/TetrisBackgroundMusic/inGameTheme.mp3");
+        if (maintheme != null) {
+            Media media = new Media(maintheme.toExternalForm());
+            mainMenuTheme = new MediaPlayer(media);
+            mainMenuTheme.setCycleCount(MediaPlayer.INDEFINITE);
+            mainMenuTheme.play();
+        }
         next3Blocks.add(tm.getBlock());
         int midwayBlockHolding=tm.getBlock();
         next3Blocks.add(midwayBlockHolding);
@@ -135,7 +201,7 @@ public class TetrisController {
         int[] triple_z_setUp= {5,23,4,21,6,23,6,22,6,21,3,23,3,22,3,21,3,20};
         int[] tspinSetUp={4,19,4,18,4,17,4,16,4,15,5,15,6,19,6,17,7,19,7,18,7,17,8,19,8,18,8,17,8,16,8,15,8,14,5,14};
         int[] tspinSetUpL={4,23,4,21,5,19,6,23,6,22,6,21,7,23,7,22,7,21,8,23,8,22,8,21,8,20,8,19,8,18,5,18,0,23,0,22,0,21,1,23,1,22,1,21,2,23,2,22,2,21,3,23,3,22,3,21};
-        demoHelper(tspinSetUpL);
+        //demoHelper(tspinSetUpL);
 
         baseSnapInterval=snapInterval;
         at= new AnimationTimer() {
@@ -147,6 +213,12 @@ public class TetrisController {
 
             @Override
             public void handle(long now) {
+                if(level<19) {
+                    snapInterval = 1.0 - (level * .05);
+                }
+                else{
+                    snapInterval= .1/(level-18);
+                }
                 if (lastUpdate == 0) {
                     lastUpdate = now;
                     return;
@@ -184,11 +256,15 @@ public class TetrisController {
 
                         tm.setCollision(pieceCords);
                         List<Integer> linesCleared= tm.linesCleared(grid);
+                        boolean end=false;
                         if(!linesCleared.isEmpty()){
                             lines=lines+linesCleared.size();
+                            if (mode.requiresVictory()) {
+                                updateLineClearVisual();
+                                end = lines >= (mode.lowerIsBetter() ? 40 : 200);
+                            }
                             level=(lines/10);
                             level++;
-                            System.out.println(level);
                             switch(linesCleared.size()){
                                 case 1 -> {
                                     playSound("/edu/farmingdale/csc311capstone/TetrisSoundsEffects/goodLine.wav");
@@ -232,8 +308,12 @@ public class TetrisController {
                             gamespace= tm.fixBoard(gamespace, linesCleared);
                             updateScore();
                         }
-                        newBlockEnters();
-                        snapInterval = 1.0;
+                        if (end) {
+                            finishRun(GameResult.Outcome.VICTORY);
+                        }else{
+                            newBlockEnters();
+                            snapInterval = 1.0;
+                        }
                     }
                 }
             }
@@ -248,11 +328,11 @@ public class TetrisController {
         root.sceneProperty().addListener(
                 (observable, oldScene, newScene) -> {
                     if (newScene == null) {
-                        at.stop();
+                        stopRunTimers();
                         return;
                     }
                     newScene.windowProperty().addListener((obs, oldWindow, window) -> {
-                        if (window == null) at.stop();
+                        if (window == null) stopRunTimers();
                     });
                     newScene.addEventFilter(
                             KeyEvent.KEY_PRESSED,
@@ -265,7 +345,7 @@ public class TetrisController {
                 }
         );
         centerBoard();
-        run = new ArcadeRun(HighScores.ArcadeMode.TETRIS_STANDARD, "Tetris");
+        run = new ArcadeRun(mode, "Tetris");
         loadPersonalBest();
         newBlockEnters();
     }
@@ -366,7 +446,7 @@ public class TetrisController {
                     currentBlock = tm.createBlock(blockNumber);
                     pieceCords = TetrisPieces.setStartPiece(blockNumber, grid);
                     if (pieceCords[0] == -1) { //game over
-                        finishRun();
+                        finishRun(GameResult.Outcome.DEFEAT);
                     } else {
                         at.start();
                         addGridChildren();
@@ -403,7 +483,7 @@ public class TetrisController {
     }
 
     private void keyReleased(KeyEvent key){
-        if(key.getCode()==KeyCode.DOWN){
+        if (key.getCode() == KeyCode.DOWN && !badPopUp.isVisible()) {
             at.stop();
             snapInterval=baseSnapInterval;
             at.start();
@@ -421,7 +501,7 @@ public class TetrisController {
         currentBlock=tm.createBlock(blockNumber);
         pieceCords=TetrisPieces.setStartPiece(blockNumber, grid);
         if(pieceCords[0]==-1){ //game over
-            finishRun();
+            finishRun(GameResult.Outcome.DEFEAT);
         }else {
             at.start();
             addGridChildren();
@@ -430,26 +510,58 @@ public class TetrisController {
 
     private void loadPersonalBest() {
         if (run.player().identity() == GameResult.Identity.GUEST) {
-            long best = ArcadeRecords.summary(run.player(), "tetris", run.mode().mode()).highScore().orElse(0);
-            personalBest.setText("Personal best " + best);
+            var summary = ArcadeRecords.summary(run.player(), mode.gameId(), mode.mode());
+            long best = mode.lowerIsBetter()
+                    ? summary.completionTime().map(time -> Math.max(1L, time.toSeconds())).orElse(0L)
+                    : summary.highScore().orElse(0L);
+            showPersonalBest(best);
             return;
         }
-        HighScores.best(run.player(), run.mode()).whenComplete((best, failure) -> Platform.runLater(() -> {
-            if (!run.player().sameOwner(ArcadeRecords.currentPlayer())) return;
-            personalBest.setText(failure == null ? "Personal best " + best : "Online records unavailable");
+        HighScores.best(run.player(), mode).whenComplete((best, failure) -> Platform.runLater(() -> {
+            if (!canShowRecord() || badPopUp.isVisible()) return;
+            if (failure == null) showPersonalBest(best);
+            else personalBest.setText("Online records unavailable");
         }));
     }
 
-    private void finishRun() {
+    private boolean canShowRecord() {
+        return root.getScene() != null && run.player() == ArcadeRecords.currentPlayer();
+    }
+
+    private void showPersonalBest(long best) {
+        if (mode.lowerIsBetter()) {
+            personalBest.setText("Best time " + (best == 0 ? "—"
+                    : edu.farmingdale.csc311capstone.dashboard.DisplayFormats.preciseDuration(java.time.Duration.ofSeconds(best))));
+        } else {
+            personalBest.setText("Personal best " + best);
+        }
+    }
+
+    private void stopRunTimers() {
         at.stop();
+        if (timer != null) timer.stop();
+    }
+
+    private void finishRun(GameResult.Outcome outcome) {
+        if (badPopUp.isVisible()) return;
+        var elapsed = run.elapsed();
+        stopRunTimers();
         if (mainMenuTheme != null) mainMenuTheme.stop();
+        if (outcome == GameResult.Outcome.VICTORY) {
+            playSound("/edu/farmingdale/csc311capstone/TetrisSoundsEffects/winner.wav");
+            gameOver.setImage(new Image(TetrisMechanics.class.getResourceAsStream(
+                    "/edu/farmingdale/csc311capstone/TetrisGraphics/MenuButtons/winner.png")));
+        }
         badPopUp.setVisible(true);
-        run.finish(playerScore, Math.max(1, level), Math.max(0, level - 1),
-                GameResult.Outcome.DEFEAT, run.elapsed(), Map.of(GameResult.Metric.TETRIS_LINES, (long) lines)).whenComplete((saved, failure) -> Platform.runLater(() -> {
-                    if (!run.player().sameOwner(ArcadeRecords.currentPlayer())) return;
+        long score = mode.lowerIsBetter()
+                ? (outcome == GameResult.Outcome.VICTORY ? Math.max(1, elapsed.toSeconds()) : 0)
+                : playerScore;
+        run.finish(score, Math.max(1, level), Math.max(0, level - 1), outcome, elapsed,
+                Map.of(GameResult.Metric.TETRIS_LINES, (long) lines)).whenComplete((saved, failure) -> Platform.runLater(() -> {
+                    if (!canShowRecord()) return;
                     if (failure != null) personalBest.setText(ArcadeRecords.onlineSaveFailed(failure)
                             ? "Online sync pending" : "Records unavailable");
-                    else if (saved.onlineBest().isPresent()) personalBest.setText("Personal best " + saved.onlineBest().getAsInt());
+                    else if (saved.onlineBest().isPresent()) showPersonalBest(saved.onlineBest().getAsInt());
                     else loadPersonalBest();
                 }));
     }
@@ -494,7 +606,7 @@ public class TetrisController {
 
     public void tryAgain(ActionEvent actionEvent) {
         mainMenuTheme.stop();
-        SceneSwitcher.switchTo((Node) actionEvent.getSource(), "tetris-view.fxml", "Tetris");
+        TetrisHomepage.switchToTetris((Node) actionEvent.getSource(), mode);
     }
 
     public void backHomeTetris(ActionEvent actionEvent) {
@@ -586,6 +698,15 @@ public class TetrisController {
         }
     }
 
+    public void updateLineClearVisual(){
+        String p= lines + "";
+        int len= p.length();
+        for(int i=0; i<p.length(); i++){
+            lineClearDisplay.get(2-i).setImage(retriveScoreImage(p.substring(len-1, len)));
+            len--;
+        }
+    }
+
     public void playSound(String url){
         AudioClip startSound;
         URL resource = getClass().getResource(
@@ -608,5 +729,22 @@ public class TetrisController {
             mainMenuTheme.setCycleCount(MediaPlayer.INDEFINITE);
             mainMenuTheme.play();
         }
+    }
+
+    public void startTimer() {
+
+        if (timer != null) {
+            timer.stop();
+        }
+
+        timerLabel.setText("00:00");
+
+        timer = new Timeline(new KeyFrame(Duration.millis(200), event -> {
+            long seconds = run.elapsed().toSeconds();
+            timerLabel.setText(String.format("%02d:%02d", seconds / 60, seconds % 60));
+        }));
+
+        timer.setCycleCount(Timeline.INDEFINITE);
+        timer.play();
     }
 }

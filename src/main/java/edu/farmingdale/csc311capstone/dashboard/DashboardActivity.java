@@ -46,7 +46,7 @@ final class DashboardActivity {
         return runs.stream().sorted(Comparator.comparing(GameResult::completedAt).reversed()).limit(5)
                 .<Node>map(run -> Ui.card(null, Ui.label(run.gameName() + " · " + modeLabel(run.gameId(), run.mode()),
                                 "secondary"),
-                        Ui.label(DisplayFormats.number(run.finalScore()) + " · " + run.outcome() + " · "
+                        Ui.label(DisplayFormats.recordValue(run.gameId(), run.mode(), run.finalScore()) + " · " + run.outcome() + " · "
                                 + DATE.format(run.completedAt()), "small,muted"))).toList();
     }
 }

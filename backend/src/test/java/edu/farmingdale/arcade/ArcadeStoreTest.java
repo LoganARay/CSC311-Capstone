@@ -1,6 +1,7 @@
 package edu.farmingdale.arcade;
 
 import edu.farmingdale.arcade.ArcadeData.Account;
+import edu.farmingdale.arcade.ArcadeData.Outcome;
 import edu.farmingdale.arcade.ArcadeData.Run;
 import java.time.Clock;
 import java.time.Instant;
@@ -43,6 +44,23 @@ class ArcadeStoreTest {
         assertEquals(HttpStatus.CONFLICT,
                 assertThrows(ResponseStatusException.class, () -> store.submit(12, run)).getStatusCode());
         verify(jdbc, never()).update(startsWith("UPDATE"), anyInt(), anyInt(), anyInt());
+    }
+
+    @Test
+    void ranksBlitzByFastestWinningTimeAndUsesTheExistingColumn() {
+        Run run = ArcadeHttpTest.run(ArcadeMode.TETRIS_BLITZ, true);
+        when(jdbc.update(any(PreparedStatementCreator.class))).thenReturn(1);
+        when(jdbc.queryForObject(contains("COALESCE(tetris_hl"), eq(Integer.class), eq(11))).thenReturn(54);
+        assertEquals(54, store.submit(11, run));
+        verify(jdbc).update(contains("tetris_hl > ?"), eq(60), eq(11), eq(60));
+        var loss = new Run(run.runId(), run.mode(), 0, run.highestLevel(), run.completedLevels(),
+                Outcome.DEFEAT, run.durationMs(), run.completedAt(), run.metrics(), true);
+        assertEquals(54, store.submit(11, loss));
+        verify(jdbc, times(1)).update(startsWith("UPDATE"), anyInt(), anyInt(), anyInt());
+        var invalidTime = new Run(run.runId(), run.mode(), 1, run.highestLevel(), run.completedLevels(),
+                run.outcome(), run.durationMs(), run.completedAt(), run.metrics(), true);
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY,
+                assertThrows(ResponseStatusException.class, () -> store.submit(11, invalidTime)).getStatusCode());
     }
 
     @Test

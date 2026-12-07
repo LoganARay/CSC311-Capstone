@@ -66,7 +66,8 @@ class ArcadeStore {
     public int submit(int id, Run run) {
         if (!Boolean.TRUE.equals(run.eligible()) || run.outcome() == Outcome.ABANDONED
                 || run.completedLevels() > run.highestLevel() || run.completedAt().isBefore(Instant.EPOCH)
-                || run.completedAt().isAfter(Instant.now().plus(5, ChronoUnit.MINUTES))) {
+                || run.completedAt().isAfter(Instant.now().plus(5, ChronoUnit.MINUTES))
+                || (run.mode().lowerIsBetter() && run.finalScore() != blitzScore(run))) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY);
         }
         int inserted = jdbc.update(connection -> {
@@ -102,12 +103,17 @@ class ArcadeStore {
             return best(id, run.mode());
         }
         int score = (int) Math.min(Integer.MAX_VALUE, run.finalScore());
-        if (score > 0) {
+        if (score > 0 && (!run.mode().requiresVictory() || run.outcome() == Outcome.VICTORY)) {
             String column = run.mode().column();
-            jdbc.update("UPDATE dbo.player SET " + column + " = ? WHERE id = ? AND COALESCE("
-                    + column + ", 0) < ?", score, id, score);
+            String better = run.mode().lowerIsBetter() ? " > ?" : " < ?";
+            jdbc.update("UPDATE dbo.player SET " + column + " = ? WHERE id = ? AND (COALESCE("
+                    + column + ", 0) <= 0 OR " + column + better + ")", score, id, score);
         }
         return best(id, run.mode());
+    }
+
+    private static long blitzScore(Run run) {
+        return run.outcome() == Outcome.VICTORY ? Math.max(1, run.durationMs() / 1000) : 0;
     }
 
     List<Run> history(int id, boolean recentOnly) {
@@ -125,41 +131,45 @@ class ArcadeStore {
 
     Standing standing(int id, ArcadeMode mode) {
         String column = mode.column();
+        String better = mode.lowerIsBetter() ? " < " : " > ";
         String sql = "SELECT COALESCE(p." + column + ", 0), CASE WHEN p." + column
                 + " > 0 THEN (SELECT COUNT(*) + 1 FROM dbo.player s WHERE s." + column
-                + " > p." + column + ") ELSE 0 END FROM dbo.player p WHERE p.id = ?";
+                + " > 0 AND s." + column + better + "p." + column + ") ELSE 0 END FROM dbo.player p WHERE p.id = ?";
         return jdbc.queryForObject(sql, (row, i) -> new Standing(row.getInt(2), row.getLong(1)), id);
     }
 
     Rankings leaderboard(ArcadeMode mode, Integer id, Instant since) {
         if (since != null) return datedLeaderboard(mode, id, since);
         String column = mode.column();
+        String order = mode.lowerIsBetter() ? " ASC" : " DESC";
         String sql = "SELECT TOP (20) username, " + column + ", id, RANK() OVER (ORDER BY "
-                + column + " DESC) FROM dbo.player WHERE " + column + " > 0 ORDER BY " + column + " DESC, id";
+                + column + order + ") FROM dbo.player WHERE " + column + " > 0 ORDER BY " + column + order + ", id";
         List<Ranking> rows = jdbc.query(sql, (row, i) -> new Ranking(row.getInt(4), row.getString(1),
                 mode.gameId(), mode.label(), row.getLong(2), null, Integer.toString(row.getInt(3))));
         return new Rankings(rows, id == null ? new Standing(0, 0) : standing(id, mode));
     }
 
     private Rankings datedLeaderboard(ArcadeMode mode, Integer id, Instant since) {
+        String order = mode.lowerIsBetter() ? "ASC" : "DESC";
+        String outcome = mode.requiresVictory() ? " AND outcome = 'VICTORY'" : "";
         String sql = """
                 WITH eligible AS (
                     SELECT player_id, final_score, completed_at,
                            ROW_NUMBER() OVER (PARTITION BY player_id
-                               ORDER BY final_score DESC, completed_at DESC, run_id) AS account_row
+                               ORDER BY final_score %s, completed_at DESC, run_id) AS account_row
                     FROM dbo.game_results
-                    WHERE game_id = ? AND game_mode = ? AND completed_at >= ? AND final_score > 0
+                    WHERE game_id = ? AND game_mode = ? AND completed_at >= ? AND final_score > 0%s
                 ), ranked AS (
                     SELECT player_id, final_score, completed_at,
-                           RANK() OVER (ORDER BY final_score DESC) AS place,
-                           ROW_NUMBER() OVER (ORDER BY final_score DESC, player_id) AS display_row
+                           RANK() OVER (ORDER BY final_score %s) AS place,
+                           ROW_NUMBER() OVER (ORDER BY final_score %s, player_id) AS display_row
                     FROM eligible WHERE account_row = 1
                 )
                 SELECT p.username, r.final_score, r.player_id, r.place, r.completed_at, r.display_row
                 FROM ranked r JOIN dbo.player p ON p.id = r.player_id
                 WHERE r.display_row <= 20 OR r.player_id = ?
                 ORDER BY r.display_row
-                """;
+                """.formatted(order, outcome, order, order);
         record Row(Ranking ranking, boolean top) {}
         List<Row> rows = jdbc.query(connection -> {
             var statement = connection.prepareStatement(sql);

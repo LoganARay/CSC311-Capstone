@@ -18,6 +18,8 @@ public enum ArcadeMode {
     PAC_HARD("pacman", "HARD", "Hard Mode", "pac_hh"),
     PAC_GHOST_CHALLENGE("pacman", "GHOST_CHALLENGE", "Ghost Challenge", "pac_hgc"),
     TETRIS_STANDARD("tetris", "STANDARD", "Base Tetris", "tetris_h"),
+    TETRIS_MARATHON("tetris", "MARATHON", "Marathon", "tetris_h6"),
+    TETRIS_BLITZ("tetris", "BLITZ", "Blitz", "tetris_hl"),
     SNAKE_CLASSIC("snake", "CLASSIC", "Classic", "snake_hc"),
     SNAKE_WRAP("snake", "WRAP_AROUND", "Wrap Around", "snake_hwa"),
     SNAKE_RUSH("snake", "SPEED_RUSH", "Speed Rush", "snake_hsr"),
@@ -46,6 +48,9 @@ public enum ArcadeMode {
         this.label = label;
         this.column = column;
     }
+
+    public boolean lowerIsBetter() { return this == TETRIS_BLITZ; }
+    public boolean requiresVictory() { return this == TETRIS_BLITZ || this == TETRIS_MARATHON; }
 
     public String gameId() { return gameId; }
     public String mode() { return mode; }

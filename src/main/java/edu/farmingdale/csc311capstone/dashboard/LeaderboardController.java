@@ -84,7 +84,7 @@ public final class LeaderboardController extends PageController {
         column("Player", 160, DashboardData.Ranking::username);
         column("Game", 130, r -> GameCatalog.byId(r.gameId()).title());
         column("Mode", 110, DashboardData.Ranking::mode);
-        column("Score", 100, r -> DisplayFormats.number(r.score()));
+        column("Score", 100, r -> DisplayFormats.recordValue(r.gameId(), r.mode(), r.score()));
         column("Date", 120, r -> r.date() == null ? "—" : r.date().toString());
         rankings.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         rankings.setRowFactory(table -> new TableRow<>() {
@@ -186,7 +186,7 @@ public final class LeaderboardController extends PageController {
     private void showStanding(HighScores.Standing result) {
         standing.setText(result == null ? "Personal standing unavailable."
                 : result.rank() == 0 ? "No personal score posted for this mode and date range."
-                : "#" + result.rank() + "  ·  " + DisplayFormats.number(result.score()));
+                : "#" + result.rank() + "  ·  " + DisplayFormats.recordValue(mode.getValue(), result.score()));
     }
 
     @Override public void onHidden() {
@@ -201,11 +201,11 @@ public final class LeaderboardController extends PageController {
         podiumPlayers.forEach((rank, label) -> {
             var entry = rankings.getItems().stream().skip(rank - 1L).findFirst();
             label.setText(entry.map(DashboardData.Ranking::username).orElse("—"));
-            podiumScores.get(rank).setText(entry.map(row -> DisplayFormats.number(row.score())).orElse("—"));
+            podiumScores.get(rank).setText(entry.map(row -> DisplayFormats.recordValue(row.gameId(), row.mode(), row.score())).orElse("—"));
         });
         standing.setText(shell.data().player().isEmpty() ? "Sign in to see your standing when available."
                 : rankings.getItems().stream().filter(this::isCurrentPlayer).findFirst()
-                        .map(row -> "#" + row.rank() + "  ·  " + DisplayFormats.number(row.score()))
+                        .map(row -> "#" + row.rank() + "  ·  " + DisplayFormats.recordValue(row.gameId(), row.mode(), row.score()))
                         .orElse("No personal ranking available."));
     }
 

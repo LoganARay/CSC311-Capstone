@@ -4,6 +4,7 @@ import edu.farmingdale.arcade.ArcadeData.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.time.Instant;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -57,15 +58,17 @@ class ArcadeController {
 
     @GetMapping("/home")
     Map<String, Object> home(@AuthenticationPrincipal Account account) {
-        var statistics = statistics(account);
+        var statistics = statistics(account, true);
         return Map.of("account", account, "records", arcade.records(account.id()), "runs", statistics.runs(),
                 "wins", statistics.wins(), "playtimeMs", statistics.playtimeMs(),
                 "recent", statistics.history().stream().limit(20).toList());
     }
 
     @GetMapping("/statistics")
-    Statistics statistics(@AuthenticationPrincipal Account account) {
+    Statistics statistics(@AuthenticationPrincipal Account account,
+                          @RequestParam(defaultValue = "false") boolean expandedModes) {
         List<Run> history = arcade.history(account.id(), false);
+        if (!expandedModes) history = history.stream().filter(run -> !run.mode().requiresVictory()).toList();
         return new Statistics(history.size(), history.stream().filter(run -> run.outcome() == Outcome.VICTORY).count(),
                 history.stream().filter(run -> run.outcome() == Outcome.DEFEAT).count(),
                 history.stream().mapToLong(Run::durationMs).sum(),
@@ -81,8 +84,13 @@ class ArcadeController {
     }
 
     @GetMapping("/high-scores")
-    Map<ArcadeMode, Integer> scores(@AuthenticationPrincipal Account account) {
-        return arcade.records(account.id());
+    Map<ArcadeMode, Integer> scores(@AuthenticationPrincipal Account account,
+                                  @RequestParam(defaultValue = "false") boolean expandedModes) {
+        var records = arcade.records(account.id());
+        if (expandedModes) return records;
+        var compatible = new EnumMap<ArcadeMode, Integer>(ArcadeMode.class);
+        records.forEach((mode, best) -> { if (!mode.requiresVictory()) compatible.put(mode, best); });
+        return compatible;
     }
 
     @GetMapping("/high-scores/{mode}")

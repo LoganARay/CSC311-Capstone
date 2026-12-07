@@ -554,11 +554,17 @@ public class SpaceInvadersController {
         }
     };
 
+    /** Room left for the title bar, the score bar and a small gap when the game is scaled to the screen. */
+    private static final double WINDOW_EXTRA_HEIGHT = 125;
+    /** Room left for the sandbox's editor panel when the game is scaled to the screen. */
+    private static final double WINDOW_EXTRA_WIDTH = 400;
+
     @FXML
     private void initialize() {
         game = new SpaceInvadersMechanics();
         canvas.setWidth(SpaceInvadersMechanics.PLAYFIELD_WIDTH);
         canvas.setHeight(SpaceInvadersMechanics.PLAYFIELD_HEIGHT);
+        fitCanvasToScreen();
 
         root.sceneProperty().addListener((obs, oldScene, scene) -> {
             if (scene != null) {
@@ -2459,6 +2465,25 @@ public class SpaceInvadersController {
             toggle.setSelected(picked);
         }
         button.setStyle(picked ? "-fx-base: orange; -fx-font-weight: bold;" : "");
+    }
+
+    /**
+     * Makes the game bigger so the window reaches about from the top of the screen to the bottom. The canvas
+     * is still drawn at its normal size and then scaled up, so the game code and mouse clicks don't change
+     * (mouse positions on the canvas come back in the canvas's own unscaled pixels).
+     */
+    private void fitCanvasToScreen() {
+        var monitor = javafx.stage.Screen.getPrimary().getVisualBounds();
+        double scale = Math.min((monitor.getHeight() - WINDOW_EXTRA_HEIGHT) / canvas.getHeight(),
+                (monitor.getWidth() - WINDOW_EXTRA_WIDTH) / canvas.getWidth());
+        if (scale <= 1.0) {
+            return;       // a small screen: keep the normal size
+        }
+        var holder = (javafx.scene.layout.Pane) canvas.getParent();
+        int at = holder.getChildren().indexOf(canvas);
+        holder.getChildren().remove(canvas);
+        canvas.getTransforms().add(new javafx.scene.transform.Scale(scale, scale));
+        holder.getChildren().add(at, new javafx.scene.Group(canvas));
     }
 
     /** Shows or hides the editor panel and resizes the window to fit. */

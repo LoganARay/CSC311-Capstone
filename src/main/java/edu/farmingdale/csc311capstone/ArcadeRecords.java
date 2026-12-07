@@ -170,7 +170,11 @@ public final class ArcadeRecords {
     public static Summary summary(GameResult.Player player, String gameId, String mode) {
         List<GameResult> runs = cached.stream().filter(r -> r.player().sameOwner(player)
                 && r.gameId().equals(gameId) && r.mode().equals(mode)).toList();
-        return new Summary(runs.stream().filter(GameResult::eligibleScore).mapToLong(GameResult::finalScore).max(),
+        boolean winsOnly = HighScores.ArcadeMode.forGame(gameId).stream()
+                .anyMatch(candidate -> candidate.mode().equals(mode) && candidate.requiresVictory());
+        var recordRuns = runs.stream().filter(GameResult::eligibleScore)
+                .filter(run -> !winsOnly || run.outcome() == GameResult.Outcome.VICTORY);
+        return new Summary(recordRuns.mapToLong(GameResult::finalScore).max(),
                 runs.stream().filter(GameResult::eligibleCompletionTime).map(GameResult::duration).min(Duration::compareTo),
                 runs.stream().mapToInt(GameResult::highestLevel).max().orElse(0), runs.size());
     }

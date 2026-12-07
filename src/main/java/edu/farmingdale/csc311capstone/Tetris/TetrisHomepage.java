@@ -1,6 +1,7 @@
 package edu.farmingdale.csc311capstone.Tetris;
 
 import edu.farmingdale.csc311capstone.SceneSwitcher;
+import edu.farmingdale.csc311capstone.Database.HighScores.ArcadeMode;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
@@ -13,6 +14,8 @@ import javafx.scene.media.MediaPlayer;
 import java.net.URL;
 
 public class TetrisHomepage {
+    @FXML
+    private Button blitz;
     @FXML
     private Button mainMenu;
     @FXML
@@ -61,10 +64,16 @@ public class TetrisHomepage {
                 hoverSound.play();
             }
         });
+        blitz.hoverProperty().addListener((obs, wasHovered, isNowHovered) -> {
+            if (isNowHovered) {
+                hoverSound.play();
+            }
+        });
 
     }
     @FXML
-    private void openBaseTetris(ActionEvent event){
+    private void openBaseTetris(ActionEvent event) {
+
         URL resource = getClass().getResource(
                 "/edu/farmingdale/csc311capstone/TetrisSoundsEffects/startGame.wav"
         );
@@ -77,12 +86,8 @@ public class TetrisHomepage {
         }
 
         mainMenuTheme.stop();
+        switchToTetris((Node) event.getSource(), ArcadeMode.TETRIS_STANDARD);
 
-        SceneSwitcher.switchTo(
-                (Node) event.getSource(),
-                "tetris-view.fxml",
-                "Tetris"
-        );
     }
 
     public void backHome(ActionEvent actionEvent) {
@@ -92,9 +97,43 @@ public class TetrisHomepage {
 
     public void openMarathon(ActionEvent actionEvent) {
         mainMenuTheme.stop();
+        URL resource = getClass().getResource(
+                "/edu/farmingdale/csc311capstone/TetrisSoundsEffects/startGame.wav"
+        );
+
+        if(resource != null){
+            startSound = new AudioClip(resource.toExternalForm());
+            startSound.play();
+        } else {
+            System.out.println("Sound effect not found!");
+        }
+        switchToTetris((Node) actionEvent.getSource(), ArcadeMode.TETRIS_MARATHON);
     }
 
     public void line6(ActionEvent actionEvent) {
         mainMenuTheme.stop();
+    }
+
+    static void switchToTetris(Node source, ArcadeMode mode) {
+        SceneSwitcher.switchTo(source, "tetris-view.fxml", "Tetris", ignored -> {
+            var controller = new TetrisController();
+            controller.setGameMode(mode);
+            return controller;
+        });
+    }
+
+    public void openBlitz(ActionEvent actionEvent) {
+        mainMenuTheme.stop();
+        URL resource = getClass().getResource(
+                "/edu/farmingdale/csc311capstone/TetrisSoundsEffects/startGame.wav"
+        );
+
+        if(resource != null){
+            startSound = new AudioClip(resource.toExternalForm());
+            startSound.play();
+        } else {
+            System.out.println("Sound effect not found!");
+        }
+        switchToTetris((Node) actionEvent.getSource(), ArcadeMode.TETRIS_BLITZ);
     }
 }

@@ -6,7 +6,7 @@ This page documents the existing arcade mode mappings and developer controls. Se
 |---|---|
 | Pong | AI Easy `pong_he`, AI Medium `pong_hm`, AI Hard `pong_hh`, Local Multiplayer `pong_hlm`, Human Blitz `pong_hb`, AI Blitz Easy `pong_hbe`*, AI Blitz Medium `pong_hbm`*, AI Blitz Hard `pong_hbh`* |
 | Pac-Man | Classic `pac_hc`, Time Attack `pac_hta`, Speed-Up `pac_hsu`*, Hard `pac_hh`, Ghost Challenge `pac_hgc` |
-| Tetris | Base Tetris `tetris_h` |
+| Tetris | Base Tetris `tetris_h`, Marathon `tetris_h6`, Blitz `tetris_hl` |
 | Snake | Classic `snake_hc`, Wrap Around `snake_hwa`, Speed Rush `snake_hsr`, Obstacles `snake_ho`, Time Attack `snake_hta` |
 | Space Invaders | Planet Defense `space_hpd`, Extermination `space_he` |
 | Blackjack | Classic `bj_hc`, Speed `bj_hsp`, Double Exposure `bj_hde`, Survival `bj_hsv` |
@@ -14,7 +14,7 @@ This page documents the existing arcade mode mappings and developer controls. Se
 | Breakout | Normal `break_h`, Multi-Ball `break_hmb`, Time Attack `break_hta`, Power-Up `break_hp` |
 | Bomberman | Story `bomb_hs`, Time Attack `bomb_hts`, Boss Rush `bomb_hbr` |
 
-`*` Columns added by migration 001. Pong uses Player One's existing match points. Its first-to-seven winners can naturally tie at seven. Human and CPU Blitz use separate ladders, with a separate ladder for each CPU difficulty. Extermination is the current player-facing name of the mode already writing to `space_he`. Tetris's existing Marathon and Six Line menu handlers have no playable implementation on the branch base. The live `tetris_h6` and `tetris_hl` fields remain reserved. Blackjack uses full peak chips only when the peak exceeds the starting stack. The completed-run rule defers that record until the run ends, so an assisted later hand cannot leave an earlier record from the same run.
+`*` Columns added by migration 001. Pong uses Player One's existing match points. Its first-to-seven winners can naturally tie at seven. Human and CPU Blitz use separate ladders, with a separate ladder for each CPU difficulty. Extermination is the current player-facing name of the mode already writing to `space_he`. Tetris Marathon ranks completed 200-line runs by score. Blitz ranks completed 40-line runs by fastest time in seconds. Six Line remains a menu stub. Blackjack uses full peak chips only when the peak exceeds the starting stack. The completed-run rule defers that record until the run ends, so an assisted later hand cannot leave an earlier record from the same run.
 
 ## Records and dashboard
 
@@ -23,7 +23,7 @@ This page documents the existing arcade mode mappings and developer controls. Se
 - The history table stores player ID, game, mode, score, progression, outcome, duration and UTC completion time. Optional game metrics cover Pong opponent points and rallies, Pac-Man pellets and ghosts, Tetris lines, and Blackjack hand outcomes. Existing local history remains readable, including structured runs from earlier versions. Aggregate-only legacy records remain device-local. Guest and unresolved ownership never uploads. Unfinished and assisted runs do not enter competitive history.
 - **Home** keeps the existing catalog, search, filters, sorting, Play Now and Surprise Me. Its summary cards and recent sessions use history and mode records, with account and guest states.
 - **Leaderboards** offers all playable games and modes, a podium, personal best and personal standing. Date-range choices use actual history when the connection has access to the history table. All-time scores come from `dbo.player`.
-- **Statistics** uses stored runs for totals, active days, frequency, distribution, progression, wins and losses, selected-mode daily score history, and match details. Average score is mode-specific. Victory times require an actual recorded completion. Dashboard scores are never summed across games.
+- **Statistics** uses stored runs for totals, active days, frequency, distribution, progression, wins and losses, selected-mode recent score history, and match details. Average score is mode-specific. Victory times require an actual recorded completion. Dashboard scores are never summed across games.
 - **Profile** shows the verified account name and mode records, along with playtime, most-played game and recent runs. The live schema provides no member date or favorite-game field. Guest history remains on the device. Pages reload after a game return and discard async responses for earlier account sessions.
 
 ## Pong and Pac-Man developer tools

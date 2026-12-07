@@ -41,8 +41,10 @@ class ArcadeHttpTest {
         when(accounts.authenticate(new Login(bob.username(), "wrong-password")))
                 .thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         when(arcade.submit(eq(alice.id()), any(Run.class))).thenReturn(400);
-        when(arcade.history(anyInt(), anyBoolean())).thenReturn(List.of());
-        when(arcade.records(alice.id())).thenReturn(Map.of(ArcadeMode.STORY, 400));
+        var blitz = run(ArcadeMode.TETRIS_BLITZ, true);
+        when(arcade.history(alice.id(), false)).thenReturn(List.of(blitz));
+        when(arcade.history(alice.id(), true)).thenReturn(List.of(blitz));
+        when(arcade.records(alice.id())).thenReturn(Map.of(ArcadeMode.STORY, 400, ArcadeMode.TETRIS_BLITZ, 60));
         when(arcade.records(bob.id())).thenReturn(Map.of());
 
         assertEquals(200, get("/actuator/health", null).statusCode());
@@ -61,6 +63,7 @@ class ArcadeHttpTest {
         assertTrue(json.readTree(get("/api/developer", token).body()).get("developer").asBoolean());
 
         var modes = List.of(ArcadeMode.PAC_CLASSIC, ArcadeMode.PONG_EASY, ArcadeMode.TETRIS_STANDARD,
+                ArcadeMode.TETRIS_MARATHON, ArcadeMode.TETRIS_BLITZ,
                 ArcadeMode.SNAKE_CLASSIC, ArcadeMode.BLACKJACK_CLASSIC, ArcadeMode.INVADERS_DEFENSE,
                 ArcadeMode.MOLE_MINER, ArcadeMode.STORY, ArcadeMode.NORMAL);
         for (var mode : modes) {
@@ -75,10 +78,14 @@ class ArcadeHttpTest {
         assertEquals(400, post("/api/results", token, forgedIdentity).statusCode());
         verify(arcade, never()).submit(eq(bob.id()), any());
         assertEquals(400, json.readTree(get("/api/high-scores", token).body()).get("STORY").asInt());
+        assertFalse(json.readTree(get("/api/high-scores", token).body()).has("TETRIS_BLITZ"));
+        assertEquals(60, json.readTree(get("/api/high-scores?expandedModes=true", token).body()).get("TETRIS_BLITZ").asInt());
         assertFalse(json.readTree(get("/api/high-scores", bobToken).body()).has("STORY"));
 
         assertEquals(200, get("/api/home", token).statusCode());
         assertEquals(200, get("/api/statistics", token).statusCode());
+        assertEquals(0, json.readTree(get("/api/statistics", token).body()).get("history").size());
+        assertEquals(1, json.readTree(get("/api/statistics?expandedModes=true", token).body()).get("history").size());
         assertEquals(200, get("/api/activity", token).statusCode());
         verify(arcade, atLeastOnce()).history(alice.id(), true);
         verify(arcade, never()).history(eq(bob.id()), anyBoolean());
@@ -107,7 +114,7 @@ class ArcadeHttpTest {
     }
 
     static Run run(ArcadeMode mode, boolean eligible) {
-        return new Run(UUID.randomUUID(), mode, 400, 3, 2, Outcome.VICTORY, 60000,
+        return new Run(UUID.randomUUID(), mode, mode.lowerIsBetter() ? 60 : 400, 3, 2, Outcome.VICTORY, 60000,
                 Instant.parse("2026-12-07T12:00:00Z"), Map.of(), eligible);
     }
 
