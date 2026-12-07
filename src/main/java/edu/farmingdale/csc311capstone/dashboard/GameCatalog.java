@@ -66,7 +66,14 @@ public final class GameCatalog {
                             "Explore the arena. Plan your next move.",
                             "bomberman-view.fxml",
                             "Action",
-                            "#F582BD"));
+                            "#F582BD"),
+                    game(
+                            "moleminer",
+                            "Mole Miner",
+                            "Dig deep. Pump them up until they pop.",
+                            "moleminer-view.fxml",
+                            "Arcade",
+                            "#F59E5B"));
 
     private static GameDefinition game(
             String id,
