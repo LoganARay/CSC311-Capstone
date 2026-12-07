@@ -1,5 +1,9 @@
 package edu.farmingdale.csc311capstone.dashboard;
 
+import edu.farmingdale.csc311capstone.ArcadeRecords;
+import edu.farmingdale.csc311capstone.Database.HighScores;
+import edu.farmingdale.csc311capstone.GameResult;
+import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
@@ -19,6 +23,9 @@ public final class LeaderboardController extends PageController {
     private final Map<Integer, Label> podiumPlayers = new HashMap<>();
     private final Map<Integer, Label> podiumScores = new HashMap<>();
     private ComboBox<String> game;
+    private ComboBox<HighScores.ArcadeMode> mode;
+    private boolean updatingModes;
+    private long queryVersion;
 
     @FXML
     private void initialize() {
@@ -31,8 +38,14 @@ public final class LeaderboardController extends PageController {
         game.setId("leaderboard-game");
         game.setAccessibleText("Leaderboard game");
         game.valueProperty().addListener((observable, previous, selected) -> onShown());
-        ComboBox<String> mode = Ui.combo(List.of("All modes · unavailable"));
+        mode = Ui.combo(List.of());
+        mode.setId("leaderboard-mode");
+        mode.setAccessibleText("Leaderboard mode");
+        mode.setPromptText("Select mode");
         mode.setDisable(true);
+        mode.valueProperty().addListener((observable, previous, selected) -> {
+            if (!updatingModes) onShown();
+        });
         ComboBox<String> period = Ui.combo(List.of("All time · unavailable"));
         period.setDisable(true);
         filterBar.getChildren().addAll(game, mode, period);
@@ -65,7 +78,7 @@ public final class LeaderboardController extends PageController {
         column("Game", 130, r -> GameCatalog.byId(r.gameId()).title());
         column("Mode", 110, DashboardData.Ranking::mode);
         column("Score", 100, r -> DisplayFormats.number(r.score()));
-        column("Date", 120, r -> r.date().toString());
+        column("Date", 120, r -> r.date() == null ? "—" : r.date().toString());
         rankings.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         rankings.setRowFactory(table -> new TableRow<>() {
             @Override
@@ -91,29 +104,68 @@ public final class LeaderboardController extends PageController {
         var data = shell.data();
         var selected = GameCatalog.GAMES.stream().filter(definition -> definition.title().equals(game.getValue()))
                 .findFirst();
-        rankings.getItems().setAll(data.rankingsAvailable() && selected.isPresent()
-                ? data.rankings().stream()
-                        .filter(row -> selected.get().id().equals(row.gameId()))
-                        .toList()
-                : List.of());
-        int count = rankings.getItems().size();
+        long version = ++queryVersion;
+        var modes = selected.map(definition -> HighScores.ArcadeMode.forGame(definition.id())).orElse(List.of());
+        if (!mode.getItems().equals(modes)) {
+            updatingModes = true;
+            mode.getItems().setAll(modes);
+            if (modes.isEmpty()) mode.setValue(null);
+            else mode.getSelectionModel().selectFirst();
+            updatingModes = false;
+        }
+        mode.setDisable(modes.isEmpty());
+        if (!modes.isEmpty()) {
+            var player = ArcadeRecords.currentPlayer();
+            if (player.identity() != GameResult.Identity.VERIFIED) {
+                display(List.of(), "Sign in to view online rankings.");
+                return;
+            }
+            var selectedMode = mode.getValue();
+            if (selectedMode == null) {
+                display(List.of(), "Choose a mode to view its rankings.");
+                return;
+            }
+            display(List.of(), "Loading online rankings…");
+            HighScores.leaderboard(selectedMode).whenComplete((rows, failure) -> Platform.runLater(() -> {
+                if (version != queryVersion || !player.sameOwner(ArcadeRecords.currentPlayer())) return;
+                display(failure == null ? rows : List.of(),
+                        failure == null ? "No scores have been posted for this mode." : "Online rankings unavailable. Try again.");
+            }));
+            return;
+        }
+        display(data.rankingsAvailable() && selected.isPresent()
+                        ? data.rankings().stream().filter(row -> selected.get().id().equals(row.gameId())).toList()
+                        : List.of(),
+                selected.isEmpty() ? "Choose a game to view its rankings."
+                        : data.rankingsAvailable() ? "No scores have been posted for this game."
+                        : "Ranking data is currently unavailable.");
+    }
+
+    @Override public void onHidden() {
+        queryVersion++;
+    }
+
+    private void display(List<DashboardData.Ranking> rows, String message) {
+        rankings.getItems().setAll(rows);
+        int count = rows.size();
         rankingCount.setText(count + (count == 1 ? " ranking" : " rankings"));
-        String message = selected.isEmpty() ? "Choose a game to view its rankings."
-                : data.rankingsAvailable() ? "No scores have been posted for this game."
-                : "Ranking data is currently unavailable.";
         rankings.setPlaceholder(Ui.empty("trophy", "No rankings to show", message));
         podiumPlayers.forEach((rank, label) -> {
             var entry = rankings.getItems().stream().filter(row -> row.rank() == rank).findFirst();
             label.setText(entry.map(DashboardData.Ranking::username).orElse("—"));
             podiumScores.get(rank).setText(entry.map(row -> DisplayFormats.number(row.score())).orElse("—"));
         });
-        standing.setText(data.player().isEmpty() ? "Sign in to see your standing when available."
+        standing.setText(shell.data().player().isEmpty() ? "Sign in to see your standing when available."
                 : rankings.getItems().stream().filter(this::isCurrentPlayer).findFirst()
                         .map(row -> "#" + row.rank() + "  ·  " + DisplayFormats.number(row.score()))
                         .orElse("No personal ranking available."));
     }
 
     private boolean isCurrentPlayer(DashboardData.Ranking row) {
+        if (row.playerId() != null) {
+            var player = ArcadeRecords.currentPlayer();
+            return player.identity() == GameResult.Identity.VERIFIED && row.playerId().equals(player.playerId());
+        }
         return shell != null && shell.data().player().map(DashboardData.Player::username)
                 .filter(name -> name.equals(row.username())).isPresent();
     }

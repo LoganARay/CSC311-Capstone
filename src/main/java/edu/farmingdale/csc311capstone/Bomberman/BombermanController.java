@@ -1,6 +1,7 @@
 package edu.farmingdale.csc311capstone.Bomberman;
 
 import edu.farmingdale.csc311capstone.*;
+import edu.farmingdale.csc311capstone.Database.HighScores;
 import javafx.animation.AnimationTimer;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
@@ -224,6 +225,29 @@ public class BombermanController {
         addButton("Boss Rush",() -> startMode(CampaignGame.Mode.BOSS_RUSH),"bossRush");
         addButton("Options",() -> openOptions(Screen.MENU),"mainOptions");
         addButton("Back to Arcade",this::handleBack,"backToArcade"); audio.music(true);
+        var player = ArcadeRecords.currentPlayer();
+        if (player.identity() == GameResult.Identity.VERIFIED) {
+            Label bests = new Label("Loading online bests…");
+            bests.setWrapText(true);
+            menu.getChildren().add(bests);
+            var modes = HighScores.ArcadeMode.forGame("bomberman");
+            var reads = modes.stream().map(mode -> HighScores.best(player, mode)).toList();
+            java.util.concurrent.CompletableFuture.allOf(reads.toArray(new java.util.concurrent.CompletableFuture<?>[0]))
+                    .whenComplete((ignored, failure) -> javafx.application.Platform.runLater(() -> {
+                        if (disposed || screen != Screen.MENU || !menu.getChildren().contains(bests)
+                                || !player.sameOwner(ArcadeRecords.currentPlayer())) return;
+                        if (failure != null) {
+                            bests.setText("Online bests unavailable");
+                            return;
+                        }
+                        var text = new java.util.StringJoiner("\n", "ONLINE BESTS\n", "");
+                        for (int index = 0; index < modes.size(); index++) {
+                            int best = reads.get(index).join();
+                            text.add(modes.get(index) + ": " + (best > 0 ? best : "—"));
+                        }
+                        bests.setText(text.toString());
+                    }));
+        }
     }
     private void showResult(boolean victory) {
         if((screen==Screen.VICTORY || screen==Screen.GAME_OVER) && runResult!=null) return;
@@ -243,11 +267,19 @@ public class BombermanController {
                 java.time.Duration.ofNanos(Math.round(game.elapsed()*1_000_000_000)),java.time.Instant.now());
         recorded=true; saveStatus.setText("Saving result…"); retrySave.setVisible(false); retrySave.setManaged(false);
         GameResult submitted=runResult;
-        ArcadeRecords.save(submitted).whenComplete((unused,failure)->javafx.application.Platform.runLater(()->{
+        ArcadeRecords.saveScore(submitted).whenComplete((saved,failure)->javafx.application.Platform.runLater(()->{
             if(disposed || runResult!=submitted) return;
             if(failure!=null) recorded=false;
             if(screen!=Screen.VICTORY && screen!=Screen.GAME_OVER) return;
-            saveStatus.setText(failure==null?"Result saved locally":"Result not saved. Please retry.");
+            if (failure == null) {
+                saveStatus.setText(saved.onlineBest().isPresent()
+                        ? "Result saved • Online best " + saved.onlineBest().getAsInt()
+                        : "Result saved locally");
+            } else {
+                saveStatus.setText(ArcadeRecords.onlineSaveFailed(failure)
+                        ? "Saved locally. Online score not confirmed. Please retry."
+                        : "Result not saved. Please retry.");
+            }
             retrySave.setVisible(failure!=null); retrySave.setManaged(failure!=null);
         }));
     }
