@@ -1564,17 +1564,21 @@ public class BlackJackController {
     }
 
     /**
-     * When you lose a hand, you put your cards down once the dealer's cards are out (which also
-     * shows the totals on the table). They come back up with the next deal.
+     * After every hand (win, lose or push) you put your cards down once the dealer's cards are
+     * out, which shows both totals on the table: that's how you see what happened. They come
+     * back up with the next deal. When you've lost everything, they stay down through the
+     * dealer's last words and his hand slamming the table.
      */
     private void updatePutDown(long now) {
-        boolean lost = ending == Ending.NONE && game.state() == State.ROUND_OVER && !dealing(now)
-                && (game.lastOutcome() == BlackJackMechanics.Outcome.DEALER_WIN
-                    || game.lastOutcome() == BlackJackMechanics.Outcome.PLAYER_BUST);
-        if (lost != handPutDown) {
-            handPutDown = lost;
-            AudioClip cloth = lost ? clothDown : clothUp;
-            if (cloth != null && !lowerHeld) {        // already down with SHIFT: no second rustle
+        boolean handOver = game.state() == State.ROUND_OVER || game.state() == State.GAME_OVER
+                || game.state() == State.WON;
+        boolean atTable = ending == Ending.NONE || ending == Ending.TALKING || ending == Ending.SLAM
+                || ending == Ending.STATIC || ending == Ending.WIN_TALKING || ending == Ending.CANDLE_OUT;
+        boolean down = handOver && atTable && !dealing(now);
+        if (down != handPutDown) {
+            handPutDown = down;
+            AudioClip cloth = down ? clothDown : clothUp;
+            if (cloth != null && !lowerHeld && ending == Ending.NONE) {   // no rustle over the endings
                 cloth.play(CLOTH_VOLUME);
             }
         }
@@ -1852,20 +1856,11 @@ public class BlackJackController {
             fancyButton(g, time, w - 12 - fancyWidth(time), TOP_Y + 19 * 2 + 12, 0, left < 3 ? BLOOD : FLAME);
         }
 
-        // how the hand went
+        // how the hand went: no result text, your cards go down to show both totals,
+        // and the dealer says something about it
         g.setTextAlign(TextAlignment.CENTER);
         boolean result = landed && game.state() != State.PLAYER_TURN && game.state() != State.BETTING;
         if (result) {
-            Color c = switch (game.lastOutcome() == null ? Outcome.PUSH : game.lastOutcome()) {
-                case PLAYER_BLACKJACK, PLAYER_WIN, DEALER_BUST -> GOOD;
-                case PUSH -> FLAME;
-                default -> BLOOD;
-            };
-            double y = 100;
-            for (String line : wrap(game.message().toUpperCase(), pixelFont(16), w * 0.62)) {
-                shadow(g, line, w / 2, y, c);
-                y += 24;
-            }
             String quip = dealerLine();
             if (quip != null) {
                 double shake = Math.random() < 0.15 ? s : 0;   // his voice trembles
