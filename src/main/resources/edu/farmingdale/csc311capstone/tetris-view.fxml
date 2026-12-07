@@ -102,7 +102,11 @@
             </image>
         </ImageView>
         <AnchorPane fx:id="badPopUp" prefHeight="400.0" prefWidth="100.0">
-            <Label fx:id="gameOver" text="GameOver" maxWidth="200" maxHeight="80"/>
+            <ImageView fx:id="gameOver" preserveRatio="true" fitWidth="200" fitHeight="200" translateX="43" translateY="-20">
+                <image>
+                    <Image url="@TetrisGraphics/MenuButtons/OhNo.png" />
+                </image>
+            </ImageView>
             <Button fx:id="retry" styleClass="retry-button" prefHeight="100" prefWidth="250" translateY="60" translateX="20" onAction="#tryAgain"/>
             <Button fx:id="main" styleClass="main-button" prefHeight="100" prefWidth="250" translateY="120" translateX="20" onAction="#backHomeTetris"/>
 

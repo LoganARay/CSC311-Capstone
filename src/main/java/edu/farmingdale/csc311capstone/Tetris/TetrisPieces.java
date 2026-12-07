@@ -63,12 +63,13 @@ public class TetrisPieces {
         return new int[]{-1};
     }
 
-    public static int[] helpRotateR(int[] blockCords, boolean[][] grid, int block){
+    public static T_Spin helpRotateR(int[] blockCords, boolean[][] grid, int block){
+        T_Spin ret= new T_Spin(blockCords, false);
         int[] temp= new int[9];
         switch(block){
             case 0->{ //o-block
                 //You are too stupid to rotate idiot!
-                return blockCords;
+                return ret;
             }
             case 1->{ //l-block
                     switch (blockCords[8]) {
@@ -85,7 +86,7 @@ public class TetrisPieces {
                             if(isGridOccupied(grid, temp)){
                                 temp[1]--; temp[3]--; temp[5]--; temp[7]--;
                                 if(isGridOccupied(grid, temp)){
-                                    return blockCords;
+                                    return ret;
                                 }
                             }
                         }
@@ -105,7 +106,7 @@ public class TetrisPieces {
                             temp[6]=blockCords[6]-1; temp[7]=blockCords[7]+1;   //⬛⬛⬛⬛
                             temp[8]=3;
                             if(isGridOccupied(grid, temp)){
-                                return blockCords;
+                                return ret;
                             }
                         }
                         case 3->{
@@ -283,7 +284,27 @@ public class TetrisPieces {
                         temp[4]=blockCords[4]-1; temp[5]=blockCords[5]-1; //⬛⬛⬛⬛
                         temp[6]=blockCords[6]+1; temp[7]=blockCords[7]-1; //⬛⬛⬛⬛
                         temp[8]=2;
-                        temp=levelOneTSpin(temp, grid);
+                        boolean pass=true;
+                        if(temp[3]+2<=23 && temp[5]+2<=23 && temp[1]+1<=23 && temp[4]-1>=0 && temp[0]+1<=9) {
+                            if ((((grid[temp[2]][temp[3]+2] && grid[temp[4]][temp[5]+2]) || (temp[1] + 1) == 23)) && grid[temp[4] - 1][temp[5]] && ((temp[0] + 1) == 10) || ((grid[temp[0]][temp[1]]) && grid[temp[0]][temp[1] + 1])) {
+                                for (int i = 2; i < 8; i = i + 2) {
+                                    if (grid[temp[i] - 1][temp[i + 1] + 1]) {
+                                        pass=false;
+                                    }
+                                }
+                                if(pass) {
+                                    temp[0]--;
+                                    temp[1]++;
+                                    temp[2]--;
+                                    temp[3]++;
+                                    temp[4]--;
+                                    temp[5]++;
+                                    temp[6]--;
+                                    temp[7]++;
+                                    ret.setT_spun(true);
+                                }
+                            }
+                        }
                     }
                     case 2 ->{
                         //tripe t-spin
@@ -294,7 +315,7 @@ public class TetrisPieces {
                         //⬛⬜⬜⬛⬛⬜⬜       ⬛⬜⬜⬛⬛⬜⬜  down   ⬛⬜⬜⬛⬛⬜⬜  left  ⬛⬜⬜⬛⬛⬜⬜         ⬛⬜⬜⬛⬛⬜⬜ down x2  ⬛⬜⬜⬛🔳🔳⬜  left ⬛⬜⬜🔳🔳⬜⬜
                         //⬛⬜⬜⬛⬜⬜⬜       ⬛⬜⬜⬛⬜⬜⬜         ⬛⬜⬜⬛⬜⬜⬜        ⬛⬜⬜⬛⬜⬜⬜         ⬛⬜⬜⬛⬜⬜⬜          ⬛⬜⬜⬛🔳⬜⬜       ⬛⬜⬜🔳⬜⬜⬜
                         boolean regSpin=true;
-                        if((blockCords[1]<=20) && blockCords[0]<=8) {
+                        if((blockCords[1]<=21) && blockCords[0]<=8) {
                             if ((grid[blockCords[0] + 1][blockCords[1]] && grid[blockCords[0] + 1][blockCords[1] - 1]
                                     && grid[blockCords[0]][blockCords[1] + 1] && grid[blockCords[2]][blockCords[3] + 1]
                                     && grid[blockCords[4]][blockCords[5] - 1] && !grid[blockCords[4]][blockCords[5] + 1]
@@ -310,7 +331,7 @@ public class TetrisPieces {
                                 temp[6] = blockCords[6];
                                 temp[7] = blockCords[7] + 3;
                                 temp[8] = 3;
-
+                                ret.setT_spun(true);
                             }
                         }
                         if(regSpin){
@@ -379,15 +400,17 @@ public class TetrisPieces {
         }
         temp=checkBoundLeft(temp);
         temp=checkBoundRight(temp);
-        return rotationSafety(grid, temp, blockCords);
+        ret.setPieceCord(rotationSafety(grid, temp, blockCords));
+        return ret;
     }
 
-    public static int[] helpRotateL(int[] blockCords, boolean[][] grid, int block){
+    public static T_Spin helpRotateL(int[] blockCords, boolean[][] grid, int block){
+        T_Spin ret= new T_Spin(blockCords, false);
         int[] temp= new int[9];
         switch(block){
             case 0->{ //o-block
                 //Did you really think you could turn left now? Idiot!
-                return blockCords;
+                return ret;
             }
             case 1->{ //l-block
                 switch (blockCords[8]) {
@@ -404,7 +427,7 @@ public class TetrisPieces {
                         if(isGridOccupied(grid, temp)){
                             temp[1]--; temp[3]--; temp[5]--; temp[7]--;
                             if(isGridOccupied(grid, temp)){
-                                return blockCords;
+                                return ret;
                             }
                         }
                     }
@@ -426,7 +449,7 @@ public class TetrisPieces {
                         temp[6]=blockCords[6]-1; temp[7]=blockCords[7]-1;   //⬛⬛⬛⬛
                         temp[8]=1;
                         if(isGridOccupied(grid, temp)){
-                            return blockCords;
+                            return ret;
                         }
                     }
                     case 3->{
@@ -603,7 +626,6 @@ public class TetrisPieces {
                         temp[4]=blockCords[4]+1; temp[5]=blockCords[5]-1; //⬛⬜⬛⬛
                         temp[6]=blockCords[6]+1; temp[7]=blockCords[7]+1; //⬛⬛⬛⬛
                         temp[8]=0;
-                        temp=checkBoundLeft(temp);
                     }
                     case 2 ->{
                         temp[0]=blockCords[0]-1; temp[1]=blockCords[1]-1; //⬛⬜⬛⬛
@@ -611,6 +633,31 @@ public class TetrisPieces {
                         temp[4]=blockCords[4]+1; temp[5]=blockCords[5]+1; //⬛⬜⬛⬛
                         temp[6]=blockCords[6]-1; temp[7]=blockCords[7]+1; //⬛⬛⬛⬛
                         temp[8]=1;
+                        //tripe t-spin
+                        //⬛⬛⬛⬛⬜⬜⬜       ⬛⬛⬛⬛⬜⬜⬜         ⬛⬛⬛⬛⬜⬜⬜
+                        //⬛⬛🔳⬜⬜⬜⬜       ⬛⬛🔳⬜⬜⬜⬜         ⬛⬛⬛⬜⬜⬜⬜
+                        //⬛🔳🔳🔳⬜⬜⬜ turn  ⬛🔳🔳⬛⬜⬜⬜  push   ⬛⬛⬛⬛⬜⬜⬜
+                        //⬜⬜⬜⬛⬜⬜⬜  -->  ⬜⬜🔳⬛⬜⬜⬜  -->    ⬜⬜⬜🔳⬜⬜⬜
+                        //⬜⬜⬛⬛⬜⬜⬜       ⬜⬜⬛⬛⬜⬜⬜  down   ⬜⬜🔳🔳⬜⬜⬜
+                        //⬜⬜⬜⬛⬜⬜⬜       ⬜⬜⬜⬛⬜⬜⬜         ⬜⬜⬜🔳⬜⬜⬜
+                        if((temp[5]<=21) && blockCords[4]>=1) {
+//                            System.out.println(grid[temp[4]][temp[5]]);
+//                            System.out.println(!grid[temp[4] + 1][temp[5]]);
+//                            System.out.println(!grid[temp[4] + 1][temp[5] + 1]);
+//                            System.out.println(!grid[temp[4] + 1][temp[5] + 2]);
+//                            System.out.println(!grid[temp[4]][temp[5] + 1]);
+                            if (grid[temp[4]][temp[5]] && !grid[temp[4] + 1][temp[5]] && !grid[temp[4] + 1][temp[5] + 1] && !grid[temp[4] + 1][temp[5] + 2] && !grid[temp[4]][temp[5] + 1]) {
+                                temp[0]++;
+                                temp[1]+=2;
+                                temp[2]++;
+                                temp[3]+= 2;
+                                temp[4]++;
+                                temp[5]+= 2;
+                                temp[6]++;
+                                temp[7]+= 2;
+                                ret.setT_spun(true);
+                            }
+                        }
                     }
                     case 3 ->{
                         temp[0]=blockCords[0]+1; temp[1]=blockCords[1]-1; //⬛⬜⬛⬛
@@ -618,8 +665,16 @@ public class TetrisPieces {
                         temp[4]=blockCords[4]-1; temp[5]=blockCords[5]+1; //⬛⬛⬛⬛
                         temp[6]=blockCords[6]-1; temp[7]=blockCords[7]-1; //⬛⬛⬛⬛
                         temp[8]=2;
-                        temp=checkBoundRight(temp);
-                        temp=checkBoundLeft(temp);
+                        if((blockCords[4]-1)==-1 &&  grid[blockCords[6]+1][blockCords[7]]){
+                            temp[0]++; temp[2]++; temp[4]++; temp[6]++;
+                            temp[1]++; temp[3]++; temp[5]++; temp[7]++;
+                            ret.setT_spun(true);
+                        }
+                        else if(grid[blockCords[0]-1][blockCords[1]] && grid[blockCords[2]-1][blockCords[3]] && grid[blockCords[4]-1][blockCords[5]] && grid[blockCords[6]+1][blockCords[7]]){
+                            temp[0]++; temp[2]++; temp[4]++; temp[6]++;
+                            temp[1]++; temp[3]++; temp[5]++; temp[7]++;
+                            ret.setT_spun(true);
+                        }
                     }
                     default ->{}
                 }
@@ -672,7 +727,9 @@ public class TetrisPieces {
         }
         temp=checkBoundLeft(temp);
         temp=checkBoundRight(temp);
-        return rotationSafety(grid, temp, blockCords);
+        ret.setPieceCord(rotationSafety(grid, temp, blockCords));
+        return ret;
+
     }
 
     public static boolean isGridOccupied(boolean[][] grid, int[] temp){
@@ -707,6 +764,31 @@ public class TetrisPieces {
         return temp;
     }
 
+    public static int[] lookingForOuts(boolean[][] grid, int[] temp, int[] og){
+        if(!(temp[0]>=8 || temp[2]>=8 || temp[4]>=8 || temp[6]>=8)) {
+            if (grid[temp[0] + 1][temp[1]] && grid[temp[2] + 1][temp[3]] && grid[temp[4] + 1][temp[5]] && grid[temp[6] + 1][temp[7]]) {
+                temp[0]++; temp[2]++; temp[4]++; temp[6]++;
+                return temp;
+            }
+        }
+        if(!(temp[0]<=1 || temp[2]<=1 || temp[4]<=1 || temp[6]<=1)) {
+            if (grid[temp[0] - 1][temp[1]] && grid[temp[2] - 1][temp[3]] && grid[temp[4] - 1][temp[5]] && grid[temp[6] - 1][temp[7]]) {
+                temp[0]--; temp[2]--; temp[4]--; temp[6]--;
+                return temp;
+            }
+        }
+        if (grid[temp[0]][temp[1] - 1] && grid[temp[2]][temp[3] - 1] && grid[temp[4]][temp[5] - 1] && grid[temp[6]][temp[7] - 1]) {
+            temp[1]--; temp[3]--; temp[5]--; temp[7]--;
+            return temp;
+        }
+        if(!(temp[1]>=22 || temp[3]>=22 || temp[5]>=22 || temp[7]>=22)) {
+            if (!grid[temp[0]][temp[1] + 1] && !grid[temp[2]][temp[3] + 1] && !grid[temp[4]][temp[5] + 1] && !grid[temp[6]][temp[7] + 1]) {
+                temp[1]++; temp[3]++; temp[5]++; temp[7]++;
+                return temp;
+            }
+        }
+        return temp;
+    }
     public static int[] rotationSafety(boolean[][] grid, int[] temp, int[] og){
 //        int[] temp2=temp;
 //        if(isGridOccupied(grid, temp2)){

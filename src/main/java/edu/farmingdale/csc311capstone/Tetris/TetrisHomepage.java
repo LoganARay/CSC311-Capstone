@@ -5,14 +5,96 @@ import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.layout.AnchorPane;
+import javafx.scene.media.AudioClip;
+import javafx.scene.media.Media;
+import javafx.scene.media.MediaPlayer;
+
+import java.net.URL;
 
 public class TetrisHomepage {
-
+    @FXML
+    private Button mainMenu;
+    @FXML
+    private Button marathon;
+    @FXML
+    private Button six;
+    @FXML
+    private AnchorPane root;
     @FXML
     private Button baseTetris;
 
+    private MediaPlayer mainMenuTheme;
+    private AudioClip startSound;
+    private MediaPlayer soundEffect;
+
     @FXML
-    private void openBaseTetris(ActionEvent event) {
-        SceneSwitcher.switchTo((Node) event.getSource(), "tetris-view.fxml", "Tetris");
+    private void initialize(){
+        URL resource = getClass().getResource("/edu/farmingdale/csc311capstone/TetrisBackgroundMusic/mainMenuTheme.mp3");
+        if (resource != null) {
+            Media media = new Media(resource.toExternalForm());
+            mainMenuTheme = new MediaPlayer(media);
+            mainMenuTheme.setCycleCount(MediaPlayer.INDEFINITE);
+            mainMenuTheme.play();
+        }
+
+        AudioClip hoverSound = new AudioClip(getClass().getResource("/edu/farmingdale/csc311capstone/TetrisSoundsEffects/menuHover.wav").toExternalForm());
+
+// Attach to your button or node
+        mainMenu.hoverProperty().addListener((obs, wasHovered, isNowHovered) -> {
+            if (isNowHovered) {
+                hoverSound.play();
+            }
+        });
+        marathon.hoverProperty().addListener((obs, wasHovered, isNowHovered) -> {
+            if (isNowHovered) {
+                hoverSound.play();
+            }
+        });
+        six.hoverProperty().addListener((obs, wasHovered, isNowHovered) -> {
+            if (isNowHovered) {
+                hoverSound.play();
+            }
+        });
+        baseTetris.hoverProperty().addListener((obs, wasHovered, isNowHovered) -> {
+            if (isNowHovered) {
+                hoverSound.play();
+            }
+        });
+
+    }
+    @FXML
+    private void openBaseTetris(ActionEvent event){
+        URL resource = getClass().getResource(
+                "/edu/farmingdale/csc311capstone/TetrisSoundsEffects/startGame.wav"
+        );
+
+        if(resource != null){
+            startSound = new AudioClip(resource.toExternalForm());
+            startSound.play();
+        } else {
+            System.out.println("Sound effect not found!");
+        }
+
+        mainMenuTheme.stop();
+
+        SceneSwitcher.switchTo(
+                (Node) event.getSource(),
+                "tetris-view.fxml",
+                "Tetris"
+        );
+    }
+
+    public void backHome(ActionEvent actionEvent) {
+        mainMenuTheme.stop();
+        SceneSwitcher.showMenu(root);
+    }
+
+    public void openMarathon(ActionEvent actionEvent) {
+        mainMenuTheme.stop();
+    }
+
+    public void line6(ActionEvent actionEvent) {
+        mainMenuTheme.stop();
     }
 }
