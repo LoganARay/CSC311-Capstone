@@ -939,8 +939,10 @@ public class SnakeController {
         loop.stop();                               // the board freezes as the picture goes
         sounds.stopAll();
         // The picture (board and menu) goes under the TV frame and CRT glass, which stay on top.
+        // in the dark screen: the masked dealer, as if he was the one playing
         TvPowerOff.play(tvPane, tvPane.getChildren().indexOf(tvImage),
                 screenGlass.getX(), screenGlass.getY(), screenGlass.getWidth(), screenGlass.getHeight(),
+                TvPowerOff.dealerReflection(screenGlass.getWidth(), screenGlass.getHeight()),
                 () -> SceneSwitcher.showMenu(root), tvImage, crtLayer);
         menuBox.setVisible(false);                 // it's in the picture now, which switches off
     }

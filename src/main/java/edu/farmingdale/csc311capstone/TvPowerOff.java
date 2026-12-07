@@ -10,6 +10,8 @@ import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.effect.ColorAdjust;
+import javafx.scene.effect.GaussianBlur;
+import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.WritableImage;
 import javafx.scene.layout.Pane;
@@ -23,10 +25,13 @@ import java.net.URL;
 /**
  * The TV switching off when the player quits a TV game: the off click, the picture squashes
  * into a bright line, the line shrinks to a dot and fades, then the screen stays black for a
- * moment before the game goes back to the menu.
+ * moment before the game goes back to the menu. In the black screen, like a reflection, you
+ * can make out who was really playing: the snake was at the Blackjack table, and the masked
+ * dealer was playing Snake.
  *
  * <pre>
- *   TvPowerOff.play(screenPane, insertAt, x, y, w, h, () -> SceneSwitcher.showMenu(root));
+ *   TvPowerOff.play(screenPane, insertAt, x, y, w, h, TvPowerOff.snakeReflection(w, h),
+ *           () -> SceneSwitcher.showMenu(root));
  * </pre>
  */
 public final class TvPowerOff {
@@ -38,6 +43,12 @@ public final class TvPowerOff {
     private static final double SHRINK_MS = 130;     // the line shrinks to a dot
     private static final double FADE_MS = 300;       // the dot fades out
     private static final double DARK_MS = 2000;      // then black, before going back to the menu
+    private static final double REFLECT_IN_MS = 600;     // the reflection slowly shows in the dark glass
+    private static final double REFLECT_OUT_MS = 350;    // ...and fades before the menu
+    private static final double REFLECT_OPACITY = 0.35;
+
+    private static final String SNAKE_ART = "/edu/farmingdale/csc311capstone/SnakeGraphics/snake/";
+    private static final String DEALER_MASK = "/edu/farmingdale/csc311capstone/BlackJackGraphics/props/mask.png";
 
     private static AudioClip offSound;   // held here so the click isn't cut off while it plays
 
@@ -50,11 +61,12 @@ public final class TvPowerOff {
      * @param insertAt  where in parent's children the effect goes (under the TV frame and CRT glass,
      *                  over the game), or -1 for on top
      * @param x,y,w,h   the screen's area inside parent
+     * @param reflection what shows faintly in the black screen (w x h), or null for nothing
      * @param onDone    runs once the screen has been black for a moment
      * @param hideWhileCapturing nodes over the screen (a TV frame, CRT glass) left out of the picture
      */
     public static void play(Pane parent, int insertAt, double x, double y, double w, double h,
-                            Runnable onDone, Node... hideWhileCapturing) {
+                            Node reflection, Runnable onDone, Node... hideWhileCapturing) {
         URL click = TvPowerOff.class.getResource(OFF_SOUND);
         if (click != null) {
             try {
@@ -85,6 +97,11 @@ public final class TvPowerOff {
         line.setOpacity(0);
 
         overlay.getChildren().addAll(black, picture, line);
+        if (reflection != null) {
+            reflection.setOpacity(0);
+            reflection.setMouseTransparent(true);
+            overlay.getChildren().add(1, reflection);     // in the black glass, under the picture
+        }
         if (insertAt < 0 || insertAt > parent.getChildren().size()) {
             parent.getChildren().add(overlay);
         } else {
@@ -109,15 +126,87 @@ public final class TvPowerOff {
                 new KeyFrame(Duration.millis(dotAt),
                         new KeyValue(line.scaleXProperty(), 0.015, Interpolator.EASE_IN),
                         new KeyValue(line.opacityProperty(), 1)),
-                // the dot fades, and the screen stays black
+                // the dot fades, and the screen stays black...
                 new KeyFrame(Duration.millis(goneAt),
                         new KeyValue(line.opacityProperty(), 0, Interpolator.EASE_OUT)),
+                // ...except for who was really playing, faint in the glass
+                new KeyFrame(Duration.millis(goneAt + 150), reflectionAt(reflection, 0)),
+                new KeyFrame(Duration.millis(goneAt + 150 + REFLECT_IN_MS), reflectionAt(reflection, REFLECT_OPACITY)),
+                new KeyFrame(Duration.millis(goneAt + DARK_MS - REFLECT_OUT_MS), reflectionAt(reflection, REFLECT_OPACITY)),
+                new KeyFrame(Duration.millis(goneAt + DARK_MS - 50), reflectionAt(reflection, 0)),
                 new KeyFrame(Duration.millis(goneAt + DARK_MS), e -> {
                     parent.getChildren().remove(overlay);
                     if (onDone != null) {
                         onDone.run();
                     }
                 })).play();
+    }
+
+    private static KeyValue[] reflectionAt(Node reflection, double opacity) {
+        return reflection == null ? new KeyValue[0]
+                : new KeyValue[] {new KeyValue(reflection.opacityProperty(), opacity, Interpolator.EASE_BOTH)};
+    }
+
+    // ------------------------------------------------------------------ reflections
+
+    /**
+     * For Blackjack: the snake, leaning in from the top of the screen and looking right at you,
+     * as if it was the one at the table.
+     */
+    public static Node snakeReflection(double w, double h) {
+        Pane pane = new Pane();
+        pane.setPrefSize(w, h);
+        double tile = Math.round(h * 0.17);
+        double cx = Math.round(w / 2 - tile / 2);
+        double headY = Math.round(h * 0.42);
+        for (double y = headY - tile; y > -tile; y -= tile) {             // its body, hanging down from above
+            ImageView body = art(SNAKE_ART + "body-vertical.png", tile);
+            if (body != null) {
+                body.relocate(cx, y);
+                pane.getChildren().add(body);
+            }
+        }
+        ImageView head = art(SNAKE_ART + "head-down.png", tile);     // facing you
+        if (head != null) {
+            head.relocate(cx, headY);
+            pane.getChildren().add(head);
+        }
+        return asReflection(pane);
+    }
+
+    /** For Snake: the masked dealer, looking out of the screen, as if he was the one playing. */
+    public static Node dealerReflection(double w, double h) {
+        Pane pane = new Pane();
+        pane.setPrefSize(w, h);
+        ImageView mask = art(DEALER_MASK, Math.round(h * 0.7));
+        if (mask != null) {
+            double mw = mask.getFitHeight() * mask.getImage().getWidth() / mask.getImage().getHeight();
+            mask.relocate(Math.round(w / 2 - mw / 2), Math.round(h * 0.16));
+            pane.getChildren().add(mask);
+        }
+        return asReflection(pane);
+    }
+
+    /** Pixel art at this height (crisp, not smoothed), or null if the file is missing. */
+    private static ImageView art(String path, double height) {
+        URL url = TvPowerOff.class.getResource(path);
+        if (url == null) {
+            System.err.println("Missing reflection art: " + path);
+            return null;
+        }
+        ImageView view = new ImageView(new Image(url.toExternalForm()));
+        view.setPreserveRatio(true);
+        view.setFitHeight(height);
+        view.setSmooth(false);
+        return view;
+    }
+
+    /** Dim, cold and colorless, like something seen in dark glass. */
+    private static Node asReflection(Pane pane) {
+        ColorAdjust glass = new ColorAdjust(0, -0.75, -0.15, 0);
+        glass.setInput(new GaussianBlur(1.5));
+        pane.setEffect(glass);
+        return pane;
     }
 
     /** A picture of the screen area as it looks now (without the nodes given), sized to fill it. */

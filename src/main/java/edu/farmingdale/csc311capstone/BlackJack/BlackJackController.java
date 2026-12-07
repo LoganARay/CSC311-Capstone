@@ -605,7 +605,9 @@ public class BlackJackController {
         poweringOff = true;
         stopMusic();
         loop.stop();                     // the table freezes as the picture goes
-        TvPowerOff.play(tv.screen(), -1, 0, 0, tv.screenWidth(), tv.screenHeight(), () -> {
+        // in the dark screen: the snake, as if it was the one at the table
+        TvPowerOff.play(tv.screen(), -1, 0, 0, tv.screenWidth(), tv.screenHeight(),
+                TvPowerOff.snakeReflection(tv.screenWidth(), tv.screenHeight()), () -> {
             tv.stop();
             SceneSwitcher.showMenu(root);
         });
