@@ -36,7 +36,7 @@ public final class HighScores {
     private static final Set<String> COLUMNS = Set.of(
             "bj_hc", "bj_hsp", "bj_hde", "bj_hsv",
             "snake_hc", "snake_hwa", "snake_hsr", "snake_ho", "snake_hta",
-            "mm_hc", "si_hpd", "si_hex");
+            "dig_h", "space_hpd", "space_he");
 
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "high-scores");

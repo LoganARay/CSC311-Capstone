@@ -2975,7 +2975,7 @@ public class SpaceInvadersController {
     /**
      * Sends a finished game to the arcade's records (ArcadeRecords), under the signed-in player, so it shows up in
      * the arcade's statistics. mode is "Planet Defense" or "Extermination". A signed-in player's score also goes
-     * to the team's database (si_hpd / si_hex on dbo.player), where it's kept only if it beats their best.
+     * to the team's database (space_hpd / space_he on dbo.player), where it's kept only if it beats their best.
      */
     private void saveRecord(String mode, long score, int levelReached, int levelsCleared, boolean won, long startNanos) {
         try {
@@ -2989,7 +2989,7 @@ public class SpaceInvadersController {
                 System.err.println("Couldn't save the " + mode + " result: " + failure.getMessage());
                 return null;
             });
-            String column = mode.equals("Planet Defense") ? "si_hpd" : "si_hex";
+            String column = mode.equals("Planet Defense") ? "space_hpd" : "space_he";
             edu.farmingdale.csc311capstone.Database.HighScores.submit(recordPlayer, column,
                     (int) Math.min(Integer.MAX_VALUE, Math.max(0, score))).exceptionally(failure -> {
                 System.err.println("Couldn't save the " + mode + " high score online: " + failure.getMessage());

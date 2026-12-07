@@ -251,7 +251,7 @@ public class MoleMinerView extends StackPane {
 
     /**
      * Sends the finished game to the arcade's records, under the player who started it. A signed-in player's
-     * score also goes to the team's database (mm_hc on dbo.player), where it's kept only if it beats their best.
+     * score also goes to the team's database (dig_h on dbo.player), where it's kept only if it beats their best.
      */
     private void saveResult() {
         resultSaved = true;
@@ -263,7 +263,7 @@ public class MoleMinerView extends StackPane {
                 System.err.println("Couldn't save the Mole Miner result: " + failure.getMessage());
                 return null;
             });
-            edu.farmingdale.csc311capstone.Database.HighScores.submit(runPlayer, "mm_hc", game.score)
+            edu.farmingdale.csc311capstone.Database.HighScores.submit(runPlayer, "dig_h", game.score)
                     .exceptionally(failure -> {
                         System.err.println("Couldn't save the Mole Miner high score online: " + failure.getMessage());
                         return null;
