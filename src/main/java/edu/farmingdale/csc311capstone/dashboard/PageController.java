@@ -32,9 +32,15 @@ public abstract class PageController {
             var history = ArcadeRecords.dashboardResults(player);
             history.whenComplete((runs, failure) -> Platform.runLater(() -> {
                 if (request != accountRequest || player != ArcadeRecords.currentPlayer()) return;
-                showHistory(failure == null ? runs : List.of(), failure != null
-                        ? (guest ? "History unavailable on this device." : "Online history unavailable. Completed runs are kept on this device.")
-                        : (guest ? "Guest history on this device" : "Online history"));
+                if (failure != null) {
+                    showHistory(List.of(), guest ? "History unavailable on this device."
+                            : "Online history unavailable. Completed runs are kept on this device.");
+                } else if (guest) {
+                    showHistory(runs, "Guest history on this device");
+                } else {
+                    boolean includesAbandoned = runs.stream().anyMatch(run -> run.outcome() == GameResult.Outcome.ABANDONED);
+                    showHistory(runs, includesAbandoned ? DashboardActivity.ONLINE_WITH_ABANDONED : "Online history");
+                }
             }));
             if (verified) {
                 history.handle((runs, failure) -> null).thenCompose(ignored -> HighScores.personalRecords(player))

@@ -117,7 +117,8 @@ public final class StatisticsController extends PageController {
 
         column("Game", 125, m -> GameCatalog.byId(m.gameId()).title());
         column("Mode", 120, m -> DashboardActivity.modeLabel(m.gameId(), m.mode()));
-        column("Score", 90, m -> DisplayFormats.recordValue(m.gameId(), m.mode(), m.score()));
+        column("Score", 90, m -> GameResult.Outcome.ABANDONED.name().equals(m.outcome()) ? "—"
+                : DisplayFormats.recordValue(m.gameId(), m.mode(), m.score()));
         column("Outcome", 105, m -> DisplayFormats.outcome(m.outcome()));
         column("Reached", 85, m -> m.highestLevel() > 0 && tracksProgress(m.gameId()) ? Integer.toString(m.highestLevel()) : "—");
         column("Duration", 90, m -> DisplayFormats.preciseDuration(m.duration()));
@@ -207,7 +208,7 @@ public final class StatisticsController extends PageController {
         Map<String, Long> byGame = DashboardActivity.plays(inPeriod);
         long daysPlayed = inPeriod.stream().map(run -> run.completedAt().atZone(zone).toLocalDate()).distinct().count();
         summary.getChildren().setAll(
-                Ui.stat("game", "Completed games", available ? DisplayFormats.number(inPeriod.size()) : "—",
+                Ui.stat("game", "Games played", available ? DisplayFormats.number(inPeriod.size()) : "—",
                         available ? byGame.size() + " different games" : historyStatus),
                 Ui.stat("clock", "Time played", available ? DisplayFormats.preciseDuration(DashboardActivity.playtime(inPeriod)) : "—",
                         available ? daysPlayed + " active days" : historyStatus),
@@ -242,7 +243,7 @@ public final class StatisticsController extends PageController {
                 .map(entry -> Ui.label(entry.getKey() + " · " + DisplayFormats.number(entry.getValue()), "secondary"))
                 .toList());
         distributionStatus.setText(categories.isEmpty() ? (available ? "No sessions in this date range." : historyStatus)
-                : inPeriod.size() + " completed runs across " + daysPlayed + " active days");
+                : inPeriod.size() + " runs across " + daysPlayed + " active days");
 
         Map<LocalDate, Long> dailyPlays = new TreeMap<>();
         for (var run : inPeriod) dailyPlays.merge(run.completedAt().atZone(zone).toLocalDate(), 1L, Long::sum);
@@ -264,7 +265,7 @@ public final class StatisticsController extends PageController {
         Integer best = mode.getValue() == null ? null : records.get(mode.getValue());
         personalRecords.getChildren().add(Ui.label(best != null && best > 0
                 ? mode.getValue() + " · " + DisplayFormats.recordValue(mode.getValue(), best) : recordStatus, "secondary"));
-        var progression = trendRuns.stream().mapToInt(GameResult::completedLevels).max();
+        var progression = trendRuns.stream().filter(GameResult::eligibleScore).mapToInt(GameResult::completedLevels).max();
         if (progression.isPresent() && tracksProgress(mode.getValue().gameId())) {
             personalRecords.getChildren().add(Ui.label("Most stages or rounds completed · " + progression.getAsInt(), "small,muted"));
         }
@@ -273,11 +274,11 @@ public final class StatisticsController extends PageController {
         boolean individualTimed = individualMode.getValue() != null && individualMode.getValue().lowerIsBetter();
         var average = scoredRuns(individualRuns, individualTimed).stream()
                 .mapToLong(GameResult::finalScore).average();
-        var reached = individualRuns.stream().mapToInt(GameResult::highestLevel).max();
+        var reached = individualRuns.stream().filter(GameResult::eligibleScore).mapToInt(GameResult::highestLevel).max();
         var fastest = individualRuns.stream().filter(GameResult::eligibleCompletionTime).map(GameResult::duration)
                 .min(java.time.Duration::compareTo);
         individualStats.getChildren().setAll(
-                Ui.stat("game", "Completed runs", available ? DisplayFormats.number(individualRuns.size()) : "—", "Mode and date range"),
+                Ui.stat("game", "Runs played", available ? DisplayFormats.number(individualRuns.size()) : "—", "Mode and date range"),
                 Ui.stat("star", "Personal best", individualBest != null && individualBest > 0 ? DisplayFormats.recordValue(individualMode.getValue(), individualBest) : "—", "All time"),
                 Ui.stat("stats", individualTimed ? "Average time" : "Average score", average.isPresent()
                         ? DisplayFormats.recordValue(individualMode.getValue(), Math.round(average.getAsDouble())) : "—",
@@ -289,6 +290,7 @@ public final class StatisticsController extends PageController {
                 Ui.stat("trophy", "Wins / losses", available ? winsAndLosses(individualRuns) : "—", "Decided matches"));
         Map<GameResult.Metric, Long> bestDetails = new java.util.EnumMap<>(GameResult.Metric.class);
         for (GameResult run : individualRuns) {
+            if (!run.eligibleScore()) continue;
             run.metrics().forEach((metric, value) -> bestDetails.merge(metric, value, Math::max));
         }
         bestDetails.forEach((metric, value) -> individualStats.getChildren().add(

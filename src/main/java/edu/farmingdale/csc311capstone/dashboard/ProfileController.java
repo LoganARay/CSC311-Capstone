@@ -148,7 +148,7 @@ public final class ProfileController extends PageController {
             String when = WHEN.format(run.completedAt().atZone(ZoneId.systemDefault()));
             return recordRow(game, game.title() + "  ·  " + DashboardActivity.modeLabel(run.gameId(), run.mode()) + "  ·  "
                     + DisplayFormats.outcome(run.outcome().name()) + "  ·  " + when,
-                    DisplayFormats.number(run.finalScore()));
+                    run.eligibleScore() ? DisplayFormats.number(run.finalScore()) : "—");
         }).toList());
     }
 

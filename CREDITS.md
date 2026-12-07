@@ -46,13 +46,17 @@ The rest are from [Pixabay](https://pixabay.com) under the Pixabay Content Licen
 
 ## TV intro (Snake and Blackjack)
 
-The loading screen both TV games show when they open (`TvIntro/`, played by `TvBootIntro.java`). From [Pixabay](https://pixabay.com) under the Pixabay Content License (free to use, credit not required).
+The loading screen both TV games show when they open (`TvIntro/`, played by `TvBootIntro.java`), and the TV switching off when you quit (`TvPowerOff.java`). From [Pixabay](https://pixabay.com) under the Pixabay Content License (free to use, credit not required).
 
 | File in `TvIntro/` | Used for | Pixabay source | Pixabay ID |
 |---|---|---|---|
 | `tv-on.mp3` (only the power-on click, 0.15–1.1 s, faded out) | The TV switching on | freesound_community, "tv television on off" | 6224 |
+| `tv-off.mp3` (only the power-off click, 1.56–2.36 s, faded out) | The TV switching off when you quit | freesound_community, "tv television on off" | 6224 |
 | `test-card.mp4` (6 s cut from 0:02, resized to 640×480, original sound replaced with a silent track), and `test-card.jpg` (its first frame) | The test card | ["Test Picture TV Broadcast Break"](https://pixabay.com/videos/test-picture-tv-broadcast-break-2141/) | 2141 |
 | `glitch.mp3` (first 7 s, faded out) | The sound over the test card | soundreality, "glitch effect 3" | 530928 |
+
+
+`TvIntro/snake-face.png` (the snake looking out of the dark TV after you quit Blackjack) was drawn for this project, based on the style and colors of hamuko27's snake head (see Snake above).
 
 
 ## Blackjack

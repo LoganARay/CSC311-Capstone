@@ -10,6 +10,7 @@ import edu.farmingdale.csc311capstone.GameResult;
 import edu.farmingdale.csc311capstone.SceneSwitcher;
 import edu.farmingdale.csc311capstone.TerminalScreen;
 import edu.farmingdale.csc311capstone.TvBootIntro;
+import edu.farmingdale.csc311capstone.TvPowerOff;
 import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Direction;
 import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Mode;
 import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Point;
@@ -185,6 +186,7 @@ public class SnakeController {
     private Mode mode = Mode.CLASSIC;
     /** The last game whose score was sent to the database, so each game is sent once. */
     private SnakeMechanics submittedGame;
+    private long runStartedNs;                  // when the current game started moving (0 = not yet)
 
     // ------------------------------------------------------------------ demo
     // Like an arcade machine, a game plays itself behind the start screen.
@@ -208,6 +210,7 @@ public class SnakeController {
 
     private StaticPlan staticPlan;              // the static running right now, or null
     private TvBootIntro intro;                  // the TV powering on with the test card, when the game opens
+    private boolean poweringOff;                // Quit: the TV is switching off, then it's back to the menu
     private long staticStartedAt;
     private boolean staticSoundStarted;
     private boolean staticPeakDone;
@@ -300,14 +303,7 @@ public class SnakeController {
             if (game.state() != State.RUNNING) {
                 lastTick = now;
             }
-            if (game.isOver()) {
-                if (submittedGame != game) {
-                    submittedGame = game;
-                    if (!cheatedGame && !devMode) {
-                        saveCompletedRun();
-                    }
-                }
-            }
+            if (game.isOver()) saveFinishedGame();
             draw();
         }
     };
@@ -347,6 +343,7 @@ public class SnakeController {
         // Stop the loop when the player goes back to the main menu.
         scene.windowProperty().addListener((obs, oldWin, win) -> {
             if (win == null) {
+                saveRunOnExit();
                 intro.stop();
                 loop.stop();
                 sounds.stopAll();
@@ -705,6 +702,7 @@ public class SnakeController {
             sounds.stopMarketMusic();
             resetSecretChance();
             screenGlass.setFill(darkGrass);           // the grass comes back
+            saveRunOnExit();
             game = newGameFor(mode);   // not startNewGame(): that would cut off the static sound
             resetRunRecord();
             lastTick = 0;
@@ -815,6 +813,26 @@ public class SnakeController {
         }
     }
 
+    private void saveFinishedGame() {
+        if (submittedGame == game) return;
+        submittedGame = game;
+        if (!cheatedGame && !devMode) saveCompletedRun();
+    }
+
+    private void saveRunOnExit() {
+        if (game == null || run == null || runStartedNs == 0) return;
+        if (game.isOver()) {
+            saveFinishedGame();
+        } else if (!cheatedGame && !devMode) {
+            run.finish(0, 1, 0, GameResult.Outcome.ABANDONED, playedTime());
+        }
+    }
+
+    private java.time.Duration playedTime() {
+        return runStartedNs == 0 ? run.elapsed()
+                : java.time.Duration.ofNanos(System.nanoTime() - runStartedNs);
+    }
+
     private void saveCompletedRun() {
         ArcadeRun completed = run;
         Mode playedMode = game.mode();
@@ -823,7 +841,7 @@ public class SnakeController {
                 : playedMode == Mode.TIME_ATTACK && game.timeLeftMs() == 0
                         ? GameResult.Outcome.TIMEOUT : GameResult.Outcome.DEFEAT;
         highScores.merge(playedMode, score, Math::max);
-        completed.finish(score, 1, 0, outcome, completed.elapsed()).thenAccept(saved ->
+        completed.finish(score, 1, 0, outcome, playedTime()).thenAccept(saved ->
                 Platform.runLater(() -> {
                     if (completed.player().sameOwner(highScoreOwner)) {
                         saved.onlineBest().ifPresent(best -> highScores.merge(playedMode, best, Math::max));
@@ -837,6 +855,7 @@ public class SnakeController {
         sounds.stopAll(); // cut off the game-over / win sounds from the last round
         cancelCrashSequence();
         resetSecretChance();   // only hearts from this game count toward the black market
+        saveRunOnExit();
         game = newGameFor(mode);
         resetRunRecord();
         lastTick = 0;
@@ -848,6 +867,7 @@ public class SnakeController {
     private void resetRunRecord() {
         if (!ArcadeRecords.currentPlayer().sameOwner(highScoreOwner)) loadHighScores();
         run = new ArcadeRun(ArcadeMode.forRun("snake", game.mode().name()), "Snake");
+        runStartedNs = 0;
         cheatedGame = devMode;
     }
 
@@ -903,14 +923,33 @@ public class SnakeController {
         return measure.getLayoutBounds().getWidth();
     }
 
+    /** Quit: the TV switches off, stays dark for a moment, then it's back to the arcade menu. */
     private void quitToMainMenu() {
+        if (poweringOff) {
+            return;
+        }
+        poweringOff = true;
+        saveRunOnExit();
+        if (intro != null) intro.stop();
         cancelCrashSequence();
-        loop.stop();
+        loop.stop();                               // the board freezes as the picture goes
         sounds.stopAll();
-        SceneSwitcher.showMenu(root);
+        // The picture (board and menu) goes under the TV frame and CRT glass, which stay on top.
+        // in the dark screen: the masked dealer, as if he was the one playing
+        TvPowerOff.play(tvPane, tvPane.getChildren().indexOf(tvImage),
+                screenGlass.getX(), screenGlass.getY(), screenGlass.getWidth(), screenGlass.getHeight(),
+                TvPowerOff.dealerReflection(screenGlass.getWidth(), screenGlass.getHeight()),
+                () -> {
+                    if (root.getScene() != null && root.getScene().getWindow() != null) SceneSwitcher.showMenu(root);
+                }, tvImage, crtLayer);
+        menuBox.setVisible(false);                 // it's in the picture now, which switches off
     }
 
     private void onKey(KeyEvent e) {
+        if (poweringOff) {
+            e.consume();               // the TV is switching off
+            return;
+        }
         if (intro != null && intro.isRunning()) {
             intro.skip();              // any key skips the test card
             e.consume();
@@ -948,6 +987,7 @@ public class SnakeController {
             if (game.state() == State.READY) {
                 resetRunRecord();
                 game.start();
+                runStartedNs = System.nanoTime();
             }
             game.turn(dir);
             e.consume();
@@ -1186,7 +1226,9 @@ public class SnakeController {
             button.setStyle("-fx-background-color: transparent; -fx-padding: 0;");
             button.setFocusTraversable(false);
             button.setCursor(Cursor.HAND);
-            button.setOnAction(e -> action.run());
+            button.setOnAction(e -> {
+                if (!poweringOff) action.run();
+            });
             // Pointing at a button with the mouse selects it too, so only one is ever lit.
             button.hoverProperty().addListener((obs, was, isHover) -> {
                 if (isHover) {

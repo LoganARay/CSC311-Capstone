@@ -14,6 +14,7 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 final class DashboardActivity {
+    static final String ONLINE_WITH_ABANDONED = "Online history plus abandoned runs from this device";
     static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("MMM d, yyyy")
             .withZone(ZoneId.systemDefault());
 
@@ -24,7 +25,8 @@ final class DashboardActivity {
     }
 
     static boolean historyAvailable(String status) {
-        return status.equals("Online history") || status.equals("Guest history on this device");
+        return status.equals("Online history") || status.equals(ONLINE_WITH_ABANDONED)
+                || status.equals("Guest history on this device");
     }
 
     static String mostPlayed(List<GameResult> runs) {
@@ -46,7 +48,8 @@ final class DashboardActivity {
         return runs.stream().sorted(Comparator.comparing(GameResult::completedAt).reversed()).limit(5)
                 .<Node>map(run -> Ui.card(null, Ui.label(run.gameName() + " · " + modeLabel(run.gameId(), run.mode()),
                                 "secondary"),
-                        Ui.label(DisplayFormats.recordValue(run.gameId(), run.mode(), run.finalScore()) + " · " + run.outcome() + " · "
+                        Ui.label((run.eligibleScore() ? DisplayFormats.recordValue(run.gameId(), run.mode(), run.finalScore()) : "—")
+                                + " · " + run.outcome() + " · "
                                 + DATE.format(run.completedAt()), "small,muted"))).toList();
     }
 }

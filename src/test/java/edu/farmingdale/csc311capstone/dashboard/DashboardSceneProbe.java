@@ -281,6 +281,15 @@ public final class DashboardSceneProbe {
                                 case "tetris" -> ((Button) gameRoot.lookup("#mainMenu")).fire();
                                 default -> findButton(gameRoot, "Back to Arcade").fire();
                             }
+                            if (game.id().equals("snake") || game.id().equals("blackjack")) {
+                                check(stage.getScene().getRoot() == gameRoot,
+                                        game.title() + " waits for the TV shutdown");
+                                key(gameRoot, KeyCode.ENTER);
+                                check(stage.getScene().getRoot() == gameRoot,
+                                        game.title() + " ignores input during TV shutdown");
+                            }
+                        });
+                after(() -> stage.getScene().getRoot() == dashboard, () -> {
                             check(
                                     stage.getScene().getRoot() == dashboard,
                                     "Retained dashboard after " + game.title());
@@ -467,7 +476,7 @@ public final class DashboardSceneProbe {
                 @Override
                 public void run() {
                     if (ready.getAsBoolean()) action.run();
-                    else if (++attempts == 20) throw new AssertionError("Authentication did not complete");
+                    else if (++attempts == 20) throw new AssertionError("Timed out waiting for the expected dashboard state");
                     else steps.addFirst(this);
                 }
             });

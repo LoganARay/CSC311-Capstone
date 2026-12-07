@@ -163,7 +163,15 @@ public final class ArcadeRecords {
                     if (status == 0 || status == 401 || status == 429 || status >= 500) break;
                 }
             }
-            return changed ? HighScores.history(player).join() : remote;
+            List<GameResult> hosted = changed ? HighScores.history(player).join() : remote;
+            // Azure records completed runs. Abandoned runs remain on this device under the same account.
+            Map<UUID, GameResult> activity = new HashMap<>();
+            hosted.forEach(result -> activity.put(result.runId(), result));
+            local.stream().filter(result -> result.outcome() == GameResult.Outcome.ABANDONED)
+                    .forEach(result -> activity.putIfAbsent(result.runId(), result));
+            return activity.values().stream()
+                    .sorted(Comparator.comparing(GameResult::completedAt).reversed().thenComparing(GameResult::runId))
+                    .toList();
         });
     }
 

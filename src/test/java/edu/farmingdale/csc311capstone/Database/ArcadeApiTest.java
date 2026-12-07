@@ -123,7 +123,7 @@ class ArcadeApiTest {
             process = builder.start();
             assertTrue(process.waitFor(25, TimeUnit.SECONDS), "API probe timed out");
             assertEquals(0, process.exitValue(), Files.readString(output));
-            assertEquals(7, requests.get());
+            assertEquals(8, requests.get());
         } finally {
             releaseResult.countDown();
             if (process != null && process.isAlive()) process.destroyForcibly();
@@ -175,6 +175,26 @@ class ArcadeApiTest {
                 assertEquals(400, saving.join().onlineBest().orElseThrow());
                 pending.get(5, TimeUnit.SECONDS);
                 assertEquals(result, HighScores.history(alice).join().getFirst());
+
+                for (var abandonedMode : new HighScores.ArcadeMode[] {
+                        HighScores.ArcadeMode.BLACKJACK_CLASSIC, HighScores.ArcadeMode.SNAKE_CLASSIC
+                }) {
+                    var unfinished = new ArcadeRun(abandonedMode, abandonedMode.gameId());
+                    var duration = Duration.ofSeconds(5);
+                    assertTrue(unfinished.finish(0, 1, 0, GameResult.Outcome.ABANDONED, duration)
+                            .join().onlineBest().isEmpty());
+                    assertTrue(unfinished.finish(400, 1, 1, GameResult.Outcome.VICTORY, duration)
+                            .join().onlineBest().isEmpty());
+                    var assisted = new ArcadeRun(abandonedMode, abandonedMode.gameId());
+                    assisted.markAssisted();
+                    assisted.finish(0, 1, 0, GameResult.Outcome.ABANDONED, duration).join();
+                }
+                var activity = ArcadeRecords.dashboardResults(alice).join();
+                assertEquals(3, activity.size());
+                assertTrue(activity.contains(result));
+                assertEquals(2, activity.stream().filter(r -> r.outcome() == GameResult.Outcome.ABANDONED).count());
+                var anotherPlayer = new GameResult.Player(GameResult.Identity.VERIFIED, "9", "Bob");
+                assertTrue(ArcadeRecords.results(anotherPlayer).join().isEmpty());
 
                 var offline = new GameResult(OFFLINE_RUN, alice, "bomberman", "Bomberman", "STORY", 125,
                         1, 0, GameResult.Outcome.DEFEAT, Duration.ofSeconds(1), Instant.now(), Map.of());
