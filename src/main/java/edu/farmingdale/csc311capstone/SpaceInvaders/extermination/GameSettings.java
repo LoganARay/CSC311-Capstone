@@ -178,7 +178,7 @@ public final class GameSettings {
     public static final long LASER_GRAZE_SCORE = 50;           // points for grazing a laser beam (once per beam)
 
     // The run
-    public static final int RUN_LEVELS = 3;                    // how many STAGES a run plays in a row (empty stages are skipped)
+    public static final int RUN_LEVELS = 1;                    // how many STAGES a run plays in a row (empty stages are skipped)
     public static final double STAGE_CLEAR_TIME = 3;           // s the "STAGE CLEAR" banner shows before the next level
     public static final int SCOREBOARD_SIZE = 10;              // names kept on the scoreboard
 

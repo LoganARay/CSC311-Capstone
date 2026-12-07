@@ -158,9 +158,7 @@ public class SpaceInvadersController {
      * Each is {name, picture, x, y} (x, y = the planet's center on the map).
      */
     private static final Object[][] DESTINATIONS = {
-            {"URANUS", loadImage("map_uranus.png"), 130.0, 290.0},
-            {"EARTH", loadImage("map_earth.png"), 280.0, 290.0},
-            {"SUN", loadImage("map_sun.png"), 430.0, 290.0}};
+            {"URANUS", loadImage("map_uranus.png"), 280.0, 290.0}};
     /** How many screen pixels each map planet pixel takes. */
     private static final double MAP_PIXEL_SCALE = 3;
     /** Seconds the map stays up before the stage starts, its last FIZZLE_TIME fizzling out (Z or Space skips ahead). */
@@ -2976,7 +2974,8 @@ public class SpaceInvadersController {
 
     /**
      * Sends a finished game to the arcade's records (ArcadeRecords), under the signed-in player, so it shows up in
-     * the arcade's statistics. mode is "Planet Defense" or "Extermination".
+     * the arcade's statistics. mode is "Planet Defense" or "Extermination". A signed-in player's score also goes
+     * to the team's database (si_hpd / si_hex on dbo.player), where it's kept only if it beats their best.
      */
     private void saveRecord(String mode, long score, int levelReached, int levelsCleared, boolean won, long startNanos) {
         try {
@@ -2988,6 +2987,12 @@ public class SpaceInvadersController {
                     java.time.Duration.ofNanos(Math.max(0, System.nanoTime() - startNanos)), java.time.Instant.now());
             edu.farmingdale.csc311capstone.ArcadeRecords.save(result).exceptionally(failure -> {
                 System.err.println("Couldn't save the " + mode + " result: " + failure.getMessage());
+                return null;
+            });
+            String column = mode.equals("Planet Defense") ? "si_hpd" : "si_hex";
+            edu.farmingdale.csc311capstone.Database.HighScores.submit(recordPlayer, column,
+                    (int) Math.min(Integer.MAX_VALUE, Math.max(0, score))).exceptionally(failure -> {
+                System.err.println("Couldn't save the " + mode + " high score online: " + failure.getMessage());
                 return null;
             });
         } catch (RuntimeException e) {
