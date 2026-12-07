@@ -202,7 +202,7 @@ public final class SettingsController extends PageController {
                 art.setPrefSize(220, 255);
                 art.setMaxWidth(250);
                 VBox credits = new VBox(10,
-                        Ui.label("CSC311 ARCADE", "section-heading"),
+                        Ui.label(Ui.BRAND, "section-heading"),
                         Ui.label("CSC311 Advanced Programming · Group Capstone", "section-title"),
                         Ui.label("Version 1.0-SNAPSHOT · Java 25 · JavaFX 25", "secondary"),
                         Ui.label("Built by the CSC311 capstone team.", "secondary"),

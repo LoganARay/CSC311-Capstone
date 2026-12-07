@@ -52,7 +52,7 @@ public final class StatisticsController extends PageController {
                                         "No score history",
                                         "Session history is currently unavailable.")));
         Circle ring = new Circle(61, Color.TRANSPARENT);
-        ring.setStroke(Color.web("#414767"));
+        ring.setStroke(Color.web("#515a7a"));
         ring.setStrokeWidth(19);
         StackPane donut = new StackPane(ring, Ui.label("—\nGames", "secondary"));
         donut.setPrefHeight(155);

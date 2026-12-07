@@ -1,18 +1,24 @@
 package edu.farmingdale.csc311capstone.dashboard;
 
+import edu.farmingdale.csc311capstone.SceneSwitcher;
+
 import javafx.geometry.*;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
+import java.util.Locale;
+
 public final class Ui {
+    static final String BRAND = SceneSwitcher.MENU_TITLE.toUpperCase(Locale.ROOT);
+
     private Ui() {}
 
     static void brand(HBox brand) {
         ArcadeArt.loadPixelFont();
         Label logo = label("", "brand-icon");
         logo.setGraphic(Icons.of("mascot"));
-        brand.getChildren().setAll(logo, label("CSC311 ARCADE", "brand-name"));
+        brand.getChildren().setAll(logo, label(BRAND, "brand-name"));
     }
 
     static Tooltip tooltip(String text) {

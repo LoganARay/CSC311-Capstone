@@ -12,7 +12,7 @@
                 <VBox minWidth="0" fx:id="formArea" styleClass="auth-form-area" prefWidth="720">
                     <VBox styleClass="auth-card" spacing="10">
                         <Label text="NEW PLAYER" styleClass="auth-title" wrapText="true" minHeight="-Infinity"/>
-                        <Label text="Create your CSC311 Arcade account." styleClass="auth-subtitle" wrapText="true" minHeight="-Infinity"/>
+                        <Label text="Create your Arcade Frenzy account." styleClass="auth-subtitle" wrapText="true" minHeight="-Infinity"/>
                         <VBox spacing="8">
                             <Label text="Username" labelFor="$username" styleClass="field-label"/>
                             <TextField fx:id="username" promptText="Choose a username" onAction="#submit"/>

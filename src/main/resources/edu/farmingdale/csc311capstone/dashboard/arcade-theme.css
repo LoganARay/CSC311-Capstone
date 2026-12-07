@@ -1,17 +1,17 @@
 /* The dashboard, account scenes, and their owned dialogs opt into this theme. */
 .arcade-root, .auth-root {
-    -arcade-bg: #10101d;
-    -arcade-panel: #191a30;
-    -arcade-raised: #22243b;
-    -arcade-border: #414767;
-    -arcade-edge: #62688d;
-    -arcade-teal: #78aaa7;
-    -arcade-lavender: #9a8ab5;
-    -arcade-gold: #c6aa65;
-    -arcade-rose: #b47b99;
-    -arcade-ink: #dedbe8;
-    -arcade-muted: #b9b7cb;
-    -arcade-selection: #263c45;
+    -arcade-bg: #141424;
+    -arcade-panel: #1e2038;
+    -arcade-raised: #282c44;
+    -arcade-border: #515a7a;
+    -arcade-edge: #70789e;
+    -arcade-teal: #86b7b4;
+    -arcade-lavender: #aa9ac4;
+    -arcade-gold: #d3b670;
+    -arcade-rose: #c088a7;
+    -arcade-ink: #e8e5ef;
+    -arcade-muted: #c5c2d6;
+    -arcade-selection: #2e4650;
     -fx-background-color: -arcade-bg;
     -fx-font-family: "Monospaced";
     -fx-font-size: 14px;
@@ -82,22 +82,22 @@
 .arcade-root .button:hover, .arcade-root .toggle-button:hover, .auth-root .button:hover,
 .arcade-root .combo-box:hover { -arcade-fill: -arcade-raised; -arcade-frame: -arcade-lavender; }
 .arcade-root .button:pressed, .arcade-root .toggle-button:pressed, .auth-root .button:pressed {
-    -arcade-fill: #364455; -arcade-frame: -arcade-teal;
+    -arcade-fill: #3d4b5b; -arcade-frame: -arcade-teal;
 }
 .arcade-root .check-box:focused .box { -fx-border-color: -arcade-gold; }
 .arcade-root .button:disabled, .arcade-root .combo-box:disabled, .auth-root .button:disabled {
     -fx-opacity: .56; -fx-cursor: default;
 }
 .arcade-root .primary, .auth-root .primary, .arcade-root .play-button {
-    -arcade-fill: -arcade-selection; -arcade-frame: -arcade-teal; -fx-text-fill: #c2e3dc;
+    -arcade-fill: -arcade-selection; -arcade-frame: -arcade-teal; -fx-text-fill: #c4e4dd;
     -fx-font-weight: bold;
 }
 .arcade-root .primary:hover, .auth-root .primary:hover, .arcade-root .play-button:hover {
-    -arcade-fill: #304e55; -arcade-frame: #a5cac5;
+    -arcade-fill: #37545b; -arcade-frame: #a8ccc7;
 }
 .arcade-root .text-button, .auth-root .text-button {
     -arcade-fill: transparent; -arcade-frame: transparent;
-    -fx-text-fill: #c1afd7; -fx-padding: 4 6;
+    -fx-text-fill: #c3b2d8; -fx-padding: 4 6;
 }
 .arcade-root .page-scroll, .arcade-root .page-scroll > .viewport, .auth-root > .viewport {
     -fx-background-color: -arcade-bg; -fx-background-insets: 0; -fx-padding: 0;
@@ -115,7 +115,7 @@
     -arcade-frame: -arcade-border;
     -fx-padding: 19;
 }
-.arcade-root .featured { -arcade-fill: #15162a; -arcade-frame: -arcade-gold; -fx-padding: 13; }
+.arcade-root .featured { -arcade-fill: #1a1c33; -arcade-frame: -arcade-gold; -fx-padding: 13; }
 .arcade-root .standing-panel { -arcade-frame: -arcade-teal; }
 .arcade-root .featured-copy { -fx-padding: 10 0 10 19; -fx-min-width: 240; }
 .arcade-root .stat-card { -fx-padding: 17; }
@@ -158,13 +158,13 @@
 .arcade-root .table-cell { -fx-text-fill: -arcade-ink; }
 .arcade-root .score-cell { -fx-text-fill: -arcade-gold; -fx-alignment: center-right; }
 .arcade-root .podium {
-    -arcade-medal: #b8b7cc;
-    -arcade-medal-base: #30334a;
+    -arcade-medal: #babace;
+    -arcade-medal-base: #373a50;
     -fx-padding: 6 8;
     -fx-alignment: bottom-center;
 }
-.arcade-root .podium.gold { -arcade-medal: -arcade-gold; -arcade-medal-base: #40372c; }
-.arcade-root .podium.bronze { -arcade-medal: #bc8b79; -arcade-medal-base: #3c2d37; }
+.arcade-root .podium.gold { -arcade-medal: -arcade-gold; -arcade-medal-base: #473e33; }
+.arcade-root .podium.bronze { -arcade-medal: #be8f7e; -arcade-medal-base: #43343e; }
 .arcade-root .podium-block {
     -arcade-fill: -arcade-medal-base;
     -arcade-frame: -arcade-medal;
@@ -182,8 +182,8 @@
 }
 .arcade-root .check-box:selected .box { -fx-background-color: -arcade-teal; }
 .arcade-root .check-box:selected .mark { -fx-background-color: -arcade-bg; }
-.arcade-root .feedback, .auth-root .feedback { -fx-text-fill: #a5cac5; }
-.arcade-root .error, .auth-root .error { -fx-text-fill: #e5abc2; }
+.arcade-root .feedback, .auth-root .feedback { -fx-text-fill: #a8ccc7; }
+.arcade-root .error, .auth-root .error { -fx-text-fill: #e6aec4; }
 .arcade-root .notice, .auth-root .notice {
     -fx-background-color: -arcade-panel; -fx-border-color: transparent transparent transparent -arcade-lavender;
     -fx-padding: 7 10; -fx-text-fill: -arcade-muted; -fx-font-size: 12px; -fx-max-width: infinity;
@@ -191,11 +191,11 @@
 .arcade-root .chart-plot-background { -arcade-fill: -arcade-bg; -arcade-frame: -arcade-border; }
 .arcade-root .chart-vertical-grid-lines, .arcade-root .chart-horizontal-grid-lines { -fx-stroke: -arcade-border; }
 .arcade-root .axis { -fx-tick-label-fill: -arcade-muted; }
-.arcade-root .chart-series-area-fill { -fx-fill: #78aaa733; }
+.arcade-root .chart-series-area-fill { -fx-fill: #86b7b433; }
 .arcade-root .chart-series-area-line { -fx-stroke: -arcade-teal; -fx-stroke-width: 2; }
 .arcade-root .chart-area-symbol { -fx-background-color: -arcade-teal; -fx-background-radius: 0; }
 .auth-root .entrance { -fx-background-color: -arcade-bg; }
-.auth-root .auth-copy { -fx-background-color: #131425; -fx-padding: 14 16; -fx-alignment: center; }
+.auth-root .auth-copy { -fx-background-color: #1b1c2d; -fx-padding: 14 16; -fx-alignment: center; }
 .auth-root .auth-form-area { -fx-padding: 20 24; -fx-alignment: center; }
 .auth-root .auth-card { -fx-padding: 27 30; -fx-max-width: 530; }
 .auth-root .auth-title { -fx-font-size: 19px; -fx-text-fill: -arcade-gold; -fx-line-spacing: 6; }
@@ -208,7 +208,7 @@
 .arcade-root.dialog-pane .header-panel { -fx-background-color: -arcade-panel; }
 .arcade-tooltip {
     -fx-font-family: "Monospaced"; -fx-font-size: 12px; -fx-background-radius: 0;
-    -fx-background-color: #191a30; -fx-border-color: #62688d; -fx-text-fill: #dedbe8;
+    -fx-background-color: #1e2038; -fx-border-color: #70789e; -fx-text-fill: #e8e5ef;
 }
 .arcade-root .nav-button {
     -arcade-fill: transparent; -arcade-frame: transparent; -fx-padding: 9 8;
@@ -236,6 +236,11 @@
         0 11, 3 7, 6 3, 9 0,
         2 12, 5 8, 8 4, 10 2;
     -fx-background-radius: 0;
+}
+.arcade-root .game-card {
+    -fx-background-insets:
+        0 11, 3 7, 6 3, 9 0,
+        3 14, 6 10, 9 6, 12 3;
 }
 .arcade-root .button, .arcade-root .toggle-button, .auth-root .button,
 .arcade-root .combo-box, .arcade-root .search-box, .auth-root .text-field,

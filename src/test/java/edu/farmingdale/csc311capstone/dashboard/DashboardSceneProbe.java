@@ -152,7 +152,7 @@ public final class DashboardSceneProbe {
                                                             l.getText()
                                                                     .equals(
                                                                             tab.equals("About")
-                                                                                    ? "CSC311 ARCADE"
+                                                                                    ? "ARCADE FRENZY"
                                                                                     : tab
                                                                                             + " Settings")),
                                     "Settings tab content: " + tab);

@@ -176,7 +176,7 @@ public final class ArcadeShellController {
         accountButton.setGraphic(avatar);
         accountButton.setText(data.player().map(p -> "Player · " + p.displayName()).orElse("Guest · Sign in"));
         accountButton.setTooltip(Ui.tooltip(data.player().map(p -> "Open profile for " + p.username())
-                .orElse("Sign in to CSC311 Arcade")));
+                .orElse("Sign in to " + SceneSwitcher.MENU_TITLE)));
     }
 
     public BorderPane root() {

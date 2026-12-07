@@ -1,4 +1,4 @@
-# CSC311 Arcade retro redesign
+# Arcade Frenzy retro redesign
 
 The arcade uses one native JavaFX shell for browsing games, reviewing player information, and managing preferences. The design follows the supplied reference boards with a pixel masthead, an always-visible sidebar, muted cabinet art, layered stepped frames, and square controls.
 
@@ -6,16 +6,16 @@ The arcade uses one native JavaFX shell for browsing games, reviewing player inf
 
 | Role | Color |
 | --- | --- |
-| Background | `#10101D` |
-| Panel | `#191A30` |
-| Border | `#414767` |
-| Selected and primary accent | `#78AAA7` |
-| Secondary accent | `#9A8AB5` |
-| Scores and highlights | `#C6AA65` |
-| Artwork accent | `#B47B99` |
-| Primary text | `#DEDBE8` |
+| Background | `#141424` |
+| Panel | `#1E2038` |
+| Border | `#515A7A` |
+| Selected and primary accent | `#86B7B4` |
+| Secondary accent | `#AA9AC4` |
+| Scores and highlights | `#D3B670` |
+| Artwork accent | `#C088A7` |
+| Primary text | `#E8E5EF` |
 
-The existing Press Start 2P resource supplies the masthead, page headings, cabinet titles, and large values. Monospaced system text keeps forms, controls, and rankings readable. `arcade-theme.css` owns the palette, focus and selection states, tables, form fields, chart axes and plot, notifications, and shared panels. Layered JavaFX backgrounds form fixed-size pixel steps on cards, panels, and controls as the window resizes. `ArcadeArt` paints the cabinet, feature banner, and original game-specific library illustrations on JavaFX Canvas. `Icons` and `Ui` provide reusable pixel masks, player avatars, branding, and shared controls.
+The existing Press Start 2P resource supplies the masthead, page headings, cabinet titles, and large values. Monospaced system text keeps forms, controls, and rankings readable. `arcade-theme.css` owns the palette, focus and selection states, tables, form fields, chart axes and plot, notifications, and shared panels. Layered JavaFX backgrounds form fixed-size pixel steps on cards, panels, and controls as the window resizes. Game cards use a three-pixel outer frame. `ArcadeArt` paints the cabinet, feature banner, and original game-specific library illustrations on JavaFX Canvas. `Icons` and `Ui` provide reusable pixel masks, player avatars, branding, and shared controls.
 
 The stylesheet is loaded through the dashboard and account FXML roots. The shell uses its theme for its owned launch-error alert. The existing scene switcher restores the dashboard and window geometry after a game.
 
