@@ -21,7 +21,7 @@
             <Button text="Next →" disable="true"/>
         </HBox>
     </VBox>
-    <HBox styleClass="panel" spacing="14" alignment="CENTER_LEFT">
+    <HBox styleClass="panel,standing-panel" spacing="14" alignment="CENTER_LEFT">
         <VBox spacing="6" HBox.hgrow="ALWAYS">
             <Label text="YOUR STANDING" styleClass="section-title"/>
             <Label fx:id="standing" styleClass="secondary" wrapText="true" minHeight="-Infinity"/>

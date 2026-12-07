@@ -58,51 +58,45 @@
 .arcade-root .sidebar-mark .pixel-icon { -fx-fill: -arcade-edge; }
 .arcade-root .separator .line, .auth-root .separator .line { -fx-border-color: -arcade-border; -fx-border-width: 1 0 0; }
 
-.arcade-root .nav-button.selected, .arcade-root .toggle-button:selected {
-    -fx-background-color: -arcade-selection; -fx-border-color: -arcade-teal;
+.arcade-root .nav-button.selected, .arcade-root .nav-button.selected:hover,
+.arcade-root .toggle-button:selected {
+    -arcade-fill: -arcade-selection; -arcade-frame: -arcade-teal;
 }
 .arcade-root .nav-button.selected .pixel-icon { -fx-fill: -arcade-teal; }
 .arcade-root .account-button { -fx-graphic-text-gap: 9; -fx-padding: 4 9; }
 .arcade-root .small-avatar, .arcade-root .avatar {
-    -fx-background-color: -arcade-bg; -fx-border-color: -arcade-edge;
+    -arcade-fill: -arcade-bg; -arcade-frame: -arcade-edge;
     -fx-alignment: center; -fx-padding: 5;
 }
 .arcade-root .avatar { -fx-padding: 13; }
 .arcade-root .button, .arcade-root .toggle-button, .auth-root .button,
 .arcade-root .combo-box, .auth-root .combo-box,
 .arcade-root .text-field, .auth-root .text-field {
-    -fx-background-color: -arcade-panel;
-    -fx-background-insets: 0;
-    -fx-background-radius: 0;
-    -fx-border-radius: 0;
-    -fx-border-color: -arcade-edge;
+    -arcade-fill: -arcade-panel;
+    -arcade-frame: -arcade-edge;
     -fx-text-fill: -arcade-ink;
     -fx-padding: 7 10;
 }
 .arcade-root .button, .arcade-root .toggle-button, .auth-root .button,
 .arcade-root .combo-box, .arcade-root .check-box { -fx-cursor: hand; }
 .arcade-root .button:hover, .arcade-root .toggle-button:hover, .auth-root .button:hover,
-.arcade-root .combo-box:hover { -fx-background-color: -arcade-raised; -fx-border-color: -arcade-lavender; }
+.arcade-root .combo-box:hover { -arcade-fill: -arcade-raised; -arcade-frame: -arcade-lavender; }
 .arcade-root .button:pressed, .arcade-root .toggle-button:pressed, .auth-root .button:pressed {
-    -fx-background-color: #364455; -fx-border-color: -arcade-teal;
+    -arcade-fill: #364455; -arcade-frame: -arcade-teal;
 }
-.arcade-root .button:focused, .arcade-root .toggle-button:focused, .auth-root .button:focused,
-.arcade-root .combo-box:focused, .arcade-root .text-field:focused, .auth-root .text-field:focused,
-.arcade-root .check-box:focused .box {
-    -fx-border-color: -arcade-gold; -fx-border-style: segments(3px, 2px);
-}
+.arcade-root .check-box:focused .box { -fx-border-color: -arcade-gold; }
 .arcade-root .button:disabled, .arcade-root .combo-box:disabled, .auth-root .button:disabled {
     -fx-opacity: .56; -fx-cursor: default;
 }
 .arcade-root .primary, .auth-root .primary, .arcade-root .play-button {
-    -fx-background-color: -arcade-selection; -fx-border-color: -arcade-teal; -fx-text-fill: #c2e3dc;
+    -arcade-fill: -arcade-selection; -arcade-frame: -arcade-teal; -fx-text-fill: #c2e3dc;
     -fx-font-weight: bold;
 }
 .arcade-root .primary:hover, .auth-root .primary:hover, .arcade-root .play-button:hover {
-    -fx-background-color: #304e55; -fx-border-color: #a5cac5;
+    -arcade-fill: #304e55; -arcade-frame: #a5cac5;
 }
 .arcade-root .text-button, .auth-root .text-button {
-    -fx-background-color: transparent; -fx-border-color: transparent;
+    -arcade-fill: transparent; -arcade-frame: transparent;
     -fx-text-fill: #c1afd7; -fx-padding: 4 6;
 }
 .arcade-root .page-scroll, .arcade-root .page-scroll > .viewport, .auth-root > .viewport {
@@ -117,16 +111,19 @@
 .auth-root .scroll-bar .increment-button, .auth-root .scroll-bar .decrement-button { -fx-padding: 2; }
 .arcade-root .panel, .arcade-root .stat-card, .arcade-root .profile-banner,
 .arcade-root .featured, .auth-root .auth-card, .arcade-root .game-card {
-    -fx-padding: 15;
+    -arcade-fill: -arcade-panel;
+    -arcade-frame: -arcade-border;
+    -fx-padding: 19;
 }
-.arcade-root .featured { -fx-padding: 7; }
+.arcade-root .featured { -arcade-fill: #15162a; -arcade-frame: -arcade-gold; -fx-padding: 13; }
+.arcade-root .standing-panel { -arcade-frame: -arcade-teal; }
 .arcade-root .featured-copy { -fx-padding: 10 0 10 19; -fx-min-width: 240; }
-.arcade-root .stat-card { -fx-padding: 12; }
+.arcade-root .stat-card { -fx-padding: 17; }
 .arcade-root .stat-value { -fx-font-size: 16px; -fx-text-fill: -arcade-gold; }
-.arcade-root .search-box { -fx-background-color: -arcade-panel; -fx-border-color: -arcade-edge; -fx-padding: 0 5 0 8; }
-.arcade-root .search-box:focus-within { -fx-border-color: -arcade-gold; }
-.arcade-root .search-box .text-field { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 7 0; }
-.arcade-root .clear-button { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 3 6; }
+.arcade-root .search-box { -arcade-fill: -arcade-panel; -arcade-frame: -arcade-edge; -fx-padding: 1 6 1 9; }
+.arcade-root .search-box:focus-within { -arcade-frame: -arcade-gold; }
+.arcade-root .search-box .text-field { -fx-background-color: transparent; -fx-padding: 7 0; }
+.arcade-root .clear-button { -arcade-fill: transparent; -arcade-frame: transparent; -fx-padding: 3 6; }
 .arcade-root .filter, .arcade-root .settings-tab { -fx-padding: 7 9; }
 .arcade-root .settings-tab { -fx-min-width: 92; }
 .arcade-root .combo-box { -fx-padding: 2 4; }
@@ -134,15 +131,11 @@
 .arcade-root .combo-box .arrow { -fx-background-color: -arcade-lavender; }
 .arcade-root .combo-box-popup .list-view { -fx-background-color: -arcade-panel; -fx-border-color: -arcade-edge; }
 .arcade-root .combo-box-popup .list-cell:hover, .arcade-root .combo-box-popup .list-cell:selected { -fx-background-color: -arcade-selection; }
-.arcade-root .game-card {
-    -fx-background-color: -cabinet-accent, -arcade-bg, -arcade-panel;
-    -fx-background-insets: 0, 1, 2;
-    -fx-background-radius: 3, 2, 1;
-    -fx-padding: 3;
-}
+.arcade-root .game-card { -fx-padding: 11; }
 .arcade-root .game-card:hover, .arcade-root .game-card:focus-within {
-    -fx-background-color: -arcade-teal, -arcade-bg, -arcade-raised;
+    -arcade-fill: -arcade-raised; -arcade-frame: -arcade-teal;
 }
+.arcade-root .cabinet-display { -arcade-fill: -arcade-bg; -arcade-frame: -cabinet-accent; -fx-padding: 5; }
 .arcade-root .card-copy { -fx-padding: 10 9 8; }
 .arcade-root .game-title { -fx-font-size: 11px; -fx-line-spacing: 4; }
 .arcade-root .category-label { -fx-font-size: 10px; -fx-text-fill: -cabinet-accent; }
@@ -152,7 +145,7 @@
 .arcade-root .empty-state .label { -fx-alignment: center; -fx-text-alignment: center; -fx-max-width: 460; }
 .arcade-root .empty-title { -fx-font-weight: bold; }
 .arcade-root .table-view {
-    -fx-background-color: -arcade-bg; -fx-border-color: -arcade-edge; -fx-padding: 1;
+    -arcade-fill: -arcade-bg; -arcade-frame: -arcade-edge; -fx-padding: 5;
     -fx-table-cell-border-color: transparent;
 }
 .arcade-root .table-view .column-header-background, .arcade-root .table-view .column-header,
@@ -173,9 +166,8 @@
 .arcade-root .podium.gold { -arcade-medal: -arcade-gold; -arcade-medal-base: #40372c; }
 .arcade-root .podium.bronze { -arcade-medal: #bc8b79; -arcade-medal-base: #3c2d37; }
 .arcade-root .podium-block {
-    -fx-background-color: -arcade-medal-base;
-    -fx-border-color: -arcade-medal;
-    -fx-border-width: 2 1 1;
+    -arcade-fill: -arcade-medal-base;
+    -arcade-frame: -arcade-medal;
 }
 .arcade-root .podium-number, .arcade-root .podium-score { -fx-text-fill: -arcade-medal; }
 .arcade-root .podium-number { -fx-font-size: 19px; }
@@ -196,7 +188,7 @@
     -fx-background-color: -arcade-panel; -fx-border-color: transparent transparent transparent -arcade-lavender;
     -fx-padding: 7 10; -fx-text-fill: -arcade-muted; -fx-font-size: 12px; -fx-max-width: infinity;
 }
-.arcade-root .chart-plot-background { -fx-background-color: -arcade-bg; }
+.arcade-root .chart-plot-background { -arcade-fill: -arcade-bg; -arcade-frame: -arcade-border; }
 .arcade-root .chart-vertical-grid-lines, .arcade-root .chart-horizontal-grid-lines { -fx-stroke: -arcade-border; }
 .arcade-root .axis { -fx-tick-label-fill: -arcade-muted; }
 .arcade-root .chart-series-area-fill { -fx-fill: #78aaa733; }
@@ -205,9 +197,9 @@
 .auth-root .entrance { -fx-background-color: -arcade-bg; }
 .auth-root .auth-copy { -fx-background-color: #131425; -fx-padding: 14 16; -fx-alignment: center; }
 .auth-root .auth-form-area { -fx-padding: 20 24; -fx-alignment: center; }
-.auth-root .auth-card { -fx-padding: 23 26; -fx-max-width: 530; }
+.auth-root .auth-card { -fx-padding: 27 30; -fx-max-width: 530; }
 .auth-root .auth-title { -fx-font-size: 19px; -fx-text-fill: -arcade-gold; -fx-line-spacing: 6; }
-.auth-root .text-field { -fx-background-color: -arcade-bg; -fx-prompt-text-fill: -arcade-muted; }
+.auth-root .text-field { -arcade-fill: -arcade-bg; -fx-prompt-text-fill: -arcade-muted; }
 .auth-root .field-label { -fx-font-size: 12px; -fx-font-weight: bold; }
 .auth-root .password-box { -fx-spacing: 6; -fx-alignment: center-left; }
 .auth-root .visibility-button { -fx-min-width: 55; }
@@ -219,11 +211,11 @@
     -fx-background-color: #191a30; -fx-border-color: #62688d; -fx-text-fill: #dedbe8;
 }
 .arcade-root .nav-button {
-    -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 9 8;
+    -arcade-fill: transparent; -arcade-frame: transparent; -fx-padding: 9 8;
     -fx-alignment: center-left; -fx-graphic-text-gap: 9; -fx-font-weight: bold;
 }
-.arcade-root .nav-button:hover { -fx-background-color: -arcade-raised; -fx-border-color: -arcade-edge; }
-.arcade-root .nav-button:focused { -fx-border-color: -arcade-gold; }
+.arcade-root .nav-button:hover { -arcade-fill: -arcade-raised; -arcade-frame: -arcade-edge; }
+
 .arcade-root .player-pixels .pixel-icon { -fx-fill: -arcade-teal; }
 .arcade-root .guest-pixels .pixel-icon { -fx-fill: -arcade-lavender; }
 .arcade-root .toggle-switch { -fx-min-width: 71; -fx-alignment: center-left; -fx-graphic-text-gap: 7; }
@@ -234,14 +226,37 @@
     -fx-background-color: -arcade-teal; -fx-border-color: -arcade-teal;
 }
 .arcade-root .text-field { -fx-prompt-text-fill: -arcade-muted; }
+/* Overlap square rectangles to form fixed pixel steps at any component width. */
 .arcade-root .panel, .arcade-root .stat-card, .arcade-root .profile-banner,
-.arcade-root .featured, .auth-root .auth-card {
-    -fx-background-color: -arcade-panel;
-    -fx-background-insets: 3;
+.arcade-root .featured, .auth-root .auth-card, .arcade-root .game-card {
+    -fx-background-color:
+        -arcade-frame, -arcade-frame, -arcade-frame, -arcade-frame,
+        -arcade-fill, -arcade-fill, -arcade-fill, -arcade-fill;
+    -fx-background-insets:
+        0 11, 3 7, 6 3, 9 0,
+        2 12, 5 8, 8 4, 10 2;
     -fx-background-radius: 0;
-    -fx-border-image-source: url("pixel-frame.png");
-    -fx-border-image-slice: 7;
-    -fx-border-image-width: 7;
-    -fx-border-image-repeat: stretch;
 }
-.arcade-root .featured { -fx-background-color: #15162a; }
+.arcade-root .button, .arcade-root .toggle-button, .auth-root .button,
+.arcade-root .combo-box, .arcade-root .search-box, .auth-root .text-field,
+.arcade-root .table-view, .arcade-root .chart-plot-background,
+.arcade-root .avatar, .arcade-root .small-avatar,
+.arcade-root .podium-block, .arcade-root .cabinet-display {
+    -fx-background-color:
+        -arcade-frame, -arcade-frame, -arcade-frame,
+        -arcade-fill, -arcade-fill, -arcade-fill;
+    -fx-background-insets:
+        0 6, 2 3, 4 0,
+        1 7, 3 4, 5 1;
+    -fx-background-radius: 0;
+}
+/* Put keyboard focus above hover, selected, and primary-action accents. */
+.arcade-root .button:focused, .arcade-root .toggle-button:focused, .auth-root .button:focused,
+.arcade-root .combo-box:focused, .auth-root .text-field:focused,
+.arcade-root .nav-button.selected:focused {
+    -arcade-frame: -arcade-gold;
+}
+.arcade-root .nav-button:focused, .arcade-root .text-button:focused,
+.auth-root .text-button:focused, .arcade-root .clear-button:focused {
+    -arcade-fill: -arcade-panel;
+}

@@ -12,8 +12,10 @@ public final class GameCard extends VBox {
         setMinWidth(0);
         setMaxWidth(Double.MAX_VALUE);
         ArcadeArt art = new ArcadeArt(game.id());
-        art.setPrefHeight(112);
-        art.setMaxHeight(112);
+        StackPane display = new StackPane(art);
+        display.getStyleClass().add("cabinet-display");
+        display.setPrefHeight(112);
+        display.setMaxHeight(112);
         Label name = Ui.label(game.title().toUpperCase(Locale.ROOT), "game-title");
         Label category = Ui.label(game.category(), "category-label");
         Label description = Ui.label(game.description(), "card-description");
@@ -25,6 +27,6 @@ public final class GameCard extends VBox {
         play.setMaxWidth(Double.MAX_VALUE);
         VBox copy = new VBox(5, name, category, description, play);
         copy.getStyleClass().add("card-copy");
-        getChildren().addAll(art, copy);
+        getChildren().addAll(display, copy);
     }
 }

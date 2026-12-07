@@ -15,7 +15,7 @@ The arcade uses one native JavaFX shell for browsing games, reviewing player inf
 | Artwork accent | `#B47B99` |
 | Primary text | `#DEDBE8` |
 
-The existing Press Start 2P resource supplies the masthead, page headings, cabinet titles, and large values. Monospaced system text keeps forms, controls, and rankings readable. `arcade-theme.css` owns the palette, focus and selection states, tables, form fields, chart axes and plot, notifications, and shared panels. The stepped frame is a tiny nine-slice PNG. `ArcadeArt` paints the cabinet, feature banner, and original game-specific library illustrations on JavaFX Canvas. `Icons` and `Ui` provide reusable pixel masks, player avatars, branding, and shared controls.
+The existing Press Start 2P resource supplies the masthead, page headings, cabinet titles, and large values. Monospaced system text keeps forms, controls, and rankings readable. `arcade-theme.css` owns the palette, focus and selection states, tables, form fields, chart axes and plot, notifications, and shared panels. Layered JavaFX backgrounds form fixed-size pixel steps on cards, panels, and controls as the window resizes. `ArcadeArt` paints the cabinet, feature banner, and original game-specific library illustrations on JavaFX Canvas. `Icons` and `Ui` provide reusable pixel masks, player avatars, branding, and shared controls.
 
 The stylesheet is loaded through the dashboard and account FXML roots. The shell uses its theme for its owned launch-error alert. The existing scene switcher restores the dashboard and window geometry after a game.
 
@@ -37,7 +37,7 @@ The upstream Tetris menu currently has no Arcade return button. The probe exerci
 
 ## Source files
 
-- `src/main/resources/edu/farmingdale/csc311capstone/hello-view.fxml` and the seven page resources, `arcade-theme.css`, and `pixel-frame.png` in its `dashboard/` subdirectory.
+- `src/main/resources/edu/farmingdale/csc311capstone/hello-view.fxml` and the seven page resources and `arcade-theme.css` in its `dashboard/` subdirectory.
 - `src/main/java/edu/farmingdale/csc311capstone/dashboard/` contains the changes to `ArcadeShellController`, `HomeController`, `LeaderboardController`, `StatisticsController`, `ProfileController`, `SettingsController`, `AuthController`, `ArcadeArt`, `Icons`, `Ui`, `GameCard`, and the visual accents in `GameCatalog`.
 - `src/test/java/edu/farmingdale/csc311capstone/dashboard/` contains the updates to `DashboardSceneProbe`, `DashboardSceneTest`, and `GameCatalogTest`.
 
