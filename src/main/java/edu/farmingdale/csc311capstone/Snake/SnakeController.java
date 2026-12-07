@@ -8,6 +8,7 @@ import edu.farmingdale.csc311capstone.GameResult;
 import edu.farmingdale.csc311capstone.SceneSwitcher;
 import edu.farmingdale.csc311capstone.TerminalScreen;
 import edu.farmingdale.csc311capstone.TvBootIntro;
+import edu.farmingdale.csc311capstone.TvPowerOff;
 import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Direction;
 import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Mode;
 import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Point;
@@ -208,6 +209,7 @@ public class SnakeController {
 
     private StaticPlan staticPlan;              // the static running right now, or null
     private TvBootIntro intro;                  // the TV powering on with the test card, when the game opens
+    private boolean poweringOff;                // Quit: the TV is switching off, then it's back to the menu
     private long staticStartedAt;
     private boolean staticSoundStarted;
     private boolean staticPeakDone;
@@ -927,14 +929,27 @@ public class SnakeController {
         return measure.getLayoutBounds().getWidth();
     }
 
+    /** Quit: the TV switches off, stays dark for a moment, then it's back to the arcade menu. */
     private void quitToMainMenu() {
+        if (poweringOff) {
+            return;
+        }
+        poweringOff = true;
         cancelCrashSequence();
-        loop.stop();
+        loop.stop();                               // the board freezes as the picture goes
         sounds.stopAll();
-        SceneSwitcher.showMenu(root);
+        // The picture (board and menu) goes under the TV frame and CRT glass, which stay on top.
+        TvPowerOff.play(tvPane, tvPane.getChildren().indexOf(tvImage),
+                screenGlass.getX(), screenGlass.getY(), screenGlass.getWidth(), screenGlass.getHeight(),
+                () -> SceneSwitcher.showMenu(root), tvImage, crtLayer);
+        menuBox.setVisible(false);                 // it's in the picture now, which switches off
     }
 
     private void onKey(KeyEvent e) {
+        if (poweringOff) {
+            e.consume();               // the TV is switching off
+            return;
+        }
         if (intro != null && intro.isRunning()) {
             intro.skip();              // any key skips the test card
             e.consume();

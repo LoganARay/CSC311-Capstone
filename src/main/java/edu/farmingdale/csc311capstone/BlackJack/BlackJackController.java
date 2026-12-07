@@ -13,6 +13,7 @@ import edu.farmingdale.csc311capstone.GameResult;
 import edu.farmingdale.csc311capstone.SceneSwitcher;
 import edu.farmingdale.csc311capstone.TerminalScreen;
 import edu.farmingdale.csc311capstone.TvBootIntro;
+import edu.farmingdale.csc311capstone.TvPowerOff;
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -187,6 +188,7 @@ public class BlackJackController {
 
     private CrtTv tv;
     private TvBootIntro intro;   // the TV powering on with the test card, when the game opens
+    private boolean poweringOff; // Quit: the TV is switching off, then it's back to the menu
     private Canvas canvas;            // what's shown on the TV (full size)
     private Canvas low;               // the table, drawn at low resolution
     private int lw;                   // low-resolution width and height
@@ -595,11 +597,18 @@ public class BlackJackController {
         nextDealAt += DEAL_GAP_MS * 1_000_000L;
     }
 
+    /** Quit: the TV switches off, stays dark for a moment, then it's back to the arcade menu. */
     private void quitToMainMenu() {
-        loop.stop();
-        tv.stop();
+        if (poweringOff) {
+            return;
+        }
+        poweringOff = true;
         stopMusic();
-        SceneSwitcher.showMenu(root);
+        loop.stop();                     // the table freezes as the picture goes
+        TvPowerOff.play(tv.screen(), -1, 0, 0, tv.screenWidth(), tv.screenHeight(), () -> {
+            tv.stop();
+            SceneSwitcher.showMenu(root);
+        });
     }
 
     // ------------------------------------------------------------------ menus
@@ -689,6 +698,9 @@ public class BlackJackController {
 
     private void onKey(KeyEvent e) {
         e.consume();
+        if (poweringOff) {
+            return;                     // the TV is switching off
+        }
         if (intro != null && intro.isRunning()) {
             intro.skip();               // any key skips the test card
             return;
@@ -809,7 +821,7 @@ public class BlackJackController {
     }
 
     private void onMouseClicked(MouseEvent e) {
-        if (terminal != null) {
+        if (terminal != null || poweringOff) {
             return;                     // the terminal is keyboard only
         }
         if (e.getButton() == MouseButton.SECONDARY || tv.isStaticRunning()) {
