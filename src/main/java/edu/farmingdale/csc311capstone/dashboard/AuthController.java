@@ -1,7 +1,7 @@
 package edu.farmingdale.csc311capstone.dashboard;
 
 import edu.farmingdale.csc311capstone.SceneSwitcher;
-import edu.farmingdale.csc311capstone.Database.DatabaseConnect;
+import edu.farmingdale.csc311capstone.Database.ArcadeApi;
 
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
@@ -9,7 +9,6 @@ import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
-import java.sql.SQLException;
 import java.util.List;
 
 public abstract class AuthController {
@@ -27,12 +26,11 @@ public abstract class AuthController {
 
     @FunctionalInterface
     interface AccountRequest {
-        boolean submit(String username, String password, boolean registration) throws SQLException;
+        boolean submit(String username, String password, boolean registration) throws Exception;
     }
 
-    AccountRequest accountRequest = (name, secret, registration) -> registration
-            ? DatabaseConnect.register(name, secret)
-            : DatabaseConnect.login(name, secret);
+    AccountRequest accountRequest = (name, secret, registration) ->
+            ArcadeApi.authenticate(name, secret, registration).join();
 
     @FXML
     private void initialize() {
@@ -116,7 +114,7 @@ public abstract class AuthController {
         Scene scene = root.getScene();
         Task<Boolean> task = new Task<>() {
             @Override
-            protected Boolean call() throws SQLException {
+            protected Boolean call() throws Exception {
                 return accountRequest.submit(name, secret, registration);
             }
         };
@@ -137,7 +135,12 @@ public abstract class AuthController {
             request = null;
             if (scene.getWindow() == null) return;
             clearSecrets();
-            showAuthenticationError("Could not reach account services. Try again or continue as a guest.");
+            int status = ArcadeApi.status(task.getException());
+            showAuthenticationError(switch (status) {
+                case 400 -> "Check the username and password requirements and try again.";
+                case 429 -> "Too many attempts. Wait a minute and try again.";
+                default -> "Account services may be starting up or unavailable. Try again or continue as a guest.";
+            });
         });
         Thread.ofVirtual().name("arcade-authentication").start(task);
     }

@@ -139,7 +139,12 @@ public final class ArcadeShellController {
 
     public void signIn(String username) {
         edu.farmingdale.csc311capstone.ArcadeRecords.usePlayer(
-                edu.farmingdale.csc311capstone.Database.DatabaseConnect.playerFor(username));
+                edu.farmingdale.csc311capstone.Database.ArcadeApi.playerFor(username));
+        edu.farmingdale.csc311capstone.Database.ArcadeApi.onExpiration(player -> javafx.application.Platform.runLater(() -> {
+            if (edu.farmingdale.csc311capstone.ArcadeRecords.currentPlayer() != player) return;
+            signOut();
+            pageDescription.setText("Your session expired. Sign in again to use online records.");
+        }));
         String verifiedName = edu.farmingdale.csc311capstone.ArcadeRecords.currentPlayer().username();
         HelloApplication.username = verifiedName;
         setData(new DashboardData(Optional.of(new DashboardData.Player(verifiedName, verifiedName, null, "")),
@@ -147,7 +152,7 @@ public final class ArcadeShellController {
     }
 
     public void signOut() {
-        edu.farmingdale.csc311capstone.Database.DatabaseConnect.clearPlayer();
+        edu.farmingdale.csc311capstone.Database.ArcadeApi.logout();
         edu.farmingdale.csc311capstone.ArcadeRecords.usePlayer(edu.farmingdale.csc311capstone.GameResult.Player.guest());
         HelloApplication.username = "no_user";
         setData(new DashboardData(Optional.empty(), List.of(), data.rankings(),

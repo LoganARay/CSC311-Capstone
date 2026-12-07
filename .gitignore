@@ -39,3 +39,12 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+# Local database metadata and deployment secrets
+/.idea/dataSources.xml
+/.idea/dataSources.local.xml
+/.idea/dataSources/
+/backend/.env
+/.env
+
+/backend/.render.env

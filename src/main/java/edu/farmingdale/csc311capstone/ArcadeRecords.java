@@ -1,6 +1,7 @@
 package edu.farmingdale.csc311capstone;
 
 import edu.farmingdale.csc311capstone.Database.HighScores;
+import edu.farmingdale.csc311capstone.Database.ArcadeApi;
 
 import java.nio.file.*;
 import java.nio.channels.FileChannel;
@@ -79,7 +80,7 @@ public final class ArcadeRecords {
 
     public record SavedScore(OptionalInt onlineBest) {}
 
-    /** Distinguishes a failed Azure sync from a successful local run save. */
+    /** Distinguishes a failed online sync from a successful local run save. */
     public static final class OnlineScoreException extends RuntimeException {
         private OnlineScoreException(Throwable cause) { super("Online result could not be synchronized", cause); }
     }
@@ -90,18 +91,12 @@ public final class ArcadeRecords {
         }
 
         var mode = HighScores.ArcadeMode.forRun(result.gameId(), result.mode());
-        return CompletableFuture.supplyAsync(() -> {
-            saveLocally(result);
-            // Drain submissions on normal exit using the existing non-daemon records worker.
-            // JDBC runs on the shared high-score worker. Neither operation uses the FX thread.
-            try {
-                int best = HighScores.submit(result, mode).join();
-                HighScores.saveHistory(result).join();
-                return new SavedScore(OptionalInt.of(best));
-            } catch (CompletionException failure) {
-                throw new OnlineScoreException(failure.getCause());
-            }
-        }, WORKER);
+        return save(result).thenCompose(ignored -> HighScores.submit(result, mode)
+                .handle((best, failure) -> {
+                    if (failure != null) throw new OnlineScoreException(failure instanceof CompletionException
+                            && failure.getCause() != null ? failure.getCause() : failure);
+                    return new SavedScore(OptionalInt.of(best));
+                }));
     }
 
     public static boolean onlineSaveFailed(Throwable failure) {
@@ -139,18 +134,20 @@ public final class ArcadeRecords {
                 var mode = HighScores.ArcadeMode.forGame(result.gameId()).stream()
                         .filter(candidate -> candidate.mode().equals(result.mode())).findFirst();
                 if (mode.isEmpty()) continue;
-                // Scores and history are separately retriable. An unavailable mode must
-                // not conceal already available server history or block other modes.
                 try {
-                    HighScores.submit(result, mode.get()).join();
-                    HighScores.saveHistory(result).join();
+                    var retry = new GameResult(result.runId(), player, result.gameId(), result.gameName(), result.mode(),
+                            result.finalScore(), result.highestLevel(), result.completedLevels(), result.outcome(),
+                            result.duration(), result.completedAt(), result.metrics());
+                    HighScores.submit(retry, mode.get()).join();
                     changed = true;
                 } catch (CompletionException failure) {
                     error = "Some runs are awaiting online sync";
+                    int status = ArcadeApi.status(failure);
+                    if (status == 0 || status == 401 || status == 429 || status >= 500) break;
                 }
             }
             return changed ? HighScores.history(player).join() : remote;
-        }, WORKER);
+        });
     }
 
     public static Summary summary(GameResult.Player player, String gameId, String mode) {
