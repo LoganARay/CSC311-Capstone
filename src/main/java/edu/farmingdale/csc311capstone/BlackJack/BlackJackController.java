@@ -1792,7 +1792,7 @@ public class BlackJackController {
             tx += fancyButton(g, "BEST $" + bestChips, tx, TOP_Y, 0, GOOD)[2] + 10;
         }
         if (devMode) {
-            fancyButton(g, "DEV MODE", tx, TOP_Y, 0, BLOOD);
+            fancyButton(g, "DEV MODE", 12, TOP_Y + 19 * 2 + 12, 0, BLOOD);   // second row, under the mode
         }
         // top right: the shot clock in Speed mode (under where the bet goes)
         if (game.usesShotClock() && game.state() == State.PLAYER_TURN && shotClockDeadline != 0) {
