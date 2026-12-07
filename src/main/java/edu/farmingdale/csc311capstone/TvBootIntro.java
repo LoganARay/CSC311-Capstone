@@ -5,6 +5,8 @@ import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.Timeline;
 import javafx.scene.effect.ColorAdjust;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.Pane;
 import javafx.scene.media.AudioClip;
 import javafx.scene.media.Media;
@@ -40,6 +42,7 @@ public final class TvBootIntro {
     private static final String FOLDER = "/edu/farmingdale/csc311capstone/TvIntro/";
     private static final String POWER_ON_SOUND = FOLDER + "tv-on.mp3";
     private static final String TEST_CARD_VIDEO = FOLDER + "test-card.mp4";
+    private static final String TEST_CARD_STILL = FOLDER + "test-card.jpg";   // shown until the video is moving
     private static final String ERROR_SOUND = FOLDER + "glitch.mp3";
 
     // timings (ms). The power-on click in tv-on.mp3 starts right away.
@@ -145,24 +148,52 @@ public final class TvBootIntro {
         picture.setScaleY(0.005);                 // starts as a sliver; opens up when the TV comes on
         picture.setOpacity(0);
         picture.setEffect(glow);
-        Rectangle pictureBackground = new Rectangle(w, h, Color.web("#8a96a3"));   // test-card grey until the video starts
-        picture.getChildren().add(pictureBackground);
+        // A still of the test card sits behind the video, so the test card always shows,
+        // even while the video is still loading or if it can't play on this computer.
+        picture.getChildren().add(new Rectangle(w, h, Color.web("#8a96a3")));
+        URL still = TvBootIntro.class.getResource(TEST_CARD_STILL);
+        if (still != null) {
+            ImageView stillView = new ImageView(new Image(still.toExternalForm()));
+            stillView.setFitWidth(w);
+            stillView.setFitHeight(h);
+            stillView.setPreserveRatio(false);
+            stillView.setSmooth(true);
+            picture.getChildren().add(stillView);
+        } else {
+            System.err.println("Missing intro file: " + TEST_CARD_STILL);
+        }
 
         Media testCard = media(TEST_CARD_VIDEO);
         if (testCard != null) {
             try {
-                video = new MediaPlayer(testCard);
-                video.setMute(true);
-                video.setCycleCount(MediaPlayer.INDEFINITE);
-                video.setOnError(() -> System.err.println("Test card video failed: " + video.getError()));
-                MediaView view = new MediaView(video);
+                MediaPlayer player = new MediaPlayer(testCard);
+                video = player;
+                player.setMute(true);
+                player.setCycleCount(MediaPlayer.INDEFINITE);
+                MediaView view = new MediaView(player);
                 view.setFitWidth(w);
                 view.setFitHeight(h);
                 view.setPreserveRatio(false);
                 view.setSmooth(true);
+                view.setVisible(false);   // the still shows until the first video frame is up
+                // Play once the video has loaded (play() before that is sometimes dropped).
+                player.setOnReady(() -> {
+                    if (running && video == player) {
+                        player.play();
+                    }
+                });
+                player.currentTimeProperty().addListener((obs, was, now) -> {
+                    if (!view.isVisible() && now.toMillis() > 0) {
+                        view.setVisible(true);
+                    }
+                });
+                player.setOnError(() -> System.err.println("Test card video can't play, showing the still: "
+                        + player.getError()));
+                player.setOnStalled(() -> System.err.println("Test card video stalled, showing the still."));
+                view.setOnError(e -> System.err.println("Test card video can't be shown: " + e.getMediaError()));
                 picture.getChildren().add(view);
             } catch (RuntimeException e) {
-                System.err.println("Test card video is off: " + e.getMessage());
+                System.err.println("Test card video is off, showing the still: " + e.getMessage());
                 video = null;
             }
         }
@@ -201,9 +232,6 @@ public final class TvBootIntro {
     private void start() {
         if (powerOnSound != null) {
             powerOnSound.play();
-        }
-        if (video != null) {
-            video.play();   // starts loading now, so it's moving by the time the picture opens
         }
         double open = LINE_AT_MS + LINE_MS;
         double end = open + TEST_CARD_MS;
