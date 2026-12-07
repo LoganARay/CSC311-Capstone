@@ -4,6 +4,7 @@ import edu.farmingdale.csc311capstone.ArcadeRecords;
 import edu.farmingdale.csc311capstone.Database.HighScores;
 import edu.farmingdale.csc311capstone.GameResult;
 import edu.farmingdale.csc311capstone.SceneSwitcher;
+import edu.farmingdale.csc311capstone.TvBootIntro;
 import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Direction;
 import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Mode;
 import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Point;
@@ -200,6 +201,7 @@ public class SnakeController {
                               boolean withSound, boolean locksKeys, Runnable atPeak, Runnable atEnd) { }
 
     private StaticPlan staticPlan;              // the static running right now, or null
+    private TvBootIntro intro;                  // the TV powering on with the test card, when the game opens
     private long staticStartedAt;
     private boolean staticSoundStarted;
     private boolean staticPeakDone;
@@ -251,7 +253,9 @@ public class SnakeController {
                 return;
             }
             if (demoIsShowing()) {
-                runDemo(now);
+                if (intro == null || !intro.isRunning()) {
+                    runDemo(now);         // the demo (and its sounds) waits for the intro
+                }
                 lastTick = now;   // the real game waits while the start screen is up
                 draw();
                 return;
@@ -304,7 +308,20 @@ public class SnakeController {
         layoutTv();
         game.keepClear(hudSquares(mode));   // now that the board's size on screen is known
         showStartScreen();
+        playIntro();
         loop.start();
+    }
+
+    /**
+     * The TV powers on and shows the test card, then static clears to the start screen.
+     * It sits under the TV frame and CRT glass, over the board; the menu waits until it's gone.
+     */
+    private void playIntro() {
+        menuBox.setVisible(false);
+        intro = TvBootIntro.play(tvPane, tvPane.getChildren().indexOf(tvImage),
+                screenGlass.getX(), screenGlass.getY(), screenGlass.getWidth(), screenGlass.getHeight(),
+                atPeak -> startStatic(System.nanoTime(), new StaticPlan(0, 300, 500, 700, true, true, atPeak, null)),
+                () -> menuBox.setVisible(menu != Menu.NONE));
     }
 
     private void attachTo(Scene scene) {
@@ -313,6 +330,7 @@ public class SnakeController {
         // Stop the loop when the player goes back to the main menu.
         scene.windowProperty().addListener((obs, oldWin, win) -> {
             if (win == null) {
+                intro.stop();
                 loop.stop();
                 sounds.stopAll();
             }
@@ -869,6 +887,11 @@ public class SnakeController {
     }
 
     private void onKey(KeyEvent e) {
+        if (intro != null && intro.isRunning()) {
+            intro.skip();              // any key skips the test card
+            e.consume();
+            return;
+        }
         if (staticPlan != null && staticPlan.locksKeys()) {
             e.consume();               // switching screens: wait for the static
             return;

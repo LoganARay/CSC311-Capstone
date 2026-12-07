@@ -9,6 +9,7 @@ import edu.farmingdale.csc311capstone.CrtTv;
 import edu.farmingdale.csc311capstone.Database.HighScores;
 import edu.farmingdale.csc311capstone.GameResult;
 import edu.farmingdale.csc311capstone.SceneSwitcher;
+import edu.farmingdale.csc311capstone.TvBootIntro;
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -182,6 +183,7 @@ public class BlackJackController {
     @FXML private StackPane root;
 
     private CrtTv tv;
+    private TvBootIntro intro;   // the TV powering on with the test card, when the game opens
     private Canvas canvas;            // what's shown on the TV (full size)
     private Canvas low;               // the table, drawn at low resolution
     private int lw;                   // low-resolution width and height
@@ -343,8 +345,10 @@ public class BlackJackController {
 
         newGame(Mode.CLASSIC);
         showStartMenu();
-        tv.staticBurst(0, 250, 700, null, null);   // the TV switching on
-        playGameMusic(0);
+        // The TV powers on, shows the test card, then static clears to the start menu.
+        intro = TvBootIntro.play(tv.screen(), -1, 0, 0, sw, sh,
+                atPeak -> tv.staticBurst(300, 500, 700, atPeak, null),
+                () -> playGameMusic(0));
         loop.start();
     }
 
@@ -359,6 +363,7 @@ public class BlackJackController {
         });
         scene.windowProperty().addListener((obs, oldWin, win) -> {
             if (win == null) {
+                intro.stop();
                 loop.stop();
                 tv.stop();
                 stopMusic();
@@ -595,6 +600,10 @@ public class BlackJackController {
 
     private void onKey(KeyEvent e) {
         e.consume();
+        if (intro != null && intro.isRunning()) {
+            intro.skip();               // any key skips the test card
+            return;
+        }
         if (ending != Ending.NONE) {
             if (e.getCode() == KeyCode.ENTER || e.getCode() == KeyCode.SPACE) {
                 leaveGraveyard();
