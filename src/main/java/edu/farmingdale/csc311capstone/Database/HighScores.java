@@ -52,7 +52,10 @@ public final class HighScores {
         NORMAL("breakout", "NORMAL", "Normal", "break_h"),
         MULTI_BALL("breakout", "MULTI_BALL", "Multi-Ball", "break_hmb"),
         BREAKOUT_TIME_ATTACK("breakout", "TIME_ATTACK", "Time Attack", "break_hta"),
-        POWER_UP("breakout", "POWER_UP", "Power-Up", "break_hp");
+        POWER_UP("breakout", "POWER_UP", "Power-Up", "break_hp"),
+        PLANET_DEFENSE("invaders", "Planet Defense", "Planet Defense", "space_hpd"),
+        EXTERMINATION("invaders", "Extermination", "Extermination", "space_he"),
+        MOLE_MINER("moleminer", "Classic", "Classic", "dig_h");
 
         private final String gameId, mode, label, column;
 
