@@ -42,10 +42,11 @@ public final class TvBootIntro {
     private static final String TEST_CARD_VIDEO = FOLDER + "test-card.mp4";
     private static final String ERROR_SOUND = FOLDER + "glitch.mp3";
 
-    // timings (ms). The power-on click in tv-on.mp3 lands at about 170 ms.
-    private static final double LINE_AT_MS = 150;       // a thin bright line appears
-    private static final double LINE_MS = 90;           // ...and stretches across the screen
-    private static final double OPEN_MS = 300;          // then opens up into the picture
+    // timings (ms). The power-on click in tv-on.mp3 starts right away.
+    private static final double LINE_AT_MS = 20;        // a thin bright line appears
+    private static final double LINE_MS = 40;           // ...and stretches across the screen
+    private static final double OPEN_MS = 110;          // then opens up into the picture
+    private static final double SETTLE_MS = 250;        // the washed-out picture settles to normal
     private static final double TEST_CARD_MS = 5000;    // how long the test card stays on
     private static final double ERROR_VOLUME = 0.7;
     private static final double SOUND_FADE_MS = 300;    // the error sound fades under the static
@@ -223,7 +224,7 @@ public final class TvBootIntro {
                 // the line opens up into the test card, which starts out washed out and settles
                 new KeyFrame(Duration.millis(open + OPEN_MS),
                         new KeyValue(picture.scaleYProperty(), 1), new KeyValue(line.opacityProperty(), 0)),
-                new KeyFrame(Duration.millis(open + OPEN_MS * 3),
+                new KeyFrame(Duration.millis(open + OPEN_MS + SETTLE_MS),
                         new KeyValue(glow.brightnessProperty(), 0)),
                 // after the test card: static into the game
                 new KeyFrame(Duration.millis(end), e -> beginStatic()));

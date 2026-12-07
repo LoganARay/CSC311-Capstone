@@ -50,7 +50,7 @@ The loading screen both TV games show when they open (`TvIntro/`, played by `TvB
 
 | File in `TvIntro/` | Used for | Pixabay source | Pixabay ID |
 |---|---|---|---|
-| `tv-on.mp3` (only the power-on click, first 1.1 s, faded out) | The TV switching on | freesound_community, "tv television on off" | 6224 |
+| `tv-on.mp3` (only the power-on click, 0.15–1.1 s, faded out) | The TV switching on | freesound_community, "tv television on off" | 6224 |
 | `test-card.mp4` (6 s cut from 0:02, resized to 640×480, sound removed) | The test card | ["Test Picture TV Broadcast Break"](https://pixabay.com/videos/test-picture-tv-broadcast-break-2141/) | 2141 |
 | `glitch.mp3` (first 7 s, faded out) | The sound over the test card | soundreality, "glitch effect 3" | 530928 |
 
