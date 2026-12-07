@@ -218,7 +218,10 @@ public final class DashboardSceneProbe {
                                 "Settings reset saved");
                         shell.showPage("Home");
                     });
-            for (GameDefinition game : GameCatalog.GAMES) {
+            List<GameDefinition> navigationGames = new ArrayList<>(GameCatalog.GAMES);
+            navigationGames.add(GameCatalog.byId("bomberman"));
+            navigationGames.add(GameCatalog.byId("breakout"));
+            for (GameDefinition game : navigationGames) {
                 double[] window = new double[2];
                 steps.add(
                         () -> {
@@ -226,10 +229,13 @@ public final class DashboardSceneProbe {
                             window[0] = stage.getWidth();
                             window[1] = stage.getHeight();
                             ((Button) dashboard.lookup("#play-" + game.id())).fire();
-                            if (game.id().equals("blackjack")) nextDelay = 1200;
                             check(
                                     stage.getTitle().equals(game.title()),
                                     "Launched " + game.title());
+                            if (game.id().equals("blackjack")) {
+                                key(stage.getScene().getRoot(), KeyCode.SPACE);
+                                nextDelay = 1700; // Let the TV static clear after skipping the intro.
+                            }
                         });
                 steps.add(
                         () -> {
@@ -251,7 +257,8 @@ public final class DashboardSceneProbe {
                                     key(gameRoot, KeyCode.UP);
                                     key(gameRoot, KeyCode.SPACE);
                                 }
-                                case "blackjack", "snake" -> {
+                                case "snake" -> graphicButton(gameRoot, "QUIT").fire();
+                                case "blackjack" -> {
                                     key(gameRoot, KeyCode.UP);
                                     key(gameRoot, KeyCode.ENTER);
                                 }
@@ -383,6 +390,8 @@ public final class DashboardSceneProbe {
                         fire("settings-account");
                         findButton(dashboard, "Sign out").fire();
                         check(shell.data().player().isEmpty(), "Sign out clears the account session");
+                        check(ArcadeRecords.currentPlayer().identity() == GameResult.Identity.GUEST,
+                                "Sign out returns score records to the guest partition");
                         shell.openAccount();
                         Parent r = stage.getScene().getRoot();
                         r.applyCss();
@@ -396,6 +405,8 @@ public final class DashboardSceneProbe {
                         check(stage.getScene().getRoot() == dashboard
                                         && shell.data().player().orElseThrow().username().equals("probe-only"),
                                 "Successful login returns to the retained dashboard");
+                        check(ArcadeRecords.currentPlayer().identity() == GameResult.Identity.UNRESOLVED,
+                                "Login without a verified database ID cannot claim account score records");
                     });
             steps.add(
                     () -> {
@@ -472,6 +483,18 @@ public final class DashboardSceneProbe {
                     .filter(b -> b.getText().equals(text))
                     .findFirst()
                     .orElseThrow();
+        }
+
+        private static Button graphicButton(Parent root, String label) {
+            root.applyCss();
+            return all(root).stream()
+                    .filter(Button.class::isInstance)
+                    .map(Button.class::cast)
+                    .filter(button -> button.getGraphic() instanceof Parent graphic
+                            && all(graphic).stream().anyMatch(node -> node instanceof Label text
+                                    && label.equals(text.getText())))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("Missing button with graphic label: " + label));
         }
 
         private static List<Node> all(Parent parent) {

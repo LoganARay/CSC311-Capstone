@@ -15,6 +15,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -81,6 +85,123 @@ class HighScoresTest {
     void databaseErrorsReachTheCaller() {
         HighScores.useConnections(() -> { throw new SQLException("offline"); });
         assertThrows(CompletionException.class, () -> HighScores.submit(ALICE, "snake_hc", 50).join());
+    }
+
+    @Test
+    void everyPublishedModeUsesItsExistingAzureColumnAndRetriesAreIdempotent() {
+        for (var entry : List.of(
+                new String[]{"bomberman", "STORY", "bomb_hs"},
+                new String[]{"bomberman", "TIME_ATTACK", "bomb_hts"},
+                new String[]{"bomberman", "BOSS_RUSH", "bomb_hbr"},
+                new String[]{"breakout", "NORMAL", "break_h"},
+                new String[]{"breakout", "MULTI_BALL", "break_hmb"},
+                new String[]{"breakout", "TIME_ATTACK", "break_hta"},
+                new String[]{"breakout", "POWER_UP", "break_hp"})) {
+            var mode = HighScores.ArcadeMode.forRun(entry[0], entry[1]);
+            GameResult run = run(ALICE, entry[0], entry[1], 755, GameResult.Outcome.DEFEAT);
+            assertEquals(755, HighScores.submit(run, mode).join());
+            assertEquals(755, HighScores.submit(run, mode).join());
+            assertEquals(755, HighScores.submit(run(ALICE, entry[0], entry[1], 700, GameResult.Outcome.TIMEOUT), mode).join());
+            assertEquals(755, HighScores.best(ALICE, mode).join()); // Fresh connections.
+            assertEquals(755, table.get(7).get(entry[2]));
+            assertEquals(1, table.size());
+        }
+    }
+
+    @Test
+    void incomingRunKeepsItsOriginalAccountAfterSignOutOrSwitch() throws Exception {
+        var bob = new GameResult.Player(GameResult.Identity.VERIFIED, "9", "bob");
+        table.put(9, new HashMap<>());
+        var original = edu.farmingdale.csc311capstone.ArcadeRecords.currentPlayer();
+        var entered = new java.util.concurrent.CountDownLatch(1);
+        var proceed = new java.util.concurrent.CountDownLatch(1);
+        HighScores.useConnections(() -> {
+            entered.countDown();
+            try {
+                if (!proceed.await(5, TimeUnit.SECONDS)) throw new SQLException("Test latch timed out");
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new SQLException(exception);
+            }
+            return fakeConnection();
+        });
+        try {
+            var mode = HighScores.ArcadeMode.STORY;
+            var save = HighScores.submit(run(ALICE, "bomberman", "STORY", 88, GameResult.Outcome.VICTORY), mode);
+            assertTrue(entered.await(5, TimeUnit.SECONDS));
+            edu.farmingdale.csc311capstone.ArcadeRecords.usePlayer(bob);
+            proceed.countDown();
+            assertEquals(88, save.get(5, TimeUnit.SECONDS));
+            assertEquals(88, table.get(7).get("bomb_hs"));
+            assertNull(table.get(9).get("bomb_hs"));
+        } finally {
+            proceed.countDown();
+            edu.farmingdale.csc311capstone.ArcadeRecords.usePlayer(original);
+        }
+    }
+
+    @Test
+    void rejectsMismatchedModeUnverifiedOwnerAndAbandonedRunsWithoutOpeningConnection() {
+        var story = HighScores.ArcadeMode.STORY;
+        assertThrows(CompletionException.class, () -> HighScores.submit(
+                run(ALICE, "breakout", "NORMAL", 10, GameResult.Outcome.DEFEAT), story).join());
+        assertThrows(CompletionException.class, () -> HighScores.submit(
+                run(ALICE, "bomberman", "STORY", 10, GameResult.Outcome.ABANDONED), story).join());
+        assertThrows(CompletionException.class, () -> HighScores.submit(
+                run(GameResult.Player.guest(), "bomberman", "STORY", 10, GameResult.Outcome.DEFEAT), story).join());
+        assertThrows(CompletionException.class, () -> HighScores.best(GameResult.Player.unresolved("alice"), story).join());
+        assertEquals(0, connectionsOpened);
+    }
+
+    @Test
+    void databaseFailureDoesNotBecomeASuccessfulSave() {
+        var story = HighScores.ArcadeMode.STORY;
+        var run = run(ALICE, "bomberman", "STORY", 550, GameResult.Outcome.VICTORY);
+        table.clear();
+        assertThrows(CompletionException.class, () -> HighScores.submit(run, story).join());
+        HighScores.useConnections(() -> { throw new SQLException("offline"); });
+        assertThrows(CompletionException.class, () -> HighScores.submit(run, story).join());
+    }
+
+    @Test
+    void leaderboardReturnsPerModeRowsWithStableIdsAndTiesAndClosesResources() {
+        var closed = new ArrayList<String>();
+        var handlers = new ArrayList<String>();
+        int[] row = {-1};
+        int[] boundFloor = {-1};
+        int[] scores = {88, 88, 50};
+        HighScores.useConnections(() -> proxy(Connection.class, (method, args) -> switch (method) {
+            case "prepareStatement" -> {
+                handlers.add((String) args[0]);
+                yield proxy(PreparedStatement.class, (call, params) -> switch (call) {
+                    case "setInt" -> { boundFloor[0] = (int) params[1]; yield null; }
+                    case "executeQuery" -> proxy(ResultSet.class, (read, column) -> switch (read) {
+                        case "next" -> ++row[0] < scores.length;
+                        case "getString" -> "player" + row[0];
+                        case "getInt" -> (int) column[0] == 2 ? scores[row[0]] : 11 + row[0];
+                        case "close" -> { closed.add("rows"); yield null; }
+                        default -> null;
+                    });
+                    case "close" -> { closed.add("statement"); yield null; }
+                    default -> null;
+                });
+            }
+            case "close" -> { closed.add("connection"); yield null; }
+            default -> null;
+        }));
+        var ranks = HighScores.leaderboard(HighScores.ArcadeMode.BREAKOUT_TIME_ATTACK).join();
+        assertEquals(0, boundFloor[0]);
+        assertTrue(handlers.getFirst().contains("break_hta"));
+        assertEquals(List.of(1, 1, 3), ranks.stream().map(r -> r.rank()).toList());
+        assertEquals(List.of("11", "12", "13"), ranks.stream().map(r -> r.playerId()).toList());
+        assertTrue(ranks.stream().allMatch(r -> r.gameId().equals("breakout") && r.date() == null));
+        assertEquals(List.of("rows", "statement", "connection"), closed);
+    }
+
+    private static GameResult run(GameResult.Player player, String game, String mode,
+                                  int score, GameResult.Outcome outcome) {
+        return new GameResult(UUID.randomUUID(), player, game, game, mode, score, 1, 0,
+                outcome, Duration.ofMinutes(1), Instant.now());
     }
 
     // ------------------------------------------------------------------ fake JDBC
