@@ -40,7 +40,7 @@ public class TetrisController {
     private int lines=0;
     private boolean hardDrop = false;
     private MediaPlayer mainMenuTheme;
-    private int level=0;
+    private int level=1;
     private boolean t_spin;
 
     @FXML
@@ -140,6 +140,12 @@ public class TetrisController {
 
             @Override
             public void handle(long now) {
+                if(level<19) {
+                    snapInterval = 1.0 - (level * .05);
+                }
+                else{
+                    snapInterval= .1/(level-18);
+                }
                 if (lastUpdate == 0) {
                     lastUpdate = now;
                     return;
@@ -181,7 +187,6 @@ public class TetrisController {
                             lines=lines+linesCleared.size();
                             level=(lines/10);
                             level++;
-                            System.out.println(level);
                             switch(linesCleared.size()){
                                 case 1 -> {
                                     playSound("/edu/farmingdale/csc311capstone/TetrisSoundsEffects/goodLine.wav");
