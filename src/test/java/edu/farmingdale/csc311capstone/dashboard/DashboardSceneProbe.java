@@ -310,6 +310,17 @@ public final class DashboardSceneProbe {
                         });
             }
             steps.add(() -> {
+                shell.launch(GameCatalog.byId("tetris"));
+                ((Button) stage.getScene().getRoot().lookup("#leaderboard")).fire();
+                Parent rankings = stage.getScene().getRoot();
+                rankings.applyCss();
+                for (String table : List.of("main", "marathon", "blitz")) {
+                    check(rankings.lookup("#" + table) instanceof javafx.scene.control.TableView<?>,
+                            "Tetris leaderboard includes " + table);
+                }
+                ((Button) rankings.lookup("#back")).fire();
+                ((Button) stage.getScene().getRoot().lookup("#mainMenu")).fire();
+                check(stage.getScene().getRoot() == dashboard, "Return to arcade after Tetris leaderboard");
                 for (String mode : List.of("baseTetris", "marathon", "blitz")) {
                     shell.launch(GameCatalog.byId("tetris"));
                     Parent menu = stage.getScene().getRoot();

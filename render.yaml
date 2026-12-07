@@ -2,9 +2,9 @@ services:
   - type: web
     name: csc311-arcade-api
     runtime: docker
-    branch: feature/final-database-dev-mode
+    branch: master
     region: virginia
-    plan: free
+    plan: starter
     rootDir: backend
     dockerfilePath: ./Dockerfile
     dockerContext: .

@@ -41,8 +41,8 @@ public class TetrisController {
     private boolean heldThisTurn=false;
     private static int[] pieceCords;
     private double snapInterval =1.0;
-    private double fastSnapInterval;
-    private double baseSnapInterval;
+    private double baseSnapInterval = snapInterval;
+    private boolean softDrop;
     private Queue<Integer> next3Blocks= new ArrayDeque<>();
     private TetrisMechanics tm;
     private ArrayList<ImageView> score= new ArrayList<>();
@@ -60,25 +60,25 @@ public class TetrisController {
     private Timeline timer;
 
     @FXML
-    public RowConstraints row20;
+    private RowConstraints row20;
 
     @FXML
-    public AnchorPane badPopUp;
+    private AnchorPane badPopUp;
 
     @FXML
-    public ImageView boardBorder;
+    private ImageView boardBorder;
 
     @FXML
-    public HBox innerRoot;
+    private HBox innerRoot;
 
     @FXML
-    public RowConstraints row21;
+    private RowConstraints row21;
 
     @FXML
-    public RowConstraints row22;
+    private RowConstraints row22;
 
     @FXML
-    public RowConstraints row23;
+    private RowConstraints row23;
 
     @FXML
     private HBox root;
@@ -203,22 +203,14 @@ public class TetrisController {
         int[] tspinSetUpL={4,23,4,21,5,19,6,23,6,22,6,21,7,23,7,22,7,21,8,23,8,22,8,21,8,20,8,19,8,18,5,18,0,23,0,22,0,21,1,23,1,22,1,21,2,23,2,22,2,21,3,23,3,22,3,21};
         //demoHelper(tspinSetUpL);
 
-        baseSnapInterval=snapInterval;
         at= new AnimationTimer() {
             private long lastUpdate = 0;
             private double accumulatedTime = 0.0; // Tracks time between snaps
             private double lockDelayAccumulator = 0.0;
             private final double lockDelayTime = 1.0;
-            private final double gridStep = 20.0;    // Number of pixels to snap down each time
 
             @Override
             public void handle(long now) {
-                if(level<19) {
-                    snapInterval = 1.0 - (level * .05);
-                }
-                else{
-                    snapInterval= .1/(level-18);
-                }
                 if (lastUpdate == 0) {
                     lastUpdate = now;
                     return;
@@ -227,8 +219,6 @@ public class TetrisController {
                 lastUpdate = now;
                 if(!tm.checkCollisionDown(pieceCords)) {
                     lockDelayAccumulator = 0.0;
-
-                    fastSnapInterval = snapInterval / 4.0;
 
                     accumulatedTime += elapsedSeconds;
 
@@ -303,7 +293,8 @@ public class TetrisController {
                                     playSound("/edu/farmingdale/csc311capstone/TetrisSoundsEffects/greatLine.wav");
                                 }
                             }
-                            System.out.println(playerScore);
+                            baseSnapInterval = level < 19 ? 1.0 - level * .05 : .1 / (level - 18);
+                            if (!softDrop) snapInterval = baseSnapInterval;
                             grid= tm.fixGrid(grid, linesCleared);
                             gamespace= tm.fixBoard(gamespace, linesCleared);
                             updateScore();
@@ -312,7 +303,6 @@ public class TetrisController {
                             finishRun(GameResult.Outcome.VICTORY);
                         }else{
                             newBlockEnters();
-                            snapInterval = 1.0;
                         }
                     }
                 }
@@ -396,7 +386,8 @@ public class TetrisController {
             }
             if (key.getCode() == KeyCode.DOWN) {
                 at.stop();
-                snapInterval = fastSnapInterval;
+                softDrop = true;
+                snapInterval = Math.min(.15, baseSnapInterval);
                 at.start();
             }
             if (key.getCode() == KeyCode.Z || key.getCode() == KeyCode.R) {
@@ -485,7 +476,8 @@ public class TetrisController {
     private void keyReleased(KeyEvent key){
         if (key.getCode() == KeyCode.DOWN && !badPopUp.isVisible()) {
             at.stop();
-            snapInterval=baseSnapInterval;
+            softDrop = false;
+            snapInterval = baseSnapInterval;
             at.start();
         }
     }

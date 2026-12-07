@@ -2,13 +2,15 @@
 
 ## Run the arcade
 
-Install JDK 25 and Maven, check out `feature/final-database-dev-mode`, and run the desktop app from the repository root.
+Install JDK 25 and Maven, connect to the internet, and run these commands from the repository root.
 
 ```sh
+git switch master
+git pull origin master
 mvn clean javafx:run
 ```
 
-The desktop app defaults to the [Arcade API on Render](https://csc311-arcade-api.onrender.com). For local backend development, set `ARCADE_API_URL=http://localhost:8080` before starting JavaFX. Guest play and local run recovery work when the remote service is unavailable. Sign in again after an expired session or a Render restart. A Free instance can take about a minute to wake before it handles account requests.
+JavaFX connects over HTTPS to the hosted Spring Boot backend, which uses Azure SQL. Players do not need Azure credentials, a Render account, a local Spring Boot process, or an API URL override. The desktop defaults to the [Arcade API on Render](https://csc311-arcade-api.onrender.com). For local backend development, set `ARCADE_API_URL=http://localhost:8080` before starting JavaFX. Guest play and local run recovery work when the remote service is unavailable. Sign in again after an expired session or a Render restart.
 
 ## Database setup
 
@@ -20,9 +22,9 @@ Use a database-scoped service user with `SELECT` and `INSERT` on `dbo.player` an
 
 ## Render
 
-Use the existing ArcadeFrenzy project's Production environment and the Free Docker web service configuration in [render.yaml](../render.yaml). The root directory is `backend`, Docker context is `.`, and the build uses `./Dockerfile`. Leave the Docker command blank. Use Virginia, the feature branch, and On Commit auto-deploy.
+Use the existing `csc311-arcade-api` Docker web service in the ArcadeFrenzy project's Production environment. Use Virginia and the Starter compute plan at $7 per month. The root directory is `backend`, Docker context is `.`, and the build uses `./Dockerfile`. Keep the existing Docker command. On Commit auto-deploy tracks `master`, so applicable backend changes trigger a deployment. The repository settings are in [render.yaml](../render.yaml).
 
-Set the following environment variables in the Render dashboard:
+Keep the existing environment variables and values on the production service. These are the required settings for the backend:
 
 | Variable | Value |
 | --- | --- |

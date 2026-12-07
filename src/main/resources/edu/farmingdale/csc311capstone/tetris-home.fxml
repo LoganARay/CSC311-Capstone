@@ -6,10 +6,10 @@
 <AnchorPane fx:id="root" prefHeight="800.0" prefWidth="1200.0" stylesheets="@TetrisGraphics/tetrisStyles.css" xmlns="http://javafx.com/javafx/23.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="edu.farmingdale.csc311capstone.Tetris.TetrisHomepage">
    <children>
       <Button fx:id="baseTetris" layoutX="20.0" layoutY="130.0" mnemonicParsing="false" onAction="#openBaseTetris" prefHeight="220.0" prefWidth="382.0" styleClass="green-button" />
-      <Button layoutX="399.0" layoutY="72.0" mnemonicParsing="false" prefHeight="250.0" prefWidth="348.0" styleClass="yellow-button" />
-      <Button fx:id="mainMenu" layoutX="15.0" layoutY="429.0" mnemonicParsing="false" prefHeight="250.0" prefWidth="428.0" styleClass="purple-button" onAction="#backHome"/>
-      <Button fx:id="marathon" layoutX="391.0" layoutY="464.0" mnemonicParsing="false" prefHeight="282.0" prefWidth="382.0" styleClass="blue-button" onAction="#openMarathon"/>
-      <Button fx:id="blitz" layoutX="765.0" layoutY="65.0" mnemonicParsing="false" prefHeight="262.0" prefWidth="394.0" styleClass="red-button" onAction="#openBlitz"/>
-      <Button fx:id="six" layoutX="779.0" layoutY="375.0" mnemonicParsing="false" prefHeight="290.0" prefWidth="390.0" styleClass="orange-button" onAction="#line6"/>
+      <Button fx:id="leaderboard" layoutX="399.0" layoutY="72.0" mnemonicParsing="false"  onAction="#openBoard" prefHeight="250.0" prefWidth="348.0" styleClass="yellow-button" />
+      <Button fx:id="mainMenu" layoutX="179.0" layoutY="409.0" mnemonicParsing="false" onAction="#backHome" prefHeight="250.0" prefWidth="428.0" styleClass="purple-button" />
+      <Button fx:id="marathon" layoutX="629.0" layoutY="366.0" mnemonicParsing="false" onAction="#openMarathon" prefHeight="282.0" prefWidth="382.0" styleClass="blue-button" />
+      <Button fx:id="blitz" layoutX="765.0" layoutY="65.0" mnemonicParsing="false" onAction="#openBlitz" prefHeight="262.0" prefWidth="394.0" styleClass="red-button" />
+      <Button fx:id="six" layoutX="779.0" layoutY="375.0" mnemonicParsing="false" onAction="#line6" prefHeight="290.0" prefWidth="390.0" styleClass="orange-button" />
    </children>
 </AnchorPane>

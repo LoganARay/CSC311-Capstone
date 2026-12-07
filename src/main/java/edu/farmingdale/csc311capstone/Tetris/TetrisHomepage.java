@@ -15,6 +15,8 @@ import java.net.URL;
 
 public class TetrisHomepage {
     @FXML
+    private Button leaderboard;
+    @FXML
     private Button blitz;
     @FXML
     private Button mainMenu;
@@ -33,6 +35,7 @@ public class TetrisHomepage {
 
     @FXML
     private void initialize(){
+        six.setVisible(false);
         URL resource = getClass().getResource("/edu/farmingdale/csc311capstone/TetrisBackgroundMusic/mainMenuTheme.mp3");
         if (resource != null) {
             Media media = new Media(resource.toExternalForm());
@@ -43,7 +46,6 @@ public class TetrisHomepage {
 
         AudioClip hoverSound = new AudioClip(getClass().getResource("/edu/farmingdale/csc311capstone/TetrisSoundsEffects/menuHover.wav").toExternalForm());
 
-// Attach to your button or node
         mainMenu.hoverProperty().addListener((obs, wasHovered, isNowHovered) -> {
             if (isNowHovered) {
                 hoverSound.play();
@@ -65,6 +67,11 @@ public class TetrisHomepage {
             }
         });
         blitz.hoverProperty().addListener((obs, wasHovered, isNowHovered) -> {
+            if (isNowHovered) {
+                hoverSound.play();
+            }
+        });
+        leaderboard.hoverProperty().addListener((obs, wasHovered, isNowHovered) -> {
             if (isNowHovered) {
                 hoverSound.play();
             }
@@ -135,5 +142,11 @@ public class TetrisHomepage {
             System.out.println("Sound effect not found!");
         }
         switchToTetris((Node) actionEvent.getSource(), ArcadeMode.TETRIS_BLITZ);
+    }
+
+    @FXML
+    public void openBoard(ActionEvent actionEvent) {
+        mainMenuTheme.stop();
+        SceneSwitcher.switchTo((Node) actionEvent.getSource(), "tetris-board.fxml", "Tetris");
     }
 }
