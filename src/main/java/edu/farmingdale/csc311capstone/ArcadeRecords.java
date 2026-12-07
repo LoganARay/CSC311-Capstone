@@ -18,6 +18,8 @@ public final class ArcadeRecords {
             new LinkedBlockingQueue<>(), runnable -> new Thread(runnable, "arcade-records"));
     private static final Map<String, String> LEGACY = new ConcurrentHashMap<>();
     private static final AtomicReference<GameResult.Player> PLAYER = new AtomicReference<>(GameResult.Player.guest());
+    private static final Map<GameResult.Player, Set<CompletableFuture<SavedScore>>> PENDING_UPLOADS =
+            new IdentityHashMap<>();
     private static volatile List<GameResult> cached = List.of();
     private static volatile String error = "";
     private static ResultStore store = new LocalStore(DIRECTORY);
@@ -91,12 +93,23 @@ public final class ArcadeRecords {
         }
 
         var mode = HighScores.ArcadeMode.forRun(result.gameId(), result.mode());
-        return save(result).thenCompose(ignored -> HighScores.submit(result, mode)
-                .handle((best, failure) -> {
-                    if (failure != null) throw new OnlineScoreException(failure instanceof CompletionException
-                            && failure.getCause() != null ? failure.getCause() : failure);
-                    return new SavedScore(OptionalInt.of(best));
-                }));
+        synchronized (PENDING_UPLOADS) {
+            var upload = save(result).thenCompose(ignored -> HighScores.submit(result, mode)
+                    .handle((best, failure) -> {
+                        if (failure != null) throw new OnlineScoreException(failure instanceof CompletionException
+                                && failure.getCause() != null ? failure.getCause() : failure);
+                        return new SavedScore(OptionalInt.of(best));
+                    }));
+            var pending = PENDING_UPLOADS.computeIfAbsent(result.player(), ignored -> new HashSet<>());
+            pending.add(upload);
+            upload.whenComplete((saved, failure) -> {
+                synchronized (PENDING_UPLOADS) {
+                    pending.remove(upload);
+                    if (pending.isEmpty()) PENDING_UPLOADS.remove(result.player());
+                }
+            });
+            return upload;
+        }
     }
 
     public static boolean onlineSaveFailed(Throwable failure) {
@@ -117,13 +130,17 @@ public final class ArcadeRecords {
         }, WORKER);
     }
 
-    public static CompletableFuture<Void> afterPendingSaves() {
-        return CompletableFuture.runAsync(() -> {}, WORKER);
+    public static CompletableFuture<Void> afterPendingSaves(GameResult.Player player) {
+        synchronized (PENDING_UPLOADS) {
+            var pending = PENDING_UPLOADS.getOrDefault(player, Set.of());
+            return CompletableFuture.allOf(pending.toArray(CompletableFuture<?>[]::new))
+                    .handle((saved, failure) -> null);
+        }
     }
 
     public static CompletableFuture<List<GameResult>> dashboardResults(GameResult.Player player) {
         if (player.identity() != GameResult.Identity.VERIFIED) return results(player);
-        return results(player).thenApplyAsync(local -> {
+        return afterPendingSaves(player).thenCompose(ignored -> results(player)).thenApplyAsync(local -> {
             List<GameResult> remote = HighScores.history(player).join();
             if (local.isEmpty()) return remote;
             Set<UUID> uploaded = new HashSet<>();

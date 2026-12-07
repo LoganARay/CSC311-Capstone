@@ -29,18 +29,21 @@ public abstract class PageController {
                 ? "Loading history on this device…" : "Account identity unavailable.");
         showRecords(Map.of(), verified ? "Loading online records…" : "Sign in to view online records.");
         if (verified || guest) {
-            ArcadeRecords.dashboardResults(player).whenComplete((runs, failure) -> Platform.runLater(() -> {
+            var history = ArcadeRecords.dashboardResults(player);
+            history.whenComplete((runs, failure) -> Platform.runLater(() -> {
                 if (request != accountRequest || player != ArcadeRecords.currentPlayer()) return;
                 showHistory(failure == null ? runs : List.of(), failure != null
                         ? (guest ? "History unavailable on this device." : "Online history unavailable. Completed runs are kept on this device.")
                         : (guest ? "Guest history on this device" : "Online history"));
             }));
-        }
-        if (verified) {
-            ArcadeRecords.afterPendingSaves().thenCompose(ignored -> HighScores.personalRecords(player)).whenComplete((records, failure) -> Platform.runLater(() -> {
-                if (request != accountRequest || player != ArcadeRecords.currentPlayer()) return;
-                showRecords(failure == null ? records : Map.of(), failure == null ? "Online personal bests" : "Online records unavailable.");
-            }));
+            if (verified) {
+                history.handle((runs, failure) -> null).thenCompose(ignored -> HighScores.personalRecords(player))
+                        .whenComplete((records, failure) -> Platform.runLater(() -> {
+                            if (request != accountRequest || player != ArcadeRecords.currentPlayer()) return;
+                            showRecords(failure == null ? records : Map.of(), failure == null
+                                    ? "Online personal bests" : "Online records unavailable.");
+                        }));
+            }
         }
     }
 

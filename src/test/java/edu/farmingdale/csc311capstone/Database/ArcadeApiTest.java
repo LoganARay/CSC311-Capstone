@@ -6,6 +6,7 @@ import edu.farmingdale.csc311capstone.ArcadeRecords;
 import edu.farmingdale.csc311capstone.ArcadeRun;
 import edu.farmingdale.csc311capstone.DeveloperAccess;
 import edu.farmingdale.csc311capstone.GameResult;
+import javafx.application.Platform;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -19,6 +20,9 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -27,11 +31,29 @@ import static org.junit.jupiter.api.Assertions.*;
 class ArcadeApiTest {
     private static final String TOKEN = "A".repeat(43);
     private static final UUID RUN = UUID.fromString("00000000-0000-0000-0000-000000000007");
+    private static final UUID OFFLINE_RUN = UUID.fromString("00000000-0000-0000-0000-000000000008");
     @TempDir Path directory;
 
     @Test
     void sendsAuthenticatedRunsAndClearsExpiredSession() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var serverThreads = Executors.newVirtualThreadPerTaskExecutor();
+        server.setExecutor(serverThreads);
+        var releaseResult = new CountDownLatch(1);
+        var requestEntered = new CountDownLatch(1);
+        server.createContext("/audit/entered", exchange -> {
+            try (exchange) {
+                exchange.sendResponseHeaders(requestEntered.await(8, TimeUnit.SECONDS) ? 204 : 504, -1);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        server.createContext("/audit/release", exchange -> {
+            try (exchange) {
+                releaseResult.countDown();
+                exchange.sendResponseHeaders(204, -1);
+            }
+        });
         var requests = new AtomicInteger();
         server.createContext("/api/", exchange -> {
             requests.incrementAndGet();
@@ -53,10 +75,27 @@ class ArcadeApiTest {
                 }
                 switch (path) {
                     case "/api/results" -> {
-                        if (body.contains("playerId") || !body.contains(RUN.toString())
-                                || !body.contains("\"mode\":\"STORY\"")) {
+                        if (body.contains("playerId") || !body.contains("\"mode\":\"STORY\"")) {
                             respond(exchange, 400, "{}");
                             return;
+                        }
+                        if (body.contains(OFFLINE_RUN.toString())) {
+                            respond(exchange, 503, "{}");
+                            return;
+                        }
+                        if (!body.contains(RUN.toString())) {
+                            respond(exchange, 400, "{}");
+                            return;
+                        }
+                        try {
+                            requestEntered.countDown();
+                            if (!releaseResult.await(12, TimeUnit.SECONDS)) {
+                                respond(exchange, 504, "{}");
+                                return;
+                            }
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            throw new IOException(interrupted);
                         }
                         respond(exchange, 200, "{\"best\":400}");
                     }
@@ -84,10 +123,12 @@ class ArcadeApiTest {
             process = builder.start();
             assertTrue(process.waitFor(25, TimeUnit.SECONDS), "API probe timed out");
             assertEquals(0, process.exitValue(), Files.readString(output));
-            assertEquals(6, requests.get());
+            assertEquals(7, requests.get());
         } finally {
+            releaseResult.countDown();
             if (process != null && process.isAlive()) process.destroyForcibly();
             server.stop(0);
+            serverThreads.shutdownNow();
         }
     }
 
@@ -110,8 +151,37 @@ class ArcadeApiTest {
                 var result = new GameResult(RUN, alice, "bomberman", "Bomberman", "STORY", 400,
                         2, 1, GameResult.Outcome.VICTORY, Duration.ofSeconds(3),
                         Instant.parse("2026-12-07T10:00:00Z"), Map.of());
-                assertEquals(400, ArcadeRecords.saveScore(result).join().onlineBest().orElseThrow());
+                var responsive = new CompletableFuture<CompletableFuture<ArcadeRecords.SavedScore>>();
+                Platform.startup(() -> {
+                    var saving = ArcadeRecords.saveScore(result);
+                    responsive.complete(saving);
+                });
+                var saving = responsive.get(5, TimeUnit.SECONDS);
+                var pending = ArcadeRecords.afterPendingSaves(alice);
+                assertFalse(pending.isDone(), "Dashboard refresh must wait for the outstanding HTTP write");
+                assertTrue(ArcadeRecords.afterPendingSaves(GameResult.Player.guest()).isDone());
+                try (var http = java.net.http.HttpClient.newHttpClient()) {
+                    var entered = java.net.http.HttpRequest.newBuilder(java.net.URI.create(ArcadeApi.baseUrl()
+                            + "/audit/entered")).build();
+                    assertEquals(204, http.send(entered, java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode());
+                    var pulse = new CompletableFuture<Void>();
+                    Platform.runLater(() -> pulse.complete(null));
+                    pulse.get(3, TimeUnit.SECONDS);
+                    assertFalse(saving.isDone(), "The JavaFX pulse ran while the HTTP write was pending");
+                    var release = java.net.http.HttpRequest.newBuilder(java.net.URI.create(ArcadeApi.baseUrl()
+                            + "/audit/release")).build();
+                    assertEquals(204, http.send(release, java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode());
+                }
+                assertEquals(400, saving.join().onlineBest().orElseThrow());
+                pending.get(5, TimeUnit.SECONDS);
                 assertEquals(result, HighScores.history(alice).join().getFirst());
+
+                var offline = new GameResult(OFFLINE_RUN, alice, "bomberman", "Bomberman", "STORY", 125,
+                        1, 0, GameResult.Outcome.DEFEAT, Duration.ofSeconds(1), Instant.now(), Map.of());
+                assertTrue(ArcadeRecords.onlineSaveFailed(assertThrows(CompletionException.class,
+                        () -> ArcadeRecords.saveScore(offline).join())));
+                assertTrue(ArcadeRecords.results(alice).join().contains(offline));
+
                 ArcadeApi.logout().join();
                 assertEquals(401, ArcadeApi.status(assertThrows(CompletionException.class,
                         () -> HighScores.history(alice).join())));
@@ -121,14 +191,20 @@ class ArcadeApiTest {
                 ArcadeRecords.usePlayer(dev);
                 var permissions = new DeveloperAccess();
                 assertTrue(permissions.authorized());
-                var run = new ArcadeRun(HighScores.ArcadeMode.PAC_CLASSIC, "Pac-Man");
-                permissions.enable(run);
-                permissions.disable();
-                assertTrue(run.finish(900, 1, 0, GameResult.Outcome.DEFEAT, Duration.ofSeconds(3)).join().onlineBest().isEmpty());
+                for (var assistedMode : new HighScores.ArcadeMode[] {
+                        HighScores.ArcadeMode.PAC_CLASSIC, HighScores.ArcadeMode.PONG_EASY
+                }) {
+                    var run = new ArcadeRun(assistedMode, assistedMode.gameId());
+                    permissions.enable(run);
+                    permissions.disable();
+                    assertTrue(run.finish(900, 1, 0, GameResult.Outcome.DEFEAT, Duration.ofSeconds(3))
+                            .join().onlineBest().isEmpty());
+                }
                 ArcadeApi.onExpiration(player -> assertSame(dev, player));
                 assertEquals(401, ArcadeApi.status(assertThrows(CompletionException.class,
                         () -> HighScores.best(dev, mode).join())));
                 assertFalse(permissions.authorized());
+                Platform.exit();
             } catch (Throwable failure) {
                 failure.printStackTrace();
                 System.exit(1);

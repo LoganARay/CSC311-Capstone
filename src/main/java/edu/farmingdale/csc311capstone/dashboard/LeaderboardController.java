@@ -147,7 +147,7 @@ public final class LeaderboardController extends PageController {
         if (verified) standing.setText("Loading your standing…");
 
         int dateRange = period.getSelectionModel().getSelectedIndex();
-        var pending = ArcadeRecords.afterPendingSaves();
+        var pending = ArcadeRecords.afterPendingSaves(player);
         if (dateRange > 0 && supportsDates) {
             var zone = java.time.ZoneId.systemDefault();
             int days = dateRange == 1 ? 7 : 30;
