@@ -1,6 +1,8 @@
 package edu.farmingdale.csc311capstone.Database;
 
 import java.sql.*;
+import java.util.ArrayList;
+
 import edu.farmingdale.csc311capstone.GameResult;
 import edu.farmingdale.csc311capstone.HelloApplication;
 
@@ -136,4 +138,25 @@ public class DatabaseConnect {
             stmt.executeUpdate();
         }
     }
+
+    public static ArrayList<LeaderBoardEntry> retriveLeaderBoard(String sql) throws SQLException{
+        ArrayList leaderboard= new ArrayList<>();
+        if (sql == null) {
+            return null;
+        }
+        try (Connection conn = connect();
+             PreparedStatement stmt = conn.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+
+            while (rs.next()) {
+
+                String username = rs.getString(1);
+                int score = rs.getInt(2);
+
+                leaderboard.add(new LeaderBoardEntry(username, score));
+            }
+        }
+        return leaderboard;
+    }
+
 }
