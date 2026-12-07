@@ -13,6 +13,7 @@ import edu.farmingdale.csc311capstone.GameResult;
 import edu.farmingdale.csc311capstone.SceneSwitcher;
 import edu.farmingdale.csc311capstone.TerminalScreen;
 import edu.farmingdale.csc311capstone.TvBootIntro;
+import edu.farmingdale.csc311capstone.TvPowerOff;
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -187,6 +188,7 @@ public class BlackJackController {
 
     private CrtTv tv;
     private TvBootIntro intro;   // the TV powering on with the test card, when the game opens
+    private boolean poweringOff; // Quit: the TV is switching off, then it's back to the menu
     private Canvas canvas;            // what's shown on the TV (full size)
     private Canvas low;               // the table, drawn at low resolution
     private int lw;                   // low-resolution width and height
@@ -207,6 +209,7 @@ public class BlackJackController {
     private int hoveredCard = -1;     // the card in your hand under the mouse
     private boolean lowerHeld;        // SHIFT or the right mouse button is held
     private double handDown;          // 0 = hand up, 1 = lowered
+    private boolean handPutDown;      // you lost the hand: your cards are put down until the next deal
     private final double[][] embers = new double[40][3];
 
     private BlackJackMechanics game;
@@ -223,6 +226,10 @@ public class BlackJackController {
     private static boolean devMode;
     private CheatTerminal terminal;     // the EXTRA terminal while it's open, else null
     private boolean cheatedRun;         // dev mode was on during this run: no high score is saved
+
+    // run history for the Statistics tab (saved on this computer, like the other games)
+    private BlackJackMechanics historyGame;   // the last run saved to the history, so each is saved once
+    private long runStartedNs;
     private final Random random = new Random();
     private AudioClip[] cardSounds = new AudioClip[0];
 
@@ -372,6 +379,7 @@ public class BlackJackController {
         });
         scene.windowProperty().addListener((obs, oldWin, win) -> {
             if (win == null) {
+                saveRunIfLeft();
                 intro.stop();
                 loop.stop();
                 tv.stop();
@@ -384,7 +392,9 @@ public class BlackJackController {
 
     private void newGame(Mode m) {
         mode = m;
+        saveRunIfLeft();                  // switching modes in the middle of a run
         game = new BlackJackMechanics(m);
+        runStartedNs = System.nanoTime();
         game.setDevMode(devMode);
         cheatedRun = devMode;
         dealerShown.clear();
@@ -400,12 +410,8 @@ public class BlackJackController {
 
     /** dbo.player column holding the best peak chips for each mode. */
     static String highScoreColumn(Mode m) {
-        return switch (m) {
-            case CLASSIC -> "bj_hc";
-            case SPEED -> "bj_hsp";
-            case DOUBLE_EXPOSURE -> "bj_hde";
-            case SURVIVAL -> "bj_hsv";
-        };
+        // The same list the leaderboard reads, so saving and ranking always use the same column.
+        return HighScores.ArcadeMode.forRun("blackjack", m.name()).column();
     }
 
     /** Looks up the signed-in player's best for the mode just started. */
@@ -427,8 +433,37 @@ public class BlackJackController {
         });
     }
 
-    /** After each hand: a new peak above the starting chips goes to the database. */
+    /** A run that was played but not finished (left or switched modes) goes in the history as abandoned. */
+    private void saveRunIfLeft() {
+        if (game != null && historyGame != game && game.roundsCompleted() > 0 && !game.isGameFinished()) {
+            saveRun(GameResult.Outcome.ABANDONED);
+        }
+    }
+
+    /**
+     * Saves this run to the history shown on the Statistics tab. Its score is the most chips held,
+     * the same as the leaderboard. Dev mode runs aren't saved.
+     */
+    private void saveRun(GameResult.Outcome outcome) {
+        historyGame = game;
+        if (cheatedRun) {
+            return;
+        }
+        java.time.Duration played = java.time.Duration.ofNanos(Math.max(0, System.nanoTime() - runStartedNs));
+        GameResult run = new GameResult(java.util.UUID.randomUUID(), ArcadeRecords.currentPlayer(), "blackjack",
+                "Blackjack", game.mode().displayName(), game.peakChips(), 1,
+                outcome == GameResult.Outcome.VICTORY ? 1 : 0, outcome, played, java.time.Instant.now());
+        ArcadeRecords.save(run).exceptionally(failure -> {
+            System.err.println("Couldn't save the Blackjack run to the history: " + failure.getMessage());
+            return null;
+        });
+    }
+
+    /** After each hand: a new peak above the starting chips goes to the database; a finished run goes in the history. */
     private void recordPeak() {
+        if (game.isGameFinished() && historyGame != game) {
+            saveRun(game.state() == State.WON ? GameResult.Outcome.VICTORY : GameResult.Outcome.DEFEAT);
+        }
         if (cheatedRun) {
             return;                       // dev mode wins don't count
         }
@@ -562,11 +597,20 @@ public class BlackJackController {
         nextDealAt += DEAL_GAP_MS * 1_000_000L;
     }
 
+    /** Quit: the TV switches off, stays dark for a moment, then it's back to the arcade menu. */
     private void quitToMainMenu() {
-        loop.stop();
-        tv.stop();
+        if (poweringOff) {
+            return;
+        }
+        poweringOff = true;
         stopMusic();
-        SceneSwitcher.showMenu(root);
+        loop.stop();                     // the table freezes as the picture goes
+        // in the dark screen: the snake, as if it was the one at the table
+        TvPowerOff.play(tv.screen(), -1, 0, 0, tv.screenWidth(), tv.screenHeight(),
+                TvPowerOff.snakeReflection(tv.screenWidth(), tv.screenHeight()), () -> {
+            tv.stop();
+            SceneSwitcher.showMenu(root);
+        });
     }
 
     // ------------------------------------------------------------------ menus
@@ -656,6 +700,9 @@ public class BlackJackController {
 
     private void onKey(KeyEvent e) {
         e.consume();
+        if (poweringOff) {
+            return;                     // the TV is switching off
+        }
         if (intro != null && intro.isRunning()) {
             intro.skip();               // any key skips the test card
             return;
@@ -776,7 +823,7 @@ public class BlackJackController {
     }
 
     private void onMouseClicked(MouseEvent e) {
-        if (terminal != null) {
+        if (terminal != null || poweringOff) {
             return;                     // the terminal is keyboard only
         }
         if (e.getButton() == MouseButton.SECONDARY || tv.isStaticRunning()) {
@@ -841,8 +888,9 @@ public class BlackJackController {
     private void drawFrame(long now) {
         double flicker = 0.88 + 0.12 * Math.random() * Math.random();   // candle flames aren't steady
 
-        double target = lowerHeld ? 1 : 0;              // ease the hand down / back up
-        handDown += (target - handDown) * 0.25;
+        updatePutDown(now);
+        double target = lowerHeld || handPutDown ? 1 : 0;   // ease the hand down / back up
+        handDown += (target - handDown) * (handPutDown && !lowerHeld ? 0.12 : 0.25);
         if (ending == Ending.DOOR || ending == Ending.WALK) {
             drawDoorScene(now);         // just the door, in the dark
         } else {
@@ -1529,12 +1577,33 @@ public class BlackJackController {
         return chestOpen && (now - chestChangedAt) / (CHEST_FRAME_MS * 1_000_000L) >= 6;
     }
 
+    /**
+     * After every hand (win, lose or push) you put your cards down once the dealer's cards are
+     * out, which shows both totals on the table: that's how you see what happened. They come
+     * back up with the next deal. When you've lost everything, they stay down through the
+     * dealer's last words and his hand slamming the table.
+     */
+    private void updatePutDown(long now) {
+        boolean handOver = game.state() == State.ROUND_OVER || game.state() == State.GAME_OVER
+                || game.state() == State.WON;
+        boolean atTable = ending == Ending.NONE || ending == Ending.TALKING || ending == Ending.SLAM
+                || ending == Ending.STATIC || ending == Ending.WIN_TALKING || ending == Ending.CANDLE_OUT;
+        boolean down = handOver && atTable && !dealing(now);
+        if (down != handPutDown) {
+            handPutDown = down;
+            AudioClip cloth = down ? clothDown : clothUp;
+            if (cloth != null && !lowerHeld && ending == Ending.NONE) {   // no rustle over the endings
+                cloth.play(CLOTH_VOLUME);
+            }
+        }
+    }
+
     /** Lowers or raises your hand, with a rustle of cloth when it changes. */
     private void setLower(boolean down) {
         if (down != lowerHeld) {
             lowerHeld = down;
             AudioClip cloth = down ? clothDown : clothUp;
-            if (cloth != null) {
+            if (cloth != null && !handPutDown) {      // cards put down after a loss: the hand doesn't move
                 cloth.play(CLOTH_VOLUME);
             }
         }
@@ -1801,20 +1870,11 @@ public class BlackJackController {
             fancyButton(g, time, w - 12 - fancyWidth(time), TOP_Y + 19 * 2 + 12, 0, left < 3 ? BLOOD : FLAME);
         }
 
-        // how the hand went
+        // how the hand went: no result text, your cards go down to show both totals,
+        // and the dealer says something about it
         g.setTextAlign(TextAlignment.CENTER);
         boolean result = landed && game.state() != State.PLAYER_TURN && game.state() != State.BETTING;
         if (result) {
-            Color c = switch (game.lastOutcome() == null ? Outcome.PUSH : game.lastOutcome()) {
-                case PLAYER_BLACKJACK, PLAYER_WIN, DEALER_BUST -> GOOD;
-                case PUSH -> FLAME;
-                default -> BLOOD;
-            };
-            double y = 100;
-            for (String line : wrap(game.message().toUpperCase(), pixelFont(16), w * 0.62)) {
-                shadow(g, line, w / 2, y, c);
-                y += 24;
-            }
             String quip = dealerLine();
             if (quip != null) {
                 double shake = Math.random() < 0.15 ? s : 0;   // his voice trembles

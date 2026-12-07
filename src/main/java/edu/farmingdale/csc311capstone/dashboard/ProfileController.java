@@ -19,7 +19,8 @@ import java.util.stream.Collectors;
  */
 public final class ProfileController extends PageController {
     /** Games whose finished runs are saved through ArcadeRecords. */
-    private static final Set<String> RECORDED_GAMES = Set.of("bomberman", "breakout", "invaders", "moleminer");
+    private static final Set<String> RECORDED_GAMES = Set.of("bomberman", "breakout", "invaders", "moleminer",
+            "blackjack", "snake");
     private static final int RECENT_RUNS = 5;
     private static final int FAVORITES = 3;
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.US);
