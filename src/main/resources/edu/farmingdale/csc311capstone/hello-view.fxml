@@ -3,46 +3,36 @@
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.Insets?>
 <BorderPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="edu.farmingdale.csc311capstone.dashboard.ArcadeShellController" fx:id="root" styleClass="arcade-root" stylesheets="@dashboard/arcade-theme.css" prefWidth="1440" prefHeight="900">
-    <left>
-        <VBox fx:id="sidebar" styleClass="sidebar" spacing="12" prefWidth="220" minWidth="190">
-            <padding>
-                <Insets top="24" right="16" bottom="20" left="16"/>
-            </padding>
+    <top>
+        <HBox styleClass="masthead" alignment="CENTER_LEFT" spacing="12">
             <HBox fx:id="brand" alignment="CENTER_LEFT" spacing="12"/>
-            <Label text="THE CLASSICS. RELOADED." styleClass="tagline"/>
-            <Region prefHeight="24"/>
-            <Label text="P L A Y" styleClass="eyebrow,muted"/>
-            <VBox fx:id="navigation" spacing="8"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="accountButton" onAction="#openAccount" styleClass="account-button"/>
+        </HBox>
+    </top>
+    <left>
+        <VBox fx:id="sidebar" styleClass="sidebar" spacing="12" prefWidth="180" minWidth="146">
+            <padding>
+                <Insets top="18" right="9" bottom="12" left="9"/>
+            </padding>
+            <VBox fx:id="navigation" spacing="5"/>
             <Region VBox.vgrow="ALWAYS"/>
-            <VBox styleClass="info-card" spacing="7">
-                <Label text="◌  Always game-ready" styleClass="info-title"/>
-                <Label text="8 classic games." styleClass="secondary"/>
-                <Label text="Local play is available." styleClass="small,muted"/>
-            </VBox>
             <Separator/>
-            <Button fx:id="accountButton" onAction="#openAccount" styleClass="account-button" maxWidth="Infinity"/>
+            <Label fx:id="sidebarMark" styleClass="sidebar-mark" accessibleText="" maxWidth="Infinity"/>
         </VBox>
     </left>
     <center>
         <ScrollPane fx:id="scroll" fitToWidth="true" hbarPolicy="NEVER" styleClass="page-scroll">
             <content>
-                <VBox minWidth="0" fx:id="content" spacing="24" fillWidth="true" styleClass="page-content">
+                <VBox minWidth="0" fx:id="content" spacing="16" fillWidth="true" styleClass="page-content">
                     <padding>
-                        <Insets top="25" right="28" bottom="28" left="28"/>
+                        <Insets top="18" right="21" bottom="24" left="21"/>
                     </padding>
-                    <HBox alignment="CENTER_LEFT" spacing="12">
-                        <VBox spacing="4" HBox.hgrow="ALWAYS">
-                            <Label fx:id="pageTitle" styleClass="page-title"/>
-                            <Label fx:id="pageDescription" styleClass="secondary" wrapText="true"/>
-                        </VBox>
-                        <Label text="●  Local arcade ready" styleClass="status-pill"/>
-                    </HBox>
+                    <VBox styleClass="page-header" spacing="6">
+                        <Label fx:id="pageTitle" styleClass="page-title" graphicTextGap="12"/>
+                        <Label fx:id="pageDescription" styleClass="secondary" wrapText="true"/>
+                    </VBox>
                     <StackPane minWidth="0" fx:id="pageHost"/>
-                    <HBox>
-                        <Label fx:id="breadcrumb" styleClass="small,muted"/>
-                        <Region HBox.hgrow="ALWAYS"/>
-                        <Label text="CSC311  /  ARCADE" styleClass="small,muted"/>
-                    </HBox>
                 </VBox>
             </content>
         </ScrollPane>

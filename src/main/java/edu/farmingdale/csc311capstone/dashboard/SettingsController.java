@@ -29,7 +29,7 @@ public final class SettingsController extends PageController {
             ToggleButton b = new ToggleButton(title);
             b.setId("settings-" + title.toLowerCase(Locale.ROOT));
             b.setToggleGroup(group);
-            b.getStyleClass().add("filter");
+            b.getStyleClass().add("settings-tab");
             b.setSelected(title.equals(activeTab));
             b.setOnAction(
                     e -> {
@@ -56,6 +56,9 @@ public final class SettingsController extends PageController {
     private ToggleButton toggle() {
         ToggleButton b = new ToggleButton("Off");
         b.getStyleClass().add("toggle-switch");
+        Region indicator = new Region();
+        indicator.getStyleClass().add("switch-indicator");
+        b.setGraphic(indicator);
         b.selectedProperty().addListener((o, a, v) -> b.setText(v ? "On" : "Off"));
         return b;
     }
@@ -107,9 +110,6 @@ public final class SettingsController extends PageController {
                 body.getChildren()
                         .addAll(
                                 Ui.label("General Settings", "section-heading"),
-                                Ui.label(
-                                        "A few small things to make the arcade yours.",
-                                        "secondary"),
                                 row(
                                         "Reduce motion",
                                         "Use immediate page changes and keep movement to a"
@@ -141,28 +141,23 @@ public final class SettingsController extends PageController {
                         .addAll(
                                 Ui.label("Account Settings", "section-heading"),
                                 Ui.label(
-                                        "Your account, player identity, and saved progress.",
-                                        "secondary"),
-                                Ui.label(
                                         player.isPresent() ? "You’re signed in." : "You’re playing as a guest.",
                                         "notice"),
                                 row(
                                         "Username",
                                         "Your Arcade account name.",
-                                        Ui.label(player.map(DashboardData.Player::username).orElse("—"), "secondary")),
+                                        Ui.label(player.map(DashboardData.Player::username).orElse("No account"), "secondary")),
                                 row(
                                         "Email",
-                                        "An email requirement will follow the team’s account"
-                                            + " service.",
+                                        "Email is unavailable for arcade accounts.",
                                         Ui.label("Unavailable", "secondary")),
                                 row(
                                         "Edit account details",
-                                        "Your account service will manage profile changes.",
+                                        "Account details cannot be edited here.",
                                         disabled("Edit details")),
                                 row(
                                         "Change password",
-                                        "Password changes require the team’s authentication"
-                                            + " service.",
+                                        "Password changes are currently unavailable.",
                                         disabled("Change password")),
                                 row(
                                         "Sign out",
@@ -203,32 +198,18 @@ public final class SettingsController extends PageController {
                                         "notice"));
             }
             case "About" -> {
-                ArcadeArt art = new ArcadeArt("invaders");
-                art.setPrefHeight(120);
-                art.setMaxHeight(120);
-                body.getChildren()
-                        .addAll(
-                                Ui.label("arcade", "hero-title"),
-                                Ui.label("THE CLASSICS. RELOADED.", "eyebrow,purple"),
-                                art,
-                                Ui.label(
-                                        "CSC311 Advanced Programming · Group Capstone",
-                                        "section-title"),
-                                Ui.label("Version 1.0-SNAPSHOT · Java 25 · JavaFX 25", "secondary"),
-                                Ui.label(
-                                        "Eight classic game routes in a native desktop arcade."
-                                            + " Built by the CSC311 capstone team.",
-                                        "secondary"),
-                                Ui.label(
-                                        "Dashboard artwork and line icons are original JavaFX"
-                                            + " Canvas and vector drawings. Existing game assets"
-                                            + " keep their original credits. See CREDITS.md in the"
-                                            + " project for full team and asset attribution.",
-                                        "secondary"),
-                                Ui.label(
-                                        "Shared rankings, score history, and player records are"
-                                            + " awaiting the team’s backend integration.",
-                                        "notice"));
+                ArcadeArt art = new ArcadeArt("cabinet");
+                art.setPrefSize(220, 255);
+                art.setMaxWidth(250);
+                VBox credits = new VBox(10,
+                        Ui.label(Ui.BRAND, "section-heading"),
+                        Ui.label("CSC311 Advanced Programming · Group Capstone", "section-title"),
+                        Ui.label("Version 1.0-SNAPSHOT · Java 25 · JavaFX 25", "secondary"),
+                        Ui.label("Built by the CSC311 capstone team.", "secondary"),
+                        Ui.label("See CREDITS.md for team and asset attribution.", "small,muted"));
+                credits.setMinWidth(0);
+                HBox.setHgrow(credits, Priority.ALWAYS);
+                body.getChildren().add(Ui.row(art, credits));
             }
         }
     }
@@ -244,7 +225,9 @@ public final class SettingsController extends PageController {
     }
 
     private HBox row(String title, String detail, Node control) {
-        VBox copy = new VBox(5, Ui.label(title, "setting-name"), Ui.label(detail, "small,muted"));
+        Label name = Ui.label(title, "setting-name");
+        name.setLabelFor(control);
+        VBox copy = new VBox(5, name, Ui.label(detail, "small,muted"));
         copy.setMinWidth(0);
         HBox.setHgrow(copy, Priority.ALWAYS);
         if (control instanceof javafx.scene.layout.Region r) r.setMaxWidth(245);

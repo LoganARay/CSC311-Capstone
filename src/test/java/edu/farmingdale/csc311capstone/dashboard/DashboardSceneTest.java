@@ -54,6 +54,8 @@ class DashboardSceneTest {
                     () -> "JavaFX probe timed out:\n" + readLog(log));
             assertEquals(0, process.exitValue(), () -> readLog(log));
             String report = readLog(log);
+            assertFalse(report.lines().anyMatch(line -> line.contains("arcade-theme.css")
+                    && (line.contains("CSS Error") || line.contains("WARNING"))), () -> report);
             String summary = report.lines().filter(line -> line.startsWith("SCENE PROBE PASSED"))
                     .findFirst().orElse("");
             assertFalse(summary.isEmpty(), () -> report);

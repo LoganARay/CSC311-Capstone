@@ -18,9 +18,9 @@ import java.io.*;
 /** Scene-level navigation. Dashboard state belongs to the Stage and survives game round trips. */
 public final class SceneSwitcher {
     public static final String MENU_VIEW = "hello-view.fxml";
-    public static final String MENU_TITLE = "CSC311 Arcade";
+    public static final String MENU_TITLE = "Arcade Frenzy";
     private static final String LOGIN_VIEW = "dashboard/login-view.fxml";
-    private static final String LOGIN_TITLE = "Arcade · Log in";
+    private static final String LOGIN_TITLE = MENU_TITLE + " · Log in";
     private static final String STATE_KEY = SceneSwitcher.class.getName() + ".dashboard";
 
     private static final class DashboardWindow {
