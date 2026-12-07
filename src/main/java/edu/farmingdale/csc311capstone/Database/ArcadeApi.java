@@ -18,7 +18,6 @@ import java.util.function.Consumer;
 
 /** One HTTP client and one in-memory arcade session for the desktop application. */
 public final class ArcadeApi {
-    // Render's requested service name. Verify the assigned hostname before release.
     static final String PRODUCTION_URL = "https://csc311-arcade-api.onrender.com";
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final HttpClient HTTP = HttpClient.newBuilder()

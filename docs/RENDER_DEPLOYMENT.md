@@ -8,7 +8,7 @@ Install JDK 25 and Maven, check out `feature/final-database-dev-mode`, and run t
 mvn clean javafx:run
 ```
 
-The desktop app uses the hosted HTTPS service by default. For local backend development, set `ARCADE_API_URL=http://localhost:8080` before starting JavaFX. Guest play and local run recovery work when the remote service is unavailable. Sign in again after an expired session or a Render restart. A Free instance can take about a minute to wake before it handles account requests.
+The desktop app defaults to the [Arcade API on Render](https://csc311-arcade-api.onrender.com). For local backend development, set `ARCADE_API_URL=http://localhost:8080` before starting JavaFX. Guest play and local run recovery work when the remote service is unavailable. Sign in again after an expired session or a Render restart. A Free instance can take about a minute to wake before it handles account requests.
 
 ## Database setup
 
@@ -33,7 +33,7 @@ Set the following environment variables in the Render dashboard:
 
 Opaque session tokens expire after 12 hours. The server stores only token digests in memory, revokes sessions on logout, and issues new sessions after a service restart. No signing secret is required.
 
-Open **Connect → Outbound** on the Render service and use the listed ranges for Azure SQL. Add inclusive start/end rules scoped to the arcade database where possible. The ranges are shared Render egress. SQL credentials and TLS still govern access.
+Open **Connect → Outbound** on the Render service and use the listed ranges for Azure SQL. Add inclusive start/end rules scoped to the arcade database where possible. This service lists the shared Virginia ranges `74.220.49.0/24` and `74.220.57.0/24`. Use the current dashboard values when checking connectivity. SQL credentials and TLS still govern access.
 
 Render probes `/actuator/health`. HTTP 200 and `UP` mean the API reached the expected Azure tables and could read the required columns. A failing probe includes sanitized SQL state and vendor code in the service logs. Check credentials, permissions, firewall rules, and missing migrations before redeploying.
 
