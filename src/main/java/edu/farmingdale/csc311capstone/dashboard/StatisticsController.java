@@ -27,12 +27,17 @@ import java.util.stream.Collectors;
  */
 public final class StatisticsController extends PageController {
     /** Games whose finished runs are saved through ArcadeRecords. */
-    private static final Set<String> RECORDED_GAMES = Set.of("bomberman", "breakout", "invaders", "moleminer");
+    private static final Set<String> RECORDED_GAMES = Set.of("bomberman", "breakout", "invaders", "moleminer",
+            "blackjack", "snake");
     private static final String ALL_MODES = "All modes";
     /** Modes always listed for these games, even before they've been played. */
     private static final Map<String, List<String>> KNOWN_MODES = Map.of(
             "invaders", List.of("Planet Defense", "Extermination"),
-            "moleminer", List.of("Classic"));
+            "moleminer", List.of("Classic"),
+            "blackjack", java.util.Arrays.stream(edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Mode.values())
+                    .map(edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Mode::displayName).toList(),
+            "snake", java.util.Arrays.stream(edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Mode.values())
+                    .map(edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Mode::displayName).toList());
     /** At most this many runs are drawn on the score chart (the newest ones). */
     private static final int CHART_POINTS = 30;
     private static final DateTimeFormatter CHART_DATE = DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.US);
