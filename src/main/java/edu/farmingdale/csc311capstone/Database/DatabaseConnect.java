@@ -12,6 +12,11 @@ public class DatabaseConnect {
         return verified != null && verified.loginName().equals(username)
                 ? verified.player() : GameResult.Player.unresolved(username);
     }
+    public static boolean isVerifiedSession(GameResult.Player player) {
+        VerifiedLogin login = verifiedLogin;
+        return login != null && login.player() == player && player.identity() == GameResult.Identity.VERIFIED;
+    }
+
     public static void clearPlayer() { verifiedLogin = null; }
 
     private static GameResult.Player resolvePlayer(Connection connection, String username) {
@@ -24,8 +29,8 @@ public class DatabaseConnect {
                     primaryKey = keys.getString("COLUMN_NAME");
                 }
             }
-            if (primaryKey == null) return GameResult.Player.unresolved(username);
-            try (PreparedStatement statement = connection.prepareStatement("SELECT * FROM dbo.player WHERE username = ?")) {
+            if (!"id".equalsIgnoreCase(primaryKey)) return GameResult.Player.unresolved(username);
+            try (PreparedStatement statement = connection.prepareStatement("SELECT id, username FROM dbo.player WHERE username = ?")) {
                 statement.setQueryTimeout(10); statement.setString(1, username);
                 try (ResultSet row = statement.executeQuery()) {
                     if (!row.next()) return GameResult.Player.unresolved(username);
@@ -40,19 +45,8 @@ public class DatabaseConnect {
     }
 
 
-    private static final String URL =
-            "jdbc:sqlserver://csc311.database.windows.net:1433;"
-                    + "databaseName=CSC311-Arcade;"
-                    + "encrypt=true;"
-                    + "trustServerCertificate=false;"
-                    + "loginTimeout=30;";
-
     public static Connection connect() throws SQLException {
-        return DriverManager.getConnection(
-                URL,
-                "CloudSA076db247",
-                "Password0"
-        );
+        return DatabaseConfig.getConnection();
     }
 
     public static boolean usernameExists(String username) throws SQLException {

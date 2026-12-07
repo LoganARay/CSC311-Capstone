@@ -1,5 +1,11 @@
 package edu.farmingdale.csc311capstone.SpaceInvaders;
 
+import edu.farmingdale.csc311capstone.ArcadeRecords;
+import edu.farmingdale.csc311capstone.ArcadeRun;
+import edu.farmingdale.csc311capstone.GameResult;
+import edu.farmingdale.csc311capstone.Database.HighScores;
+import edu.farmingdale.csc311capstone.Database.HighScores.ArcadeMode;
+
 import edu.farmingdale.csc311capstone.SceneSwitcher;
 import edu.farmingdale.csc311capstone.SpaceInvaders.classic.Alien;
 import edu.farmingdale.csc311capstone.SpaceInvaders.audio.GameAudio;
@@ -150,7 +156,8 @@ public class SpaceInvadersController {
     private static final Color HITBOX = Color.RED;
 
     /** Best score for as long as the app is open. */
-    private static int highScore = 0;
+    private int highScore;
+    private int exterminationBest;
 
     /**
      * The journey map shown before each stage: one destination per stage, Stage 1 first, joined by a dotted
@@ -469,11 +476,8 @@ public class SpaceInvadersController {
     private boolean defenseResultSaved;
     private boolean defenseNameOffered;
     /** When the Planet Defense game or the Extermination run started (System.nanoTime), for the arcade's records. */
-    private long defenseStartNanos;
-    private long runStartNanos;
     /** Who is playing (the signed-in player, or a guest), taken when a game or run starts. */
-    private edu.farmingdale.csc311capstone.GameResult.Player recordPlayer =
-            edu.farmingdale.csc311capstone.GameResult.Player.guest();
+    private ArcadeRun recordedRun;
     /** Seconds after Planet Defense's game over before the name entry (or the scoreboard) opens. */
     private static final double DEFENSE_NAME_DELAY = 2;
 
@@ -2668,8 +2672,7 @@ public class SpaceInvadersController {
         sandbox = new Extermination();
         sandbox.resetRun();
         runStage = 0;
-        runStartNanos = System.nanoTime();
-        recordPlayer = edu.farmingdale.csc311capstone.ArcadeRecords.currentPlayer();
+        startRecord(ArcadeMode.INVADERS_EXTERMINATION);
         sandbox.startNextLevel(runLevels.get(0));
         showMapOrPlay();
         runPaused = false;
@@ -2755,8 +2758,8 @@ public class SpaceInvadersController {
             }
             if (runTimer <= 0) {
                 int levelReached = runWon ? GameSettings.RUN_LEVELS : runStage + 1;
-                saveRecord("Extermination", sandbox.getScore(), levelReached, runWon ? GameSettings.RUN_LEVELS : runStage,
-                        runWon, runStartNanos);
+                saveRecord(sandbox.getScore(), levelReached, runWon ? GameSettings.RUN_LEVELS : runStage,
+                        runWon);
                 showingDefenseBoard = false; // the scoreboard after a run shows Extermination's board
                 if (scoreboard().qualifies(sandbox.getScore())) {
                     runPhase = RunPhase.NAME;
@@ -2938,21 +2941,17 @@ public class SpaceInvadersController {
 
     /** A new Planet Defense game: the clock, the player and the game over steps start over. */
     private void startDefenseRecord() {
-        defenseStartNanos = System.nanoTime();
         defenseOverTime = 0;
         defenseResultSaved = false;
         defenseNameOffered = false;
-        recordPlayer = edu.farmingdale.csc311capstone.ArcadeRecords.currentPlayer();
-        if (!defenseScoreboard().getEntries().isEmpty()) {
-            highScore = (int) Math.max(highScore, defenseScoreboard().getEntries().get(0).score());
-        }
+        startRecord(ArcadeMode.INVADERS_DEFENSE);
     }
 
     /** Called every frame after Planet Defense's game over: saves the game, then opens the name entry if it made the board. */
     private void defenseGameOver(double deltaSeconds) {
         if (!defenseResultSaved) {
             defenseResultSaved = true;
-            saveRecord("Planet Defense", game.getScore(), game.getWave(), game.getWave() - 1, false, defenseStartNanos);
+            saveRecord(game.getScore(), game.getWave(), game.getWave() - 1, false);
         }
         defenseOverTime += deltaSeconds;
         if (defenseOverTime >= DEFENSE_NAME_DELAY && !defenseNameOffered) {
@@ -2980,32 +2979,33 @@ public class SpaceInvadersController {
         setBarsVisible(false);
     }
 
-    /**
-     * Sends a finished game to the arcade's records (ArcadeRecords), under the signed-in player, so it shows up in
-     * the arcade's statistics. mode is "Planet Defense" or "Extermination". A signed-in player's score also goes
-     * to the team's database (space_hpd / space_he on dbo.player), where it's kept only if it beats their best.
-     */
-    private void saveRecord(String mode, long score, int levelReached, int levelsCleared, boolean won, long startNanos) {
-        try {
-            var result = new edu.farmingdale.csc311capstone.GameResult(java.util.UUID.randomUUID(), recordPlayer,
-                    "invaders", "Space Invaders", mode, Math.max(0, score), Math.max(1, levelReached),
-                    Math.max(0, Math.min(levelsCleared, Math.max(1, levelReached))),
-                    won ? edu.farmingdale.csc311capstone.GameResult.Outcome.VICTORY
-                            : edu.farmingdale.csc311capstone.GameResult.Outcome.DEFEAT,
-                    java.time.Duration.ofNanos(Math.max(0, System.nanoTime() - startNanos)), java.time.Instant.now());
-            edu.farmingdale.csc311capstone.ArcadeRecords.save(result).exceptionally(failure -> {
-                System.err.println("Couldn't save the " + mode + " result: " + failure.getMessage());
-                return null;
-            });
-            String column = mode.equals("Planet Defense") ? "space_hpd" : "space_he";
-            edu.farmingdale.csc311capstone.Database.HighScores.submit(recordPlayer, column,
-                    (int) Math.min(Integer.MAX_VALUE, Math.max(0, score))).exceptionally(failure -> {
-                System.err.println("Couldn't save the " + mode + " high score online: " + failure.getMessage());
-                return null;
-            });
-        } catch (RuntimeException e) {
-            System.err.println("Couldn't save the " + mode + " result: " + e.getMessage());
+    private void startRecord(ArcadeMode mode) {
+        ArcadeRun started = new ArcadeRun(mode, "Space Invaders");
+        recordedRun = started;
+        boolean defense = mode == ArcadeMode.INVADERS_DEFENSE;
+        if (defense) highScore = 0;
+        else exterminationBest = 0;
+        if (started.player().identity() == GameResult.Identity.GUEST) {
+            long local = ArcadeRecords.summary(started.player(), mode.gameId(), mode.mode()).highScore().orElse(0);
+            updateBest(started, (int) Math.min(Integer.MAX_VALUE, local));
+        } else {
+            HighScores.personalBest(started.player(), mode).thenAccept(best ->
+                    Platform.runLater(() -> updateBest(started, best)));
         }
+    }
+
+    private void updateBest(ArcadeRun owner, int best) {
+        if (recordedRun != owner || !owner.player().sameOwner(ArcadeRecords.currentPlayer())) return;
+        if (owner.mode() == ArcadeMode.INVADERS_DEFENSE) highScore = Math.max(highScore, best);
+        else exterminationBest = Math.max(exterminationBest, best);
+    }
+
+    private void saveRecord(long score, int levelReached, int levelsCleared, boolean won) {
+        ArcadeRun completed = recordedRun;
+        completed.finish(score, Math.max(1, levelReached), levelsCleared,
+                won ? GameResult.Outcome.VICTORY : GameResult.Outcome.DEFEAT, completed.elapsed())
+                .thenAccept(saved -> Platform.runLater(() ->
+                        saved.onlineBest().ifPresent(best -> updateBest(completed, best))));
     }
 
     /** The scoreboard screen; highlight is the line to light up (a name just added), or -1. */
@@ -3077,6 +3077,7 @@ public class SpaceInvadersController {
         }
         g.restore();
         ExterminationDraw.drawRunHud(g, sandbox, screen == Screen.SANDBOX);
+        PixelFont.drawPixelText(g, "BEST " + Math.max(exterminationBest, sandbox.getScore()), 8, 30, 1);
 
         String banner = null;
         if (runPhase == RunPhase.PLAYING && sandbox.getLevelTime() < 2.5) {

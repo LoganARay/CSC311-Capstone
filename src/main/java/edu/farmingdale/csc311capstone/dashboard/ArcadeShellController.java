@@ -140,9 +140,10 @@ public final class ArcadeShellController {
     public void signIn(String username) {
         edu.farmingdale.csc311capstone.ArcadeRecords.usePlayer(
                 edu.farmingdale.csc311capstone.Database.DatabaseConnect.playerFor(username));
-        HelloApplication.username = username;
-        setData(new DashboardData(Optional.of(new DashboardData.Player(username, username, null, "")),
-                data.history(), data.rankings(), data.historyAvailable(), data.rankingsAvailable()));
+        String verifiedName = edu.farmingdale.csc311capstone.ArcadeRecords.currentPlayer().username();
+        HelloApplication.username = verifiedName;
+        setData(new DashboardData(Optional.of(new DashboardData.Player(verifiedName, verifiedName, null, "")),
+                List.of(), List.of(), false, false));
     }
 
     public void signOut() {
@@ -161,9 +162,7 @@ public final class ArcadeShellController {
         return data;
     }
 
-    /**
-     * Integration point for an eventual authenticated backend snapshot, not a persistence service.
-     */
+    /** Replaces the presentation snapshot and refreshes the current page. */
     public void setData(DashboardData snapshot) {
         data = Objects.requireNonNull(snapshot);
         updateAccount();

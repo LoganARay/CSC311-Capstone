@@ -21,7 +21,7 @@ public final class ArcadeRecords {
     private static volatile String error = "";
     private static ResultStore store = new LocalStore(DIRECTORY);
 
-    /** JDBC can implement this contract later; all calls execute on the existing records worker. */
+    /** Device-local history and durable recovery of completed runs. */
     public interface ResultStore {
         void save(GameResult result) throws IOException;
         List<GameResult> load() throws IOException;
@@ -46,7 +46,7 @@ public final class ArcadeRecords {
     public static CompletableFuture<Void> ready() { return READY; }
     public static String error() { return error; }
     public static GameResult.Player currentPlayer() { return PLAYER.get(); }
-    public static void usePlayer(GameResult.Player player) { PLAYER.set(Objects.requireNonNull(player)); }
+    public static void usePlayer(GameResult.Player player) { DeveloperAccess.resetSession(); PLAYER.set(Objects.requireNonNull(player)); }
 
     public static CompletableFuture<Void> useStore(ResultStore replacement) {
         Objects.requireNonNull(replacement);
@@ -63,23 +63,25 @@ public final class ArcadeRecords {
 
     public static CompletableFuture<Void> save(GameResult result) {
         Objects.requireNonNull(result);
-        return CompletableFuture.runAsync(() -> {
-            try {
-                store.save(result);
-                cached = List.copyOf(store.load());
-                error = "";
-            } catch (IOException | RuntimeException failure) {
-                error = "Result could not be saved. Retry when storage is available.";
-                throw new CompletionException(failure);
-            }
-        }, WORKER);
+        return CompletableFuture.runAsync(() -> saveLocally(result), WORKER);
+    }
+
+    private static void saveLocally(GameResult result) {
+        try {
+            store.save(result);
+            cached = List.copyOf(store.load());
+            error = "";
+        } catch (IOException | RuntimeException failure) {
+            error = "Result could not be saved. Retry when storage is available.";
+            throw new CompletionException(failure);
+        }
     }
 
     public record SavedScore(OptionalInt onlineBest) {}
 
     /** Distinguishes a failed Azure sync from a successful local run save. */
     public static final class OnlineScoreException extends RuntimeException {
-        private OnlineScoreException(Throwable cause) { super("Online high score could not be saved", cause); }
+        private OnlineScoreException(Throwable cause) { super("Online result could not be synchronized", cause); }
     }
 
     public static CompletableFuture<SavedScore> saveScore(GameResult result) {
@@ -88,11 +90,14 @@ public final class ArcadeRecords {
         }
 
         var mode = HighScores.ArcadeMode.forRun(result.gameId(), result.mode());
-        return save(result).thenApplyAsync(ignored -> {
+        return CompletableFuture.supplyAsync(() -> {
+            saveLocally(result);
             // Drain submissions on normal exit using the existing non-daemon records worker.
             // JDBC runs on the shared high-score worker. Neither operation uses the FX thread.
             try {
-                return new SavedScore(OptionalInt.of(HighScores.submit(result, mode).join()));
+                int best = HighScores.submit(result, mode).join();
+                HighScores.saveHistory(result).join();
+                return new SavedScore(OptionalInt.of(best));
             } catch (CompletionException failure) {
                 throw new OnlineScoreException(failure.getCause());
             }
@@ -114,6 +119,37 @@ public final class ArcadeRecords {
                 error = "Records unavailable";
                 throw new CompletionException(failure);
             }
+        }, WORKER);
+    }
+
+    public static CompletableFuture<Void> afterPendingSaves() {
+        return CompletableFuture.runAsync(() -> {}, WORKER);
+    }
+
+    public static CompletableFuture<List<GameResult>> dashboardResults(GameResult.Player player) {
+        if (player.identity() != GameResult.Identity.VERIFIED) return results(player);
+        return results(player).thenApplyAsync(local -> {
+            List<GameResult> remote = HighScores.history(player).join();
+            if (local.isEmpty()) return remote;
+            Set<UUID> uploaded = new HashSet<>();
+            remote.forEach(result -> uploaded.add(result.runId()));
+            boolean changed = false;
+            for (GameResult result : local) {
+                if (!result.eligibleScore() || uploaded.contains(result.runId())) continue;
+                var mode = HighScores.ArcadeMode.forGame(result.gameId()).stream()
+                        .filter(candidate -> candidate.mode().equals(result.mode())).findFirst();
+                if (mode.isEmpty()) continue;
+                // Scores and history are separately retriable. An unavailable mode must
+                // not conceal already available server history or block other modes.
+                try {
+                    HighScores.submit(result, mode.get()).join();
+                    HighScores.saveHistory(result).join();
+                    changed = true;
+                } catch (CompletionException failure) {
+                    error = "Some runs are awaiting online sync";
+                }
+            }
+            return changed ? HighScores.history(player).join() : remote;
         }, WORKER);
     }
 
@@ -207,6 +243,7 @@ public final class ArcadeRecords {
                 properties.setProperty(k + "outcome", result.outcome().name());
                 properties.setProperty(k + "duration", result.duration().toString());
                 properties.setProperty(k + "completedAt", result.completedAt().toString());
+                properties.setProperty(k + "metrics", result.metricsJson());
                 write(file, properties);
             }
         }
@@ -228,7 +265,7 @@ public final class ArcadeRecords {
                             properties.getProperty(k + "gameName"), properties.getProperty(k + "mode"),
                             Long.parseLong(properties.getProperty(k + "score")), Integer.parseInt(properties.getProperty(k + "highestLevel")),
                             Integer.parseInt(properties.getProperty(k + "completedLevels")), GameResult.Outcome.valueOf(properties.getProperty(k + "outcome")),
-                            Duration.parse(properties.getProperty(k + "duration")), Instant.parse(properties.getProperty(k + "completedAt"))));
+                            Duration.parse(properties.getProperty(k + "duration")), Instant.parse(properties.getProperty(k + "completedAt")), GameResult.readMetrics(properties.getProperty(k + "metrics"))));
                 }
                 return List.copyOf(runs);
             } catch (RuntimeException invalid) { throw new IOException("Invalid saved game results; existing file was preserved", invalid); }

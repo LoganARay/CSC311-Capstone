@@ -1,6 +1,11 @@
 package edu.farmingdale.csc311capstone.Tetris;
 
 import edu.farmingdale.csc311capstone.SceneSwitcher;
+import edu.farmingdale.csc311capstone.ArcadeRecords;
+import edu.farmingdale.csc311capstone.ArcadeRun;
+import edu.farmingdale.csc311capstone.Database.HighScores;
+import edu.farmingdale.csc311capstone.GameResult;
+import javafx.application.Platform;
 import javafx.animation.AnimationTimer;
 import javafx.beans.binding.Bindings;
 import javafx.event.ActionEvent;
@@ -42,6 +47,8 @@ public class TetrisController {
     private MediaPlayer mainMenuTheme;
     private int level=0;
     private boolean t_spin;
+    private ArcadeRun run;
+    @FXML private Label personalBest;
 
     @FXML
     public RowConstraints row20;
@@ -258,6 +265,8 @@ public class TetrisController {
                 }
         );
         centerBoard();
+        run = new ArcadeRun(HighScores.ArcadeMode.TETRIS_STANDARD, "Tetris");
+        loadPersonalBest();
         newBlockEnters();
     }
 
@@ -357,15 +366,14 @@ public class TetrisController {
                     currentBlock = tm.createBlock(blockNumber);
                     pieceCords = TetrisPieces.setStartPiece(blockNumber, grid);
                     if (pieceCords[0] == -1) { //game over
-                        at.stop();
-                        badPopUp.setVisible(true);
+                        finishRun();
                     } else {
                         at.start();
                         addGridChildren();
                     }
                     heldThisTurn = true;
                 }
-                at.start();
+                if (!badPopUp.isVisible()) at.start();
             }
             if (key.getCode() == KeyCode.DIGIT1) {
                 mainMenuTheme.stop();
@@ -413,13 +421,37 @@ public class TetrisController {
         currentBlock=tm.createBlock(blockNumber);
         pieceCords=TetrisPieces.setStartPiece(blockNumber, grid);
         if(pieceCords[0]==-1){ //game over
-            at.stop();
-            mainMenuTheme.stop();
-            badPopUp.setVisible(true);
+            finishRun();
         }else {
             at.start();
             addGridChildren();
         }
+    }
+
+    private void loadPersonalBest() {
+        if (run.player().identity() == GameResult.Identity.GUEST) {
+            long best = ArcadeRecords.summary(run.player(), "tetris", run.mode().mode()).highScore().orElse(0);
+            personalBest.setText("Personal best " + best);
+            return;
+        }
+        HighScores.best(run.player(), run.mode()).whenComplete((best, failure) -> Platform.runLater(() -> {
+            if (!run.player().sameOwner(ArcadeRecords.currentPlayer())) return;
+            personalBest.setText(failure == null ? "Personal best " + best : "Online records unavailable");
+        }));
+    }
+
+    private void finishRun() {
+        at.stop();
+        if (mainMenuTheme != null) mainMenuTheme.stop();
+        badPopUp.setVisible(true);
+        run.finish(playerScore, Math.max(1, level), Math.max(0, level - 1),
+                GameResult.Outcome.DEFEAT, run.elapsed(), Map.of(GameResult.Metric.TETRIS_LINES, (long) lines)).whenComplete((saved, failure) -> Platform.runLater(() -> {
+                    if (!run.player().sameOwner(ArcadeRecords.currentPlayer())) return;
+                    if (failure != null) personalBest.setText(ArcadeRecords.onlineSaveFailed(failure)
+                            ? "Online sync pending" : "Records unavailable");
+                    else if (saved.onlineBest().isPresent()) personalBest.setText("Personal best " + saved.onlineBest().getAsInt());
+                    else loadPersonalBest();
+                }));
     }
 
     public void removeGridChildren(){

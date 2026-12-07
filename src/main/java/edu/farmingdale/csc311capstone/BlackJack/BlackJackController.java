@@ -5,6 +5,8 @@ import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Mode;
 import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Outcome;
 import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.State;
 import edu.farmingdale.csc311capstone.ArcadeRecords;
+import edu.farmingdale.csc311capstone.ArcadeRun;
+import edu.farmingdale.csc311capstone.Database.HighScores.ArcadeMode;
 import edu.farmingdale.csc311capstone.CheatTerminal;
 import edu.farmingdale.csc311capstone.CheatTerminal.Arrow;
 import edu.farmingdale.csc311capstone.CrtTv;
@@ -214,8 +216,9 @@ public class BlackJackController {
     private int bet = 25;
 
     // high score (peak chips) for this mode, saved in the Azure database for signed-in players
-    private GameResult.Player scorePlayer = GameResult.Player.guest();
+    private ArcadeRun run;
     private int bestChips;       // saved best for this mode (0 = none yet, or a guest)
+    private int startingChips;
     private int submittedPeak;   // highest peak already sent, so each new peak is sent once
 
     // dev mode (EXTRA menu): every hand is dealt 21. Stays on until the code is typed again.
@@ -400,34 +403,38 @@ public class BlackJackController {
 
     /** dbo.player column holding the best peak chips for each mode. */
     static String highScoreColumn(Mode m) {
-        return switch (m) {
-            case CLASSIC -> "bj_hc";
-            case SPEED -> "bj_hsp";
-            case DOUBLE_EXPOSURE -> "bj_hde";
-            case SURVIVAL -> "bj_hsv";
-        };
+        return ArcadeMode.forRun("blackjack", m.name()).column();
     }
 
     /** Looks up the signed-in player's best for the mode just started. */
     private void loadBestChips() {
         BlackJackMechanics started = game;
-        scorePlayer = ArcadeRecords.currentPlayer();
+        run = new ArcadeRun(ArcadeMode.forRun("blackjack", started.mode().name()), "Blackjack");
+        ArcadeRun startedRun = run;
         bestChips = 0;
-        submittedPeak = game.peakChips();   // the starting chips aren't a score
-        HighScores.best(scorePlayer, highScoreColumn(started.mode())).whenComplete((best, failure) -> {
+        startingChips = submittedPeak = game.peakChips();   // the starting chips aren't a score
+        HighScores.personalBest(startedRun.player(), startedRun.mode()).whenComplete((best, failure) -> {
             if (failure != null) {
-                System.err.println("Couldn't load the Blackjack high score: " + failure.getMessage());
+                System.err.println("Could not load Blackjack records");
                 return;
             }
             Platform.runLater(() -> {
-                if (game == started) {
+                if (game == started && startedRun.player().sameOwner(ArcadeRecords.currentPlayer())) {
                     bestChips = Math.max(bestChips, best);
                 }
             });
         });
     }
 
-    /** After each hand: a new peak above the starting chips goes to the database. */
+    private void loadBestAfterAssistance() {
+        ArcadeRun current = run;
+        bestChips = 0;
+        HighScores.personalBest(current.player(), current.mode()).thenAccept(best -> Platform.runLater(() -> {
+            if (current == run && current.player().sameOwner(ArcadeRecords.currentPlayer())) bestChips = best;
+        }));
+    }
+
+    /** After each hand: preview a new peak above the starting chips. */
     private void recordPeak() {
         if (cheatedRun) {
             return;                       // dev mode wins don't count
@@ -438,18 +445,22 @@ public class BlackJackController {
         }
         submittedPeak = peak;
         bestChips = Math.max(bestChips, peak);
-        BlackJackMechanics current = game;
-        HighScores.submit(scorePlayer, highScoreColumn(current.mode()), peak).whenComplete((best, failure) -> {
-            if (failure != null) {
-                System.err.println("Couldn't save the Blackjack high score: " + failure.getMessage());
-                return;
-            }
-            Platform.runLater(() -> {
-                if (game == current) {
-                    bestChips = Math.max(bestChips, best);
-                }
-            });
-        });
+    }
+
+    private void saveCompletedRun() {
+        if (cheatedRun) return;
+        ArcadeRun completed = run;
+        int rounds = game.roundsCompleted();
+        int earnedPeak = game.peakChips() > startingChips ? game.peakChips() : 0;
+        var outcome = game.state() == State.WON ? GameResult.Outcome.VICTORY : GameResult.Outcome.DEFEAT;
+        completed.finish(earnedPeak, Math.max(1, rounds), rounds, outcome, completed.elapsed(),
+                java.util.Map.of(GameResult.Metric.HANDS_WON, (long) game.wins(),
+                        GameResult.Metric.HANDS_LOST, (long) game.losses())).thenAccept(saved ->
+                Platform.runLater(() -> {
+                    if (completed == run && completed.player().sameOwner(ArcadeRecords.currentPlayer())) {
+                        saved.onlineBest().ifPresent(best -> bestChips = Math.max(bestChips, best));
+                    }
+                }));
     }
 
     /** Keeps a bet between the table minimum and the chips you have (you can't bet more than that). */
@@ -617,6 +628,7 @@ public class BlackJackController {
                 devMode = terminal.isOn();
                 game.setDevMode(devMode);
                 cheatedRun |= devMode;
+                if (devMode) loadBestAfterAssistance();
             }
         } else if (k == KeyCode.BACK_SPACE) {
             terminal.erase();
@@ -916,6 +928,7 @@ public class BlackJackController {
     private void runEnding(long now) {
         if (ending == Ending.NONE && !menuOpen && !dealing(now) && game.state() == State.GAME_OVER
                 && !gameOverStaticDone) {
+            saveCompletedRun();
             gameOverStaticDone = true;
             ending = Ending.TALKING;
             pauseTableMusic();
@@ -926,6 +939,7 @@ public class BlackJackController {
         }
         if (ending == Ending.NONE && !menuOpen && !dealing(now) && game.state() == State.WON
                 && !gameOverStaticDone) {
+            saveCompletedRun();
             startWinEnding(now);                          // you won Survival: he wants you gone
         }
         long ms = (now - endingAt) / 1_000_000L;

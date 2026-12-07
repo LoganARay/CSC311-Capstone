@@ -248,6 +248,21 @@ public final class DashboardSceneProbe {
                                 gameRoot = stage.getScene().getRoot();
                                 check(gameRoot.lookup("#baseTetris") != null, "Tetris game-over action restores its own menu");
                             }
+                            if (game.id().equals("pong") || game.id().equals("pacman")) {
+                                key(gameRoot, KeyCode.F8);
+                                check(all(gameRoot).stream().filter(Button.class::isInstance).map(Button.class::cast)
+                                                .map(Button::getText).noneMatch("Developer Tools"::equals),
+                                        "Guest developer tools unavailable in " + game.title());
+                                String start = game.id().equals("pong") ? "Local Multiplayer" : "Play Classic";
+                                findButton(gameRoot, start).fire();
+                                key(gameRoot, KeyCode.F9);
+                                key(gameRoot, KeyCode.F10);
+                                check(all(gameRoot).stream().filter(Label.class::isInstance).map(Label.class::cast)
+                                                .noneMatch(label -> label.getText().contains("RECORDS DISABLED")),
+                                        "Guest developer shortcuts ignored in " + game.title());
+                                key(gameRoot, KeyCode.P);
+                                findButton(gameRoot, game.id().equals("pong") ? "Pong Menu" : "Pac-Man Menu").fire();
+                            }
                             check(!stage.getScene().getStylesheets().stream().anyMatch(path -> path.endsWith("arcade-theme.css"))
                                             && !gameRoot.getStylesheets().stream().anyMatch(path -> path.endsWith("arcade-theme.css")),
                                     "Dashboard stylesheet isolated from " + game.title());
@@ -263,8 +278,7 @@ public final class DashboardSceneProbe {
                                     key(gameRoot, KeyCode.ENTER);
                                 }
                                 case "breakout", "bomberman" -> findButton(gameRoot, "Back to Arcade").fire();
-                                // The upstream Tetris menu has no arcade button. Verify the shared restore path.
-                                case "tetris" -> SceneSwitcher.showMenu(gameRoot);
+                                case "tetris" -> ((Button) gameRoot.lookup("#mainMenu")).fire();
                                 default -> findButton(gameRoot, "Back to Arcade").fire();
                             }
                             check(

@@ -292,14 +292,36 @@ public class PacmanMechanics {
             fruitTime = 0;
             emit(Event.FRUIT);
         }
-        if (remainingPellets == 0) {
-            levelsCompleted++;
-            state = State.LEVEL_COMPLETE;
-            transition = 2;
-            frightened = 0;
-            clearInput();
-            emit(Event.LEVEL);
-        }
+        if (remainingPellets == 0) completeLevel();
+    }
+
+    private void completeLevel() {
+        levelsCompleted++;
+        state = State.LEVEL_COMPLETE;
+        transition = 2;
+        frightened = 0;
+        clearInput();
+        emit(Event.LEVEL);
+    }
+
+    boolean developerLevel(int target) {
+        if (isFinished() || target < 1 || target > Math.max(level, PacmanMazeCatalog.mazes().size())) return false;
+        level = target;
+        levelsCompleted = Math.min(levelsCompleted, target - 1);
+        elapsed = playTime = 0;
+        events.clear();
+        buildMaze();
+        resetPositions();
+        state = State.READY;
+        transition = READY_SECONDS;
+        return true;
+    }
+
+    boolean developerCompleteLevel() {
+        if (isFinished() || state == State.LEVEL_COMPLETE
+                || (state == State.PAUSED && beforePause == State.LEVEL_COMPLETE)) return false;
+        completeLevel();
+        return true;
     }
 
     private void rechargePowers(double dt) {

@@ -3,10 +3,7 @@ package edu.farmingdale.csc311capstone.dashboard;
 import java.time.*;
 import java.util.*;
 
-/**
- * Immutable presentation data. A future backend adapter supplies this snapshot to the shell. No
- * database, accounts, sessions, score aggregation or invented player records live here.
- */
+/** Immutable presentation data for the arcade shell. */
 public record DashboardData(
         Optional<Player> player,
         List<Match> history,
@@ -31,7 +28,13 @@ public record DashboardData(
             long score,
             String outcome,
             Duration duration,
-            Instant playedAt) {}
+            Instant playedAt,
+            int highestLevel,
+            int completedLevels) {
+        public Match(String gameId, String mode, long score, String outcome, Duration duration, Instant playedAt) {
+            this(gameId, mode, score, outcome, duration, playedAt, 0, 0);
+        }
+    }
 
     public record Ranking(
             int rank, String username, String gameId, String mode, long score, LocalDate date, String playerId) {

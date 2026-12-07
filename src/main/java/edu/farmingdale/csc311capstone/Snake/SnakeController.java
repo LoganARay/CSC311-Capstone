@@ -1,6 +1,8 @@
 package edu.farmingdale.csc311capstone.Snake;
 
 import edu.farmingdale.csc311capstone.ArcadeRecords;
+import edu.farmingdale.csc311capstone.ArcadeRun;
+import edu.farmingdale.csc311capstone.Database.HighScores.ArcadeMode;
 import edu.farmingdale.csc311capstone.CheatTerminal;
 import edu.farmingdale.csc311capstone.CheatTerminal.Arrow;
 import edu.farmingdale.csc311capstone.Database.HighScores;
@@ -163,9 +165,10 @@ public class SnakeController {
     private static final Map<String, Image> SNAKE = new HashMap<>();
 
     /** Best score per mode for the signed-in player (loaded from the Azure database at start). */
-    private static final Map<Mode, Integer> HIGH_SCORES = new EnumMap<>(Mode.class);
-    /** Whose scores HIGH_SCORES holds, so a new sign-in doesn't see the last player's bests. */
-    private static GameResult.Player highScoreOwner = GameResult.Player.guest();
+    private final Map<Mode, Integer> highScores = new EnumMap<>(Mode.class);
+    /** Whose scores highScores holds, so a new sign-in doesn't see the last player's bests. */
+    private GameResult.Player highScoreOwner = GameResult.Player.guest();
+    private ArcadeRun run;
 
     @FXML private StackPane root;
     @FXML private Pane tvPane;
@@ -298,11 +301,10 @@ public class SnakeController {
                 lastTick = now;
             }
             if (game.isOver()) {
-                HIGH_SCORES.merge(game.mode(), game.score(), Math::max);
                 if (submittedGame != game) {
                     submittedGame = game;
                     if (!cheatedGame && !devMode) {
-                        submitHighScore(game.mode(), game.score());   // dev mode games don't count
+                        saveCompletedRun();
                     }
                 }
             }
@@ -704,6 +706,7 @@ public class SnakeController {
             resetSecretChance();
             screenGlass.setFill(darkGrass);           // the grass comes back
             game = newGameFor(mode);   // not startNewGame(): that would cut off the static sound
+            resetRunRecord();
             lastTick = 0;
             showStartScreen();
         }, null));
@@ -783,51 +786,49 @@ public class SnakeController {
 
     /** dbo.player column holding the best score for each mode. */
     static String highScoreColumn(Mode m) {
-        return switch (m) {
-            case CLASSIC -> "snake_hc";
-            case WRAP_AROUND -> "snake_hwa";
-            case SPEED_RUSH -> "snake_hsr";
-            case OBSTACLES -> "snake_ho";
-            case TIME_ATTACK -> "snake_hta";
-        };
+        return ArcadeMode.forRun("snake", m.name()).column();
     }
 
-    /** Fills HIGH_SCORES with the signed-in player's saved bests. Guests keep this session's scores only. */
+    /** Fills highScores with the signed-in player's saved bests. Guests keep this session's scores only. */
     private void loadHighScores() {
         GameResult.Player player = ArcadeRecords.currentPlayer();
         if (!player.sameOwner(highScoreOwner)) {
-            HIGH_SCORES.clear();
+            highScores.clear();
             highScoreOwner = player;
         }
-        for (Mode m : Mode.values()) {
-            HighScores.best(player, highScoreColumn(m)).whenComplete((best, failure) -> {
-                if (failure != null) {
-                    System.err.println("Couldn't load the Snake high score: " + failure.getMessage());
-                    return;
+        if (player.identity() == GameResult.Identity.VERIFIED) {
+            HighScores.personalRecords(player).thenAccept(records -> Platform.runLater(() -> {
+                if (!player.sameOwner(highScoreOwner) || !player.sameOwner(ArcadeRecords.currentPlayer())) return;
+                for (Mode mode : Mode.values()) {
+                    int best = records.getOrDefault(ArcadeMode.forRun("snake", mode.name()), 0);
+                    highScores.merge(mode, best, Math::max);
                 }
-                Platform.runLater(() -> {
-                    if (player.sameOwner(highScoreOwner)) {
-                        HIGH_SCORES.merge(m, best, Math::max);
-                    }
-                });
-            });
+            }));
+        } else if (player.identity() == GameResult.Identity.GUEST) {
+            ArcadeRecords.ready().thenRun(() -> Platform.runLater(() -> {
+                if (!player.sameOwner(highScoreOwner) || !player.sameOwner(ArcadeRecords.currentPlayer())) return;
+                for (Mode mode : Mode.values()) {
+                    int best = (int) ArcadeRecords.summary(player, "snake", mode.name()).highScore().orElse(0);
+                    highScores.merge(mode, best, Math::max);
+                }
+            }));
         }
     }
 
-    /** Sends a finished game's score to the database; it's kept only if it beats the saved best. */
-    private void submitHighScore(Mode m, int score) {
-        GameResult.Player player = highScoreOwner;
-        HighScores.submit(player, highScoreColumn(m), score).whenComplete((best, failure) -> {
-            if (failure != null) {
-                System.err.println("Couldn't save the Snake high score: " + failure.getMessage());
-                return;
-            }
-            Platform.runLater(() -> {
-                if (player.sameOwner(highScoreOwner)) {
-                    HIGH_SCORES.merge(m, best, Math::max);
-                }
-            });
-        });
+    private void saveCompletedRun() {
+        ArcadeRun completed = run;
+        Mode playedMode = game.mode();
+        int score = game.score();
+        var outcome = game.state() == State.WON ? GameResult.Outcome.VICTORY
+                : playedMode == Mode.TIME_ATTACK && game.timeLeftMs() == 0
+                        ? GameResult.Outcome.TIMEOUT : GameResult.Outcome.DEFEAT;
+        highScores.merge(playedMode, score, Math::max);
+        completed.finish(score, 1, 0, outcome, completed.elapsed()).thenAccept(saved ->
+                Platform.runLater(() -> {
+                    if (completed.player().sameOwner(highScoreOwner)) {
+                        saved.onlineBest().ifPresent(best -> highScores.merge(playedMode, best, Math::max));
+                    }
+                }));
     }
 
     // ------------------------------------------------------------------ game actions
@@ -837,11 +838,17 @@ public class SnakeController {
         cancelCrashSequence();
         resetSecretChance();   // only hearts from this game count toward the black market
         game = newGameFor(mode);
-        cheatedGame = devMode;
+        resetRunRecord();
         lastTick = 0;
         if (cell > 0) {
             draw();
         }
+    }
+
+    private void resetRunRecord() {
+        if (!ArcadeRecords.currentPlayer().sameOwner(highScoreOwner)) loadHighScores();
+        run = new ArcadeRun(ArcadeMode.forRun("snake", game.mode().name()), "Snake");
+        cheatedGame = devMode;
     }
 
     /** A new game where apples and rocks never appear under the score and info text. */
@@ -939,6 +946,7 @@ public class SnakeController {
 
         if (dir != null) {
             if (game.state() == State.READY) {
+                resetRunRecord();
                 game.start();
             }
             game.turn(dir);
@@ -1009,6 +1017,7 @@ public class SnakeController {
             CheatTerminal.Result result = terminal.press(arrow);
             if (result == CheatTerminal.Result.TURNED_ON || result == CheatTerminal.Result.TURNED_OFF) {
                 devMode = terminal.isOn();
+                cheatedGame |= devMode;
             }
         } else if (k == KeyCode.BACK_SPACE) {
             terminal.erase();
@@ -1590,7 +1599,7 @@ public class SnakeController {
     private void drawHud(GraphicsContext g) {
         double pad = cell * 0.6;
         double w = canvas.getWidth();
-        int best = Math.max(HIGH_SCORES.getOrDefault(game.mode(), 0), game.score());
+        int best = Math.max(highScores.getOrDefault(game.mode(), 0), cheatedGame ? 0 : game.score());
 
         g.setTextAlign(TextAlignment.RIGHT);
         g.setFont(pixelFont(cell * 0.7));

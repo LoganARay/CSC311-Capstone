@@ -1,5 +1,14 @@
 package edu.farmingdale.csc311capstone.Pong;
 
+import edu.farmingdale.csc311capstone.ArcadeRecords;
+import edu.farmingdale.csc311capstone.ArcadeRun;
+import edu.farmingdale.csc311capstone.DeveloperAccess;
+import edu.farmingdale.csc311capstone.GameResult;
+import edu.farmingdale.csc311capstone.Database.HighScores;
+import edu.farmingdale.csc311capstone.Database.HighScores.ArcadeMode;
+import javafx.application.Platform;
+import java.time.Duration;
+
 import static edu.farmingdale.csc311capstone.Pong.PongConfig.*;
 
 import edu.farmingdale.csc311capstone.SceneSwitcher;
@@ -29,6 +38,12 @@ public class PongController {
     @FXML private ScrollPane menuScroll;
     @FXML private Label leftScore, rightScore, modeLabel, detailLabel, rightLabel;
     @FXML private Button pauseButton, restartButton, muteButton;
+    private final DeveloperAccess developer = new DeveloperAccess();
+    private ArcadeRun run;
+    private int personalBest;
+    private boolean bestAvailable;
+    private boolean developerPanel;
+
     private static final PseudoClass SCORE_FLASH = PseudoClass.getPseudoClass("score-flash");
     private final EnumSet<KeyCode> keys = EnumSet.noneOf(KeyCode.class);
     private final PongAudio audio = new PongAudio();
@@ -152,6 +167,23 @@ public class PongController {
     }
 
     private void keyPressed(KeyEvent e) {
+        if (e.getCode() == KeyCode.F8 || e.getCode() == KeyCode.F9 || e.getCode() == KeyCode.F10) {
+            if (keys.add(e.getCode())) {
+                switch (e.getCode()) {
+                    case F8 -> showDeveloperTools();
+                    case F9 -> instantVictory();
+                    case F10 -> awardPoint(true);
+                    default -> { }
+                }
+            }
+            e.consume();
+            return;
+        }
+        if (developerPanel && e.getCode() == KeyCode.ESCAPE) {
+            closeDeveloperTools();
+            e.consume();
+            return;
+        }
         if (menu) {
             if (e.getCode() == KeyCode.ESCAPE) {
                 showMenu();
@@ -199,6 +231,7 @@ public class PongController {
     }
 
     private void panel(String title, String subtitle) {
+        developerPanel = false;
         menuScroll.setVisible(true);
         menuScroll.setVvalue(0);
         overlay.getChildren().setAll(text(title, "panel-title"), text(subtitle, "description"));
@@ -213,6 +246,7 @@ public class PongController {
     @FXML
     private void showMenu() {
         menu = true;
+        run = null;
         keys.clear();
         audio.stop();
         renderer.clear();
@@ -233,6 +267,7 @@ public class PongController {
                                 "First to 7 in standard play. Blitz: highest score wins; ties are a"
                                         + " draw.",
                                 "description"));
+        addDeveloperButton();
         pauseButton.setDisable(true);
         restartButton.setDisable(true);
     }
@@ -293,6 +328,7 @@ public class PongController {
 
     private void start(PongConfig config) {
         mechanics = new PongMechanics(config, System.nanoTime());
+        beginRun();
         menu = false;
         showingResult = false;
         keys.clear();
@@ -314,12 +350,7 @@ public class PongController {
                 k -> k == KeyCode.W || k == KeyCode.S || k == KeyCode.UP || k == KeyCode.DOWN);
         audio.stop();
         if (mechanics.getState() == PongMechanics.State.PAUSED) {
-            panel("PAUSED", mechanics.getConfig().title());
-            overlay.getChildren()
-                    .addAll(
-                            primary("Resume", this::togglePause),
-                            button("Restart match", this::restartGame),
-                            button("Pong Menu", this::showMenu));
+            showPausePanel();
         } else {
             menuScroll.setVisible(false);
             root.requestFocus();
@@ -331,6 +362,8 @@ public class PongController {
     private void restartGame() {
         if (menu) return;
         mechanics.resetGame();
+        developerPanel = false;
+        beginRun();
         showingResult = false;
         keys.clear();
         renderer.clear();
@@ -345,6 +378,27 @@ public class PongController {
         showingResult = true;
         keys.clear();
         var result = mechanics.getResult().orElseThrow();
+        var outcome = switch (result.outcome()) {
+            case WIN -> GameResult.Outcome.VICTORY;
+            case LOSS -> GameResult.Outcome.DEFEAT;
+            case DRAW -> GameResult.Outcome.DRAW;
+        };
+        Label record = text(run.assisted() ? "DEV MODE — RECORDS DISABLED"
+                : bestAvailable ? "Personal best " + Math.max(personalBest, result.playerScore()) : "Saving result…",
+                "description");
+        ArcadeRun completed = run;
+        run.finish(result.playerScore(), 1, result.outcome() == PongResult.Outcome.WIN ? 1 : 0, outcome,
+                Duration.ofMillis(Math.round(result.durationSeconds() * 1000)),
+                java.util.Map.of(GameResult.Metric.OPPONENT_POINTS, (long) result.opponentScore(),
+                        GameResult.Metric.PADDLE_HITS, (long) result.paddleHits(),
+                        GameResult.Metric.LONGEST_RALLY, (long) result.longestRally())).whenComplete((saved, failure) ->
+                Platform.runLater(() -> {
+                    if (completed != run || completed.assisted()) return;
+                    record.setText(failure != null ? (ArcadeRecords.onlineSaveFailed(failure)
+                            ? "Saved on this device · Online sync pending" : "Records unavailable")
+                            : saved.onlineBest().isPresent() ? "Online best " + saved.onlineBest().getAsInt()
+                            : "Result saved on this device");
+                }));
         String winner =
                 mechanics.getWinner() == 0
                         ? "DRAW"
@@ -372,6 +426,7 @@ public class PongController {
                                         + Math.round(result.durationSeconds())
                                         + "s",
                                 "description"),
+                        record,
                         primary("Play Again", this::restartGame),
                         button("Pong Menu", this::showMenu),
                         button("Back to Arcade", this::backToArcade));
@@ -391,9 +446,111 @@ public class PongController {
                                         "%02d SECONDS",
                                         (int) Math.ceil(mechanics.getRemainingSeconds()))
                                 : "FIRST TO 7");
+        if (!menu && run != null) {
+            if (run.assisted()) detailLabel.setText("DEV MODE — RECORDS DISABLED");
+            else if (bestAvailable) detailLabel.setText(detailLabel.getText() + " / BEST " + personalBest);
+        }
         pauseButton.setText(
                 mechanics.getState() == PongMechanics.State.PAUSED ? "Resume" : "Pause");
         if (!menu) pauseButton.setDisable(mechanics.isGameOver());
+    }
+
+    private void beginRun() {
+        PongConfig config = mechanics.getConfig();
+        String mode = switch (config.mode()) {
+            case PLAYER_VS_AI -> config.difficulty().name();
+            case LOCAL_MULTIPLAYER -> "LOCAL_MULTIPLAYER";
+            case BLITZ -> config.opponent() == Opponent.HUMAN ? "BLITZ" : "BLITZ_" + config.difficulty().name();
+        };
+        ArcadeRun started = new ArcadeRun(ArcadeMode.forRun("pong", mode), "Pong");
+        run = started;
+        developer.begin(run);
+        bestAvailable = false;
+        if (started.player().identity() == GameResult.Identity.VERIFIED) {
+            HighScores.best(started.player(), started.mode()).whenComplete((best, failure) ->
+                    Platform.runLater(() -> {
+                        if (started == run && started.player().sameOwner(ArcadeRecords.currentPlayer()) && failure == null) {
+                            personalBest = best;
+                            bestAvailable = true;
+                        }
+                    }));
+        } else if (started.player().identity() == GameResult.Identity.GUEST) {
+            personalBest = (int) ArcadeRecords.summary(started.player(), started.mode().gameId(), mode).highScore().orElse(0);
+            bestAvailable = true;
+        }
+    }
+
+    private void showPausePanel() {
+        panel("PAUSED", mechanics.getConfig().title());
+        overlay.getChildren()
+                .addAll(
+                        primary("Resume", this::togglePause),
+                        button("Restart match", this::restartGame),
+                        button("Pong Menu", this::showMenu));
+        addDeveloperButton();
+    }
+
+    private void addDeveloperButton() {
+        if (developer.authorized()) overlay.getChildren().add(button("Developer Tools", this::showDeveloperTools));
+    }
+
+    private void showDeveloperTools() {
+        if (!developer.authorized() || (!menu && mechanics.isGameOver())) return;
+        if (!menu && mechanics.getState() != PongMechanics.State.PAUSED) togglePause();
+        panel("DEVELOPER TOOLS", developer.active() ? "DEV MODE — RECORDS DISABLED" : "Developer mode is off");
+        developerPanel = true;
+        overlay.getChildren().add(button(developer.active() ? "Disable Developer Mode" : "Enable Developer Mode",
+                this::toggleDeveloper));
+        if (!menu && developer.active()) {
+            overlay.getChildren().addAll(button("Award Player One a point", () -> awardPoint(true)),
+                    button("Award opponent a point", () -> awardPoint(false)),
+                    button("Instant Player One victory", this::instantVictory),
+                    button("Restart current match", this::developerRestart));
+        }
+        overlay.getChildren().add(button("Back", this::closeDeveloperTools));
+    }
+
+    private void toggleDeveloper() {
+        if (!developer.authorized()) return;
+        if (developer.active()) developer.disable();
+        else developer.enable(run);
+        showDeveloperTools();
+    }
+
+    private void closeDeveloperTools() {
+        if (!developerPanel) return;
+        if (menu) showMenu();
+        else showPausePanel();
+    }
+
+    private boolean canAssist() {
+        if (!developer.active() || menu || run == null || !run.player().sameOwner(ArcadeRecords.currentPlayer())
+                || mechanics.isGameOver()) return false;
+        run.markAssisted();
+        return true;
+    }
+
+    private void awardPoint(boolean playerOne) {
+        if (!canAssist()) return;
+        resumeDeveloperMatch();
+        mechanics.developerPoint(playerOne, PongConfig.WIDTH, PongConfig.HEIGHT);
+    }
+
+    private void instantVictory() {
+        if (!canAssist()) return;
+        resumeDeveloperMatch();
+        mechanics.developerVictory(PongConfig.WIDTH, PongConfig.HEIGHT);
+    }
+
+    private void resumeDeveloperMatch() {
+        developerPanel = false;
+        menuScroll.setVisible(false);
+        last = 0;
+        root.requestFocus();
+    }
+
+    private void developerRestart() {
+        if (canAssist()) restartGame();
     }
 
     @FXML
