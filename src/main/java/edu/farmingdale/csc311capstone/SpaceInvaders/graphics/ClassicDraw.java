@@ -324,9 +324,6 @@ public final class ClassicDraw {
         PixelFont.drawPixelTextCentered(g, "GAME OVER", h / 2 - 60, 6);
         g.setFill(Color.WHITE);
         PixelFont.drawPixelTextCentered(g, String.format("SCORE %05d", game.getScore()), h / 2 + 10, 3);
-        g.setFill(HUD_LABEL);
-        PixelFont.drawPixelTextCentered(g, "PRESS ENTER TO PLAY AGAIN", h / 2 + 60, 2);
-        PixelFont.drawPixelTextCentered(g, "ESC FOR THE MENU", h / 2 + 84, 2);
     }
 
     public static void drawShields(GraphicsContext g, SpaceInvadersMechanics game) {

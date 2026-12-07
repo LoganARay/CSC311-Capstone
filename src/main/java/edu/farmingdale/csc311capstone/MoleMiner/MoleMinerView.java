@@ -1,5 +1,7 @@
 package edu.farmingdale.csc311capstone.MoleMiner;
 
+import edu.farmingdale.csc311capstone.ArcadeRecords;
+import edu.farmingdale.csc311capstone.GameResult;
 import edu.farmingdale.csc311capstone.MoleMiner.MoleMinerGame.Critter;
 import edu.farmingdale.csc311capstone.MoleMiner.MoleMinerGame.CritterState;
 import edu.farmingdale.csc311capstone.MoleMiner.MoleMinerGame.CritterType;
@@ -24,8 +26,13 @@ import static edu.farmingdale.csc311capstone.MoleMiner.MoleMinerArt.*;
 import static edu.farmingdale.csc311capstone.MoleMiner.MoleMinerGame.*;
 
 /**
- * Mole Miner on screen: the title, the game and game over, drawn on one canvas. Arrows (or WASD) move,
- * Space pumps, Enter plays again after game over, Esc goes back to the title (or leaves from the title).
+ * Mole Miner on screen: the title, the game, game over, the high score name entry and the high score table,
+ * drawn on one canvas. Arrows (or WASD) move, Space pumps. After game over the game goes on its own to the name
+ * entry (or straight to the table if the score didn't make it); from the table Enter plays again and Esc goes
+ * back to the title. The title has a menu: start, the scoreboard, or back to the arcade (Esc also leaves).
+ * <p>
+ * Every finished game is also sent to the arcade's records (ArcadeRecords) under the signed-in player, so it
+ * shows up in the arcade's statistics.
  */
 public class MoleMinerView extends StackPane {
 
@@ -47,18 +54,36 @@ public class MoleMinerView extends StackPane {
     private static final Color TITLE_COLOR = Color.rgb(255, 214, 92);
     private static final Color LABEL = Color.rgb(255, 90, 90);
 
-    private enum Screen { TITLE, PLAYING }
+    private enum Screen { TITLE, PLAYING, NAME, SCORES }
+
+    /** Ticks after game over before the name entry opens (when the score made the table). */
+    private static final int NAME_DELAY_TICKS = 120;
+    private static final Color HIGHLIGHT = Color.rgb(120, 230, 255);
+    private static final Color CONTROLS_COLOR = Color.rgb(150, 150, 150);
+    /** The title screen's menu, picked with up/down and Space or Enter. */
+    private static final String[] TITLE_OPTIONS = {"START GAME", "SCOREBOARD", "BACK TO MAIN MENU"};
+    private static final int START = 0, SCOREBOARD = 1, BACK = 2;
 
     private final Canvas canvas = new Canvas(CANVAS_WIDTH, CANVAS_HEIGHT);
     private Screen screen = Screen.TITLE;
     private MoleMinerGame game;
-    private static int highScore = 10000;
+    private final MoleMinerScores scores = new MoleMinerScores();
+    // Game over and the name entry
+    private int gameOverTicks;
+    private boolean resultSaved;
+    private final char[] nameLetters = new char[3];
+    private int nameSlot;
+    /** The table line to light up (the game just added), or -1. */
+    private int highlightPlace = -1;
+    /** Who is playing (the signed-in player, or a guest), taken when the game starts. */
+    private GameResult.Player runPlayer = GameResult.Player.guest();
     private final List<KeyCode> heldArrows = new ArrayList<>(); // latest pressed last
     private boolean spaceHeld;
     private boolean waitForSpaceRelease;
     private long lastFrame;
     private double timeOwed;
     private int titleTicks;
+    private int selectedOption = START;
     private Runnable onExit;
     private final MoleMinerAudio audio = new MoleMinerAudio();
 
@@ -119,17 +144,50 @@ public class MoleMinerView extends StackPane {
         }
         switch (screen) {
             case TITLE -> {
-                if (code == KeyCode.SPACE || code == KeyCode.ENTER) {
-                    startGame();
-                } else if (code == KeyCode.ESCAPE && onExit != null) {
-                    onExit.run();
+                switch (code) {
+                    case UP, W -> selectedOption = (selectedOption + TITLE_OPTIONS.length - 1) % TITLE_OPTIONS.length;
+                    case DOWN, S -> selectedOption = (selectedOption + 1) % TITLE_OPTIONS.length;
+                    case SPACE, ENTER -> {
+                        if (code == KeyCode.SPACE && waitForSpaceRelease) {
+                            break;
+                        }
+                        switch (selectedOption) {
+                            case START -> startGame();
+                            case SCOREBOARD -> {
+                                waitForSpaceRelease = code == KeyCode.SPACE;
+                                showScores(-1);
+                            }
+                            default -> {
+                                if (onExit != null) {
+                                    onExit.run();
+                                }
+                            }
+                        }
+                    }
+                    case ESCAPE -> {
+                        if (onExit != null) {
+                            onExit.run();
+                        }
+                    }
+                    default -> { }
                 }
             }
             case PLAYING -> {
                 if (code == KeyCode.ESCAPE) {
                     screen = Screen.TITLE;
-                } else if (code == KeyCode.ENTER && game.gameOver) {
+                    titleTicks = 0;
+                } else if (code == KeyCode.ENTER && game.gameOver && gameOverTicks < NAME_DELAY_TICKS) {
+                    afterGameOver(); // skip the wait
+                    gameOverTicks = NAME_DELAY_TICKS;
+                }
+            }
+            case NAME -> onNameKey(code);
+            case SCORES -> {
+                if (code == KeyCode.ENTER || code == KeyCode.SPACE && !waitForSpaceRelease) {
                     startGame();
+                } else if (code == KeyCode.ESCAPE) {
+                    screen = Screen.TITLE;
+                    titleTicks = 0;
                 }
             }
         }
@@ -158,6 +216,10 @@ public class MoleMinerView extends StackPane {
     private void startGame() {
         game = new MoleMinerGame();
         screen = Screen.PLAYING;
+        gameOverTicks = 0;
+        resultSaved = false;
+        highlightPlace = -1;
+        runPlayer = ArcadeRecords.currentPlayer();
         audio.restartMusic();
         waitForSpaceRelease = spaceHeld; // the Space that started the game doesn't pump
     }
@@ -167,9 +229,103 @@ public class MoleMinerView extends StackPane {
         if (screen == Screen.PLAYING) {
             Dir dir = heldArrows.isEmpty() ? null : toDir(heldArrows.get(heldArrows.size() - 1));
             game.tick(dir, spaceHeld && !waitForSpaceRelease);
-            highScore = Math.max(highScore, game.score);
+            if (game.gameOver) {
+                if (!resultSaved) {
+                    saveResult();
+                }
+                gameOverTicks++;
+                if (gameOverTicks == NAME_DELAY_TICKS) {
+                    afterGameOver();
+                }
+            }
         }
         audio.update(screen == Screen.PLAYING ? game : null);
+    }
+
+    /** The best score to show: the table's best, or this game's if it's higher. */
+    private int hiScore() {
+        return Math.max(scores.best(), game == null ? 0 : game.score);
+    }
+
+    // ---------------------------------------------------------------- high scores
+
+    /** Sends the finished game to the arcade's records, under the player who started it. */
+    private void saveResult() {
+        resultSaved = true;
+        try {
+            GameResult result = new GameResult(java.util.UUID.randomUUID(), runPlayer, "moleminer", "Mole Miner",
+                    "Classic", game.score, game.round, game.round - 1, GameResult.Outcome.DEFEAT,
+                    java.time.Duration.ofMillis(game.ticks * 1000L / 60), java.time.Instant.now());
+            ArcadeRecords.save(result).exceptionally(failure -> {
+                System.err.println("Couldn't save the Mole Miner result: " + failure.getMessage());
+                return null;
+            });
+        } catch (RuntimeException e) {
+            System.err.println("Couldn't save the Mole Miner result: " + e.getMessage());
+        }
+    }
+
+    /** After game over: the name entry if the score made the table, otherwise straight to the table. */
+    private void afterGameOver() {
+        if (scores.qualifies(game.score)) {
+            enterName();
+        } else {
+            showScores(-1);
+        }
+    }
+
+    /** Opens the name entry, starting from the signed-in player's name (or AAA). */
+    private void enterName() {
+        screen = Screen.NAME;
+        nameSlot = 0;
+        String start = runPlayer.username() == null ? "" : runPlayer.username().toUpperCase().replaceAll("[^A-Z]", "");
+        for (int i = 0; i < 3; i++) {
+            nameLetters[i] = i < start.length() ? start.charAt(i) : 'A';
+        }
+        waitForSpaceRelease = spaceHeld; // a held pump key doesn't type the name by itself
+    }
+
+    /**
+     * Name entry, arcade style: up and down change the letter, left and right move, Space takes the letter and
+     * goes to the next, Enter saves. Typing a letter also works. Esc skips (the game isn't put on the table).
+     */
+    private void onNameKey(KeyCode code) {
+        if (code.isLetterKey()) {
+            nameLetters[nameSlot] = code.getName().charAt(0);
+            nameSlot = Math.min(2, nameSlot + 1);
+            return;
+        }
+        switch (code) {
+            case UP -> nameLetters[nameSlot] = nameLetters[nameSlot] == 'Z' ? 'A' : (char) (nameLetters[nameSlot] + 1);
+            case DOWN -> nameLetters[nameSlot] = nameLetters[nameSlot] == 'A' ? 'Z' : (char) (nameLetters[nameSlot] - 1);
+            case LEFT, BACK_SPACE -> nameSlot = Math.max(0, nameSlot - 1);
+            case RIGHT -> nameSlot = Math.min(2, nameSlot + 1);
+            case SPACE -> {
+                if (waitForSpaceRelease) {
+                    return;
+                }
+                if (nameSlot < 2) {
+                    nameSlot++;
+                } else {
+                    saveName();
+                }
+            }
+            case ENTER -> saveName();
+            case ESCAPE -> showScores(-1);
+            default -> { }
+        }
+    }
+
+    private void saveName() {
+        int place = scores.add(new String(nameLetters), game.score, game.round);
+        waitForSpaceRelease = spaceHeld; // the Space that saved the name doesn't also start a game
+        showScores(place);
+    }
+
+    private void showScores(int highlight) {
+        highlightPlace = highlight;
+        screen = Screen.SCORES;
+        titleTicks = 0;
     }
 
     // ---------------------------------------------------------------- drawing
@@ -179,10 +335,14 @@ public class MoleMinerView extends StackPane {
         g.setImageSmoothing(false);
         g.setFill(Color.BLACK);
         g.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-        if (screen == Screen.TITLE) {
-            drawTitle(g);
-        } else {
-            drawGame(g);
+        switch (screen) {
+            case TITLE -> drawTitle(g);
+            case PLAYING -> drawGame(g);
+            case NAME -> {
+                drawGame(g);
+                drawNameEntry(g);
+            }
+            case SCORES -> drawScoresScreen(g);
         }
     }
 
@@ -316,14 +476,15 @@ public class MoleMinerView extends StackPane {
             g.setFill(TITLE_COLOR);
             PixelFont.drawPixelTextCentered(g, "ROUND CLEAR!", HUD_HEIGHT + 4 * CELL * SCALE, 4);
         }
-        if (game.gameOver) {
+        if (game.gameOver && screen == Screen.PLAYING) {
             g.setFill(Color.rgb(0, 0, 0, 0.6));
             g.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
             g.setFill(LABEL);
             PixelFont.drawPixelTextCentered(g, "GAME OVER", CANVAS_HEIGHT / 2 - 50, 6);
-            g.setFill(TEXT);
-            PixelFont.drawPixelTextCentered(g, "ENTER: PLAY AGAIN", CANVAS_HEIGHT / 2 + 20, 2);
-            PixelFont.drawPixelTextCentered(g, "ESC: TITLE", CANVAS_HEIGHT / 2 + 44, 2);
+            if (scores.qualifies(game.score)) {
+                g.setFill(TITLE_COLOR);
+                PixelFont.drawPixelTextCentered(g, "NEW HIGH SCORE!", CANVAS_HEIGHT / 2 + 20, 3);
+            }
         }
     }
 
@@ -460,12 +621,17 @@ public class MoleMinerView extends StackPane {
         PixelFont.drawPixelText(g, "HI-SCORE", hiX, 2, 2);
         g.setFill(TEXT);
         PixelFont.drawPixelText(g, String.valueOf(game.score), 12, 17, 2);
-        PixelFont.drawPixelText(g, String.valueOf(highScore), hiX, 17, 2);
+        PixelFont.drawPixelText(g, String.valueOf(hiScore()), hiX, 17, 2);
         // Spare lives along the bottom, the round on the right
         int spare = Math.max(0, game.lives - (game.dying ? 1 : 0) - 1);
         for (int i = 0; i < spare; i++) {
             g.drawImage(MINER_IDLE[0], 10 + i * 30, CANVAS_HEIGHT - HUD_HEIGHT + 2, 28, 28);
         }
+        // The controls, small and grey in the middle of the bottom bar (under the dirt, so nothing is covered)
+        g.setFill(CONTROLS_COLOR);
+        String controls = "ARROWS: MOVE   SPACE: PUMP   ESC: TITLE";
+        PixelFont.drawPixelText(g, controls, CANVAS_WIDTH / 2 - PixelFont.pixelTextWidth(controls, 1) / 2,
+                CANVAS_HEIGHT - HUD_HEIGHT / 2 - 3, 1);
         g.setFill(TITLE_COLOR);
         String round = "ROUND " + game.round;
         PixelFont.drawPixelText(g, round, CANVAS_WIDTH - 12 - PixelFont.pixelTextWidth(round, 2), CANVAS_HEIGHT - 23, 2);
@@ -479,22 +645,102 @@ public class MoleMinerView extends StackPane {
         PixelFont.drawPixelTextCentered(g, "MOLE MINER", 120, 6);
 
         // The cast
-        double y = 220;
+        double y = 205;
         drawCast(g, MINER_IDLE[titleTicks / 8 % MINER_IDLE.length], 40, 40, y, "THE MINER");
-        drawCast(g, MOLE_WALK[titleTicks / 8 % MOLE_WALK.length], 42, 28, y + 50, "MOLE");
-        drawCast(g, GHOST[titleTicks / 30 % 2], 36, 36, y + 100, "GHOST");
-        drawCast(g, ROCK, 32, 32, y + 150, "ROCK");
+        drawCast(g, MOLE_WALK[titleTicks / 8 % MOLE_WALK.length], 42, 28, y + 45, "MOLE");
+        drawCast(g, GHOST[titleTicks / 30 % 2], 36, 36, y + 90, "GHOST");
+        drawCast(g, ROCK, 32, 32, y + 135, "ROCK");
 
-        g.setFill(TEXT);
-        PixelFont.drawPixelTextCentered(g, "ARROWS: MOVE   SPACE: PUMP", 430, 2);
-        if (titleTicks / 30 % 2 == 0) {
-            g.setFill(TITLE_COLOR);
-            PixelFont.drawPixelTextCentered(g, "PRESS SPACE TO START", 470, 2);
+        // The menu, with a yellow arrow on the picked option
+        double optionScale = 3;
+        double optionX = CANVAS_WIDTH / 2 - PixelFont.pixelTextWidth("BACK TO MAIN MENU", optionScale) / 2;
+        for (int i = 0; i < TITLE_OPTIONS.length; i++) {
+            double oy = 400 + i * 34;
+            g.setFill(i == selectedOption ? TITLE_COLOR : TEXT);
+            PixelFont.drawPixelText(g, TITLE_OPTIONS[i], optionX, oy, optionScale);
+            if (i == selectedOption) {
+                PixelFont.drawMenuArrow(g, optionX - 24, oy, optionScale);
+            }
         }
         g.setFill(LABEL);
         PixelFont.drawPixelText(g, "HI-SCORE", 12, 2, 2);
         g.setFill(TEXT);
-        PixelFont.drawPixelText(g, String.valueOf(highScore), 12, 17, 2);
+        PixelFont.drawPixelText(g, String.valueOf(hiScore()), 12, 17, 2);
+    }
+
+    /** The name entry, over the finished game. */
+    private void drawNameEntry(GraphicsContext g) {
+        g.setFill(Color.rgb(0, 0, 0, 0.75));
+        g.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        g.setFill(TITLE_COLOR);
+        PixelFont.drawPixelTextCentered(g, "NEW HIGH SCORE!", 120, 4);
+        g.setFill(TEXT);
+        PixelFont.drawPixelTextCentered(g, String.valueOf(game.score), 170, 4);
+        g.setFill(LABEL);
+        PixelFont.drawPixelTextCentered(g, "ENTER YOUR NAME", 240, 2);
+        // The three letters, the one being picked blinking with a line under it
+        double letterScale = 8, gap = 64;
+        double left = CANVAS_WIDTH / 2 - gap - PixelFont.pixelTextWidth("A", letterScale) / 2;
+        for (int i = 0; i < 3; i++) {
+            double x = left + i * gap;
+            boolean current = i == nameSlot;
+            if (!current || titleTicks / 15 % 2 == 0) {
+                g.setFill(current ? HIGHLIGHT : TEXT);
+                PixelFont.drawPixelText(g, String.valueOf(nameLetters[i]), x, 280, letterScale);
+            }
+            if (current) {
+                g.setFill(HIGHLIGHT);
+                g.fillRect(x - 4, 352, PixelFont.pixelTextWidth("A", letterScale) + 8, 4);
+            }
+        }
+        g.setFill(TEXT);
+        PixelFont.drawPixelTextCentered(g, "UP DOWN: LETTER   LEFT RIGHT: MOVE", 410, 2);
+        PixelFont.drawPixelTextCentered(g, "SPACE: NEXT   ENTER: SAVE", 436, 2);
+        PixelFont.drawPixelTextCentered(g, "ESC: SKIP", 462, 2);
+    }
+
+    /** The high score table after a game (with the new line lit up). */
+    private void drawScoresScreen(GraphicsContext g) {
+        drawSkyAndDirt(g, null);
+        g.setFill(Color.rgb(0, 0, 0, 0.7));
+        g.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        g.setFill(TITLE_COLOR);
+        PixelFont.drawPixelTextCentered(g, "HIGH SCORES", 60, 5);
+        if (scores.entries().isEmpty()) {
+            g.setFill(TEXT);
+            PixelFont.drawPixelTextCentered(g, "NO SCORES YET", 220, 3);
+        } else {
+            drawScoreTable(g, 130, 2);
+        }
+        g.setFill(TEXT);
+        PixelFont.drawPixelTextCentered(g, "ENTER: PLAY   ESC: TITLE", 500, 2);
+    }
+
+    /** The table: place, name, score and the round each game ended on, starting at y. */
+    private void drawScoreTable(GraphicsContext g, double top, double scale) {
+        double rowHeight = 14 * scale, s = scale;
+        double rankX = CANVAS_WIDTH / 2 - 150 * s / 2 - 20, nameX = rankX + 40 * s, scoreRight = nameX + 110 * s,
+                roundX = scoreRight + 14 * s;
+        g.setFill(LABEL);
+        PixelFont.drawPixelText(g, "NAME", nameX, top, s);
+        PixelFont.drawPixelText(g, "SCORE", scoreRight - PixelFont.pixelTextWidth("SCORE", s), top, s);
+        PixelFont.drawPixelText(g, "RD", roundX, top, s);
+        List<MoleMinerScores.Entry> entries = scores.entries();
+        for (int i = 0; i < entries.size(); i++) {
+            MoleMinerScores.Entry e = entries.get(i);
+            double y = top + (i + 1.4) * rowHeight;
+            boolean lit = i == highlightPlace && screen == Screen.SCORES;
+            if (lit && titleTicks / 15 % 2 == 1) {
+                continue; // the new line blinks
+            }
+            g.setFill(lit ? HIGHLIGHT : i == 0 ? TITLE_COLOR : TEXT);
+            String rank = (i + 1) + ".";
+            PixelFont.drawPixelText(g, rank, nameX - 12 * s - PixelFont.pixelTextWidth(rank, s), y, s);
+            PixelFont.drawPixelText(g, e.name(), nameX, y, s);
+            String score = String.valueOf(e.score());
+            PixelFont.drawPixelText(g, score, scoreRight - PixelFont.pixelTextWidth(score, s), y, s);
+            PixelFont.drawPixelText(g, String.valueOf(e.round()), roundX, y, s);
+        }
     }
 
     private void drawCast(GraphicsContext g, Image img, double w, double h, double y, String name) {

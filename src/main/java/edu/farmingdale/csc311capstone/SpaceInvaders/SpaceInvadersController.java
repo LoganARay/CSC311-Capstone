@@ -98,7 +98,7 @@ public class SpaceInvadersController {
     private static final double INTRO_SECONDS = 5;
 
     /** Which screen is showing. */
-    private enum Screen { MENU, MODE_SELECT, INTRO, PLAYING, SANDBOX, RUN, SCORES }
+    private enum Screen { MENU, MODE_SELECT, INTRO, PLAYING, DEFENSE_NAME, SANDBOX, RUN, SCORES }
 
     /** Where an Extermination run is: playing a level, between levels, just ended, or typing a name. */
     private enum RunPhase { MAP, PLAYING, STAGE_CLEAR, CONTINUE, ENDED, NAME }
@@ -106,7 +106,7 @@ public class SpaceInvadersController {
     private static final String RUN_CONTROLS =
             "Arrows: move    Shift: focus    Z: fire    X: bomb    Enter: pause    Esc: quit";
 
-    private static final String GAME_CONTROLS = "Left/Right or A/D: move    Space: fire    Enter: play again    Esc: menu";
+    private static final String GAME_CONTROLS = "Left/Right or A/D: move    Space: fire    Esc: menu";
     private static final String SANDBOX_CONTROLS =
             "SANDBOX (developer)    Enter: play/pause    Arrows: fly    Shift: focus    Z: fire    X: bomb    M: next power stage    Esc: menu";
     /** What the mouse does with each editor tool, shown under the tool buttons. */
@@ -462,6 +462,22 @@ public class SpaceInvadersController {
     /** The scoreboard, read when first shown; and the line to light up on it (-1 for none). */
     private Scoreboard scoreboard;
     private int scoreboardHighlight = -1;
+    /** Planet Defense's own scoreboard (levelReached is the wave the game ended on), read when first shown. */
+    private Scoreboard defenseScoreboard;
+    /** True while the scoreboard screen shows Planet Defense's board, false for Extermination's. */
+    private boolean showingDefenseBoard = true;
+    /** Planet Defense game over: seconds since it ended, and whether it was sent to the arcade's records. */
+    private double defenseOverTime;
+    private boolean defenseResultSaved;
+    private boolean defenseNameOffered;
+    /** When the Planet Defense game or the Extermination run started (System.nanoTime), for the arcade's records. */
+    private long defenseStartNanos;
+    private long runStartNanos;
+    /** Who is playing (the signed-in player, or a guest), taken when a game or run starts. */
+    private edu.farmingdale.csc311capstone.GameResult.Player recordPlayer =
+            edu.farmingdale.csc311capstone.GameResult.Player.guest();
+    /** Seconds after Planet Defense's game over before the name entry (or the scoreboard) opens. */
+    private static final double DEFENSE_NAME_DELAY = 2;
 
     private final AnimationTimer loop = new AnimationTimer() {
         @Override
@@ -502,8 +518,14 @@ public class SpaceInvadersController {
                     boolean fire = heldKeys.contains(KeyCode.SPACE) && !waitForSpaceRelease;
                     game.update(deltaSeconds, horizontalInput(), fire);
                     defenseFizzleInLeft = Math.max(0, defenseFizzleInLeft - deltaSeconds);
-                    draw();
+                    if (game.isGameOver()) {
+                        defenseGameOver(deltaSeconds);
+                    }
+                    if (screen == Screen.PLAYING) {
+                        draw();
+                    }
                 }
+                case DEFENSE_NAME -> drawNameEntry(canvas.getGraphicsContext2D(), "GAME OVER", Color.RED, game.getScore());
                 case RUN -> {
                     updateRun(deltaSeconds);
                     drawRun();
@@ -754,7 +776,11 @@ public class SpaceInvadersController {
                 return;
             }
             if (screen == Screen.SCORES) {
-                if (!(e.getCode() == KeyCode.SPACE && waitForSpaceRelease)
+                if (e.getCode() == KeyCode.LEFT || e.getCode() == KeyCode.RIGHT
+                        || e.getCode() == KeyCode.A || e.getCode() == KeyCode.D) {
+                    showingDefenseBoard = !showingDefenseBoard; // the other mode's board
+                    scoreboardHighlight = -1;
+                } else if (!(e.getCode() == KeyCode.SPACE && waitForSpaceRelease)
                         && (e.getCode() == KeyCode.SPACE || e.getCode() == KeyCode.ENTER || e.getCode() == KeyCode.ESCAPE)) {
                     waitForSpaceRelease = e.getCode() == KeyCode.SPACE;
                     showMenu();
@@ -772,8 +798,13 @@ public class SpaceInvadersController {
                 e.consume();
                 return;
             }
-            if (e.getCode() == KeyCode.ENTER && game.isGameOver()) {
-                game = new SpaceInvadersMechanics();
+            if (screen == Screen.DEFENSE_NAME) {
+                onNameKey(e.getCode());
+                e.consume();
+                return;
+            }
+            if (e.getCode() == KeyCode.ENTER && game.isGameOver() && !defenseNameOffered) {
+                afterDefenseGameOver(); // don't wait
             }
             if (e.getCode() == KeyCode.ESCAPE) {
                 showMenu();
@@ -2577,6 +2608,7 @@ public class SpaceInvadersController {
 
     private void startGame() {
         game = new SpaceInvadersMechanics();
+        startDefenseRecord();
         heldKeys.remove(KeyCode.ENTER);
         screen = Screen.PLAYING;
         // The score bar is drawn on the canvas in the pixel font, so only the controls line shows
@@ -2636,6 +2668,8 @@ public class SpaceInvadersController {
         sandbox = new Extermination();
         sandbox.resetRun();
         runStage = 0;
+        runStartNanos = System.nanoTime();
+        recordPlayer = edu.farmingdale.csc311capstone.ArcadeRecords.currentPlayer();
         sandbox.startNextLevel(runLevels.get(0));
         showMapOrPlay();
         runPaused = false;
@@ -2718,6 +2752,10 @@ public class SpaceInvadersController {
                 tickRun(deltaSeconds, false); // the last items still fly in
             }
             if (runTimer <= 0) {
+                int levelReached = runWon ? GameSettings.RUN_LEVELS : runStage + 1;
+                saveRecord("Extermination", sandbox.getScore(), levelReached, runWon ? GameSettings.RUN_LEVELS : runStage,
+                        runWon, runStartNanos);
+                showingDefenseBoard = false; // the scoreboard after a run shows Extermination's board
                 if (scoreboard().qualifies(sandbox.getScore())) {
                     runPhase = RunPhase.NAME;
                     nameSlot = 0;
@@ -2842,7 +2880,10 @@ public class SpaceInvadersController {
                 }
             }
             case ENTER -> saveName();
-            case ESCAPE -> showScoreboard(-1); // leave without putting a name on the board
+            case ESCAPE -> {
+                showingDefenseBoard = screen == Screen.DEFENSE_NAME;
+                showScoreboard(-1); // leave without putting a name on the board
+            }
             default -> { }
         }
     }
@@ -2860,6 +2901,13 @@ public class SpaceInvadersController {
     }
 
     private void saveName() {
+        if (screen == Screen.DEFENSE_NAME) {
+            int place = defenseScoreboard().add(new String(nameLetters), game.getScore(), game.getWave());
+            waitForSpaceRelease = true; // the Space that saved the name doesn't also leave the scoreboard
+            showingDefenseBoard = true;
+            showScoreboard(place);
+            return;
+        }
         int levelReached = runWon ? GameSettings.RUN_LEVELS + 1 : runStage + 1; // past the last level: cleared them all
         int place = scoreboard().add(new String(nameLetters), sandbox.getScore(), levelReached);
         waitForSpaceRelease = true; // the Space that saved the name doesn't also leave the scoreboard
@@ -2871,6 +2919,80 @@ public class SpaceInvadersController {
             scoreboard = new Scoreboard();
         }
         return scoreboard;
+    }
+
+    private Scoreboard defenseScoreboard() {
+        if (defenseScoreboard == null) {
+            defenseScoreboard = new Scoreboard(SaveFile.FOLDER.resolve("defense_scoreboard.properties"));
+        }
+        return defenseScoreboard;
+    }
+
+    // ------------------------------------------------------------------ Planet Defense high scores
+
+    /** A new Planet Defense game: the clock, the player and the game over steps start over. */
+    private void startDefenseRecord() {
+        defenseStartNanos = System.nanoTime();
+        defenseOverTime = 0;
+        defenseResultSaved = false;
+        defenseNameOffered = false;
+        recordPlayer = edu.farmingdale.csc311capstone.ArcadeRecords.currentPlayer();
+        if (!defenseScoreboard().getEntries().isEmpty()) {
+            highScore = (int) Math.max(highScore, defenseScoreboard().getEntries().get(0).score());
+        }
+    }
+
+    /** Called every frame after Planet Defense's game over: saves the game, then opens the name entry if it made the board. */
+    private void defenseGameOver(double deltaSeconds) {
+        if (!defenseResultSaved) {
+            defenseResultSaved = true;
+            saveRecord("Planet Defense", game.getScore(), game.getWave(), game.getWave() - 1, false, defenseStartNanos);
+        }
+        defenseOverTime += deltaSeconds;
+        if (defenseOverTime >= DEFENSE_NAME_DELAY && !defenseNameOffered) {
+            afterDefenseGameOver();
+        }
+    }
+
+    /** After game over: the name entry if the score made the board, otherwise straight to the board. */
+    private void afterDefenseGameOver() {
+        defenseNameOffered = true;
+        if (defenseScoreboard().qualifies(game.getScore())) {
+            enterDefenseName();
+        } else {
+            showingDefenseBoard = true;
+            showScoreboard(-1);
+        }
+    }
+
+    private void enterDefenseName() {
+        screen = Screen.DEFENSE_NAME;
+        nameSlot = 0;
+        java.util.Arrays.fill(nameLetters, 'A');
+        // A held fire key must be let go first, or its key repeat would type the name by itself
+        waitForSpaceRelease = heldKeys.contains(KeyCode.SPACE) || heldKeys.contains(KeyCode.Z);
+        setBarsVisible(false);
+    }
+
+    /**
+     * Sends a finished game to the arcade's records (ArcadeRecords), under the signed-in player, so it shows up in
+     * the arcade's statistics. mode is "Planet Defense" or "Extermination".
+     */
+    private void saveRecord(String mode, long score, int levelReached, int levelsCleared, boolean won, long startNanos) {
+        try {
+            var result = new edu.farmingdale.csc311capstone.GameResult(java.util.UUID.randomUUID(), recordPlayer,
+                    "invaders", "Space Invaders", mode, Math.max(0, score), Math.max(1, levelReached),
+                    Math.max(0, Math.min(levelsCleared, Math.max(1, levelReached))),
+                    won ? edu.farmingdale.csc311capstone.GameResult.Outcome.VICTORY
+                            : edu.farmingdale.csc311capstone.GameResult.Outcome.DEFEAT,
+                    java.time.Duration.ofNanos(Math.max(0, System.nanoTime() - startNanos)), java.time.Instant.now());
+            edu.farmingdale.csc311capstone.ArcadeRecords.save(result).exceptionally(failure -> {
+                System.err.println("Couldn't save the " + mode + " result: " + failure.getMessage());
+                return null;
+            });
+        } catch (RuntimeException e) {
+            System.err.println("Couldn't save the " + mode + " result: " + e.getMessage());
+        }
     }
 
     /** The scoreboard screen; highlight is the line to light up (a name just added), or -1. */
@@ -2892,7 +3014,7 @@ public class SpaceInvadersController {
         double w = canvas.getWidth();
         double h = canvas.getHeight();
         if (runPhase == RunPhase.NAME) {
-            drawNameEntry(g);
+            drawNameEntry(g, runWon ? "ALL CLEAR!" : "GAME OVER", runWon ? Color.web("#ffe08a") : Color.RED, sandbox.getScore());
             return;
         }
         if (runPhase == RunPhase.MAP) {
@@ -2981,17 +3103,17 @@ public class SpaceInvadersController {
         }
     }
 
-    /** The name entry: the score, and three big letters with the one being picked marked. */
-    private void drawNameEntry(GraphicsContext g) {
+    /** The name entry: the banner, the score, and three big letters with the one being picked marked. */
+    private void drawNameEntry(GraphicsContext g, String banner, Color bannerColor, long score) {
         double w = canvas.getWidth();
         g.setFill(Color.BLACK);
         g.fillRect(0, 0, w, canvas.getHeight());
-        g.setFill(runWon ? Color.web("#ffe08a") : Color.RED);
-        PixelFont.drawPixelTextCentered(g, runWon ? "ALL CLEAR!" : "GAME OVER", 60, 6);
+        g.setFill(bannerColor);
+        PixelFont.drawPixelTextCentered(g, banner, 60, 6);
         g.setFill(TITLE);
         PixelFont.drawPixelTextCentered(g, "NEW HIGH SCORE", 150, 4);
         g.setFill(OPTION);
-        PixelFont.drawPixelTextCentered(g, String.format("%09d", sandbox.getScore()), 200, 4);
+        PixelFont.drawPixelTextCentered(g, String.format("%09d", score), 200, 4);
         PixelFont.drawPixelTextCentered(g, "ENTER YOUR NAME", 270, 3);
         double scale = 10;
         double letterW = 5 * scale;
@@ -3029,18 +3151,27 @@ public class SpaceInvadersController {
         g.setFill(Color.color(0, 0, 0, 0.6)); // darker here so the table is easy to read
         g.fillRect(0, 0, w, canvas.getHeight());
         g.setFill(TITLE);
-        PixelFont.drawPixelTextCentered(g, "SCOREBOARD", 40, 6);
+        PixelFont.drawPixelTextCentered(g, "SCOREBOARD", 30, 6);
+        // Which mode's board, with arrows to switch
+        g.setFill(MENU_ARROW);
+        String mode = showingDefenseBoard ? "PLANET DEFENSE" : "EXTERMINATION";
+        PixelFont.drawPixelTextCentered(g, mode, 90, 3);
+        // Little arrows either side: Left/Right switch boards
+        double half = PixelFont.pixelTextWidth(mode, 3) / 2, mid = w / 2, arrowY = 90 + 10.5;
+        g.fillPolygon(new double[]{mid - half - 14, mid - half - 26, mid - half - 14}, new double[]{arrowY - 8, arrowY, arrowY + 8}, 3);
+        g.fillPolygon(new double[]{mid + half + 14, mid + half + 26, mid + half + 14}, new double[]{arrowY - 8, arrowY, arrowY + 8}, 3);
         double scale = 3;
         g.setFill(Color.GRAY);
-        String header = " NO  NAME     SCORE  LVL";
+        String header = showingDefenseBoard ? " NO  NAME     SCORE WAVE" : " NO  NAME     SCORE  LVL";
         double left = (w - PixelFont.pixelTextWidth(header, scale)) / 2;
-        PixelFont.drawPixelText(g, header, left, 120, scale);
-        List<Scoreboard.Entry> entries = scoreboard().getEntries();
+        PixelFont.drawPixelText(g, header, left, 128, scale);
+        List<Scoreboard.Entry> entries = (showingDefenseBoard ? defenseScoreboard() : scoreboard()).getEntries();
         for (int i = 0; i < GameSettings.SCOREBOARD_SIZE; i++) {
             String line;
             if (i < entries.size()) {
                 Scoreboard.Entry e = entries.get(i);
-                String stage = e.levelReached() > GameSettings.RUN_LEVELS ? "ALL" : " " + e.levelReached() + " ";
+                String stage = showingDefenseBoard ? String.format("%3d", Math.min(999, e.levelReached()))
+                        : e.levelReached() > GameSettings.RUN_LEVELS ? "ALL" : " " + e.levelReached() + " ";
                 line = String.format("%3d  %s  %09d  %s", i + 1, e.name(), e.score(), stage);
             } else {
                 line = String.format("%3d  ---  ---------  ---", i + 1);
@@ -3049,7 +3180,7 @@ public class SpaceInvadersController {
             PixelFont.drawPixelText(g, line, left, 160 + i * 34, scale);
         }
         g.setFill(Color.GRAY);
-        PixelFont.drawPixelTextCentered(g, "SPACE: BACK", 520, 2);
+        PixelFont.drawPixelTextCentered(g, "LEFT RIGHT: OTHER MODE   SPACE: BACK", 520, 2);
     }
 
     // ------------------------------------------------------------------ drawing
