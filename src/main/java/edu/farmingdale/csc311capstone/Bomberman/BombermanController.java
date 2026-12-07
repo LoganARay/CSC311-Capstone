@@ -1,6 +1,7 @@
 package edu.farmingdale.csc311capstone.Bomberman;
 
 import edu.farmingdale.csc311capstone.*;
+import edu.farmingdale.csc311capstone.Bomberman.CampaignGame.Assistance;
 import edu.farmingdale.csc311capstone.Database.HighScores;
 import javafx.animation.AnimationTimer;
 import javafx.fxml.FXML;
@@ -13,14 +14,32 @@ import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import java.util.ArrayDeque;
+import java.util.EnumSet;
 
 public class BombermanController {
-    enum Screen { MENU, PLAYING, PAUSED, OPTIONS, CONFIRM, COMPLETE, GAME_OVER, VICTORY }
+    enum Screen { MENU, PLAYING, PAUSED, OPTIONS, CONFIRM, DEVELOPER, COMPLETE, GAME_OVER, VICTORY }
+
+    private record ReviewStage(CampaignGame.Mode mode, int number) {
+        @Override public String toString() {
+            String name = mode.label + " " + number;
+            int boss = switch (mode) {
+                case STORY -> number % 4 == 0 ? number / 4 : 0;
+                case BOSS_RUSH -> number;
+                case TIME_ATTACK -> 0;
+            };
+            return switch (boss) {
+                case 1 -> name + " - Crab";
+                case 2 -> name + " - Balloon";
+                case 3 -> name + " - Ghost";
+                default -> name;
+            };
+        }
+    }
     @FXML private BorderPane root;
     @FXML private Pane gameArea;
     @FXML private StackPane gameContainer, overlay;
     @FXML private VBox hud, menu;
-    @FXML private Label scoreLabel, bossLabel;
+    @FXML private Label scoreLabel, bossLabel, developerStatus;
     @FXML private ProgressBar bossHealth;
     private CampaignGame game;
     private Screen screen = Screen.MENU, optionsReturn = Screen.MENU, resumeScreen = Screen.PLAYING;
@@ -43,6 +62,9 @@ public class BombermanController {
     private int completedLevels;
     private Label saveStatus;
     private Button retrySave;
+    private final EnumSet<Assistance> assistance = EnumSet.noneOf(Assistance.class);
+    private Screen developerReturn = Screen.MENU;
+    private boolean developerEnabled, runUsedDeveloperMode;
 
     @FXML private void initialize() {
         var font = getClass().getResource("/edu/farmingdale/csc311capstone/SnakeFonts/PressStart2P-Regular.ttf");
@@ -114,6 +136,7 @@ public class BombermanController {
                 if(screen==Screen.PLAYING || screen==Screen.COMPLETE) pause();
                 else if(screen==Screen.PAUSED) resume();
                 else if(screen==Screen.OPTIONS) showOptionsReturn();
+                else if(screen==Screen.DEVELOPER) closeDeveloperTools();
                 else if(screen==Screen.CONFIRM) showPauseMenu();
             }
             e.consume(); return;
@@ -176,7 +199,13 @@ public class BombermanController {
     }
 
     private void startMode(CampaignGame.Mode mode) {
-        selectedMode=mode; game=new CampaignGame(mode); recorded=false;
+        startRun(mode,1);
+    }
+
+    private void startRun(CampaignGame.Mode mode,int stage) {
+        selectedMode=mode; game=stage==1?new CampaignGame(mode):new CampaignGame(mode,stage); recorded=false;
+        runUsedDeveloperMode=developerEnabled;
+        game.setAssistance(assistance);
         runId=java.util.UUID.randomUUID(); runPlayer=ArcadeRecords.currentPlayer(); runResult=null; completedLevels=0;
         animationTime=pickupFlash=walkRemaining=cooldown=0; playerFacingLeft=false; transitionRemaining=0;
         handleStart();
@@ -205,6 +234,7 @@ public class BombermanController {
         menu.getChildren().addFirst(title);
         addButton("Resume",this::resume,"resume");
         addButton("Options",() -> openOptions(Screen.PAUSED),"pauseOptions");
+        addButton("Developer Tools",() -> openDeveloperTools(Screen.PAUSED),"pauseDeveloperTools");
         addButton("Exit to Main Menu",this::confirmExit,"exitRun");
         Label controls=new Label("ARROWS  Move\nSPACE   Place bomb\nESC / P Pause / Resume\nR       Remote detonation\nF       Stop kicked bombs");
         controls.getStyleClass().add("controls-guide"); menu.getChildren().add(controls);
@@ -224,9 +254,11 @@ public class BombermanController {
         addButton("Time Attack",() -> startMode(CampaignGame.Mode.TIME_ATTACK),"timeAttack");
         addButton("Boss Rush",() -> startMode(CampaignGame.Mode.BOSS_RUSH),"bossRush");
         addButton("Options",() -> openOptions(Screen.MENU),"mainOptions");
+        addButton("Developer Tools",() -> openDeveloperTools(Screen.MENU),"mainDeveloperTools");
         addButton("Back to Arcade",this::handleBack,"backToArcade"); audio.music(true);
+        if (developerEnabled) subtitle("DEVELOPER MODE • RECORDS OFF");
         var player = ArcadeRecords.currentPlayer();
-        if (player.identity() == GameResult.Identity.VERIFIED) {
+        if (!developerEnabled && player.identity() == GameResult.Identity.VERIFIED) {
             Label bests = new Label("Loading online bests…");
             bests.setWrapText(true);
             menu.getChildren().add(bests);
@@ -249,19 +281,111 @@ public class BombermanController {
                     }));
         }
     }
+
+    private void openDeveloperTools(Screen from) {
+        developerReturn = from;
+        screen = Screen.DEVELOPER;
+        clearInput();
+        showDeveloperTools();
+    }
+
+    private void showDeveloperTools() {
+        panel("DEVELOPER TOOLS");
+        subtitle("Developer runs never save scores or results.");
+        addButton(developerEnabled ? "Disable Developer Mode" : "Enable Developer Mode",
+                this::toggleDeveloperMode,"toggleDeveloperMode");
+        if (developerEnabled) {
+            var stages = new ComboBox<ReviewStage>();
+            stages.setId("developerStage");
+            stages.setAccessibleText("Review stage");
+            stages.getStyleClass().add("developer-stage");
+            stages.setMaxWidth(Double.MAX_VALUE);
+            for (var mode : CampaignGame.Mode.values()) {
+                for (int number = 1; number <= mode.stageCount(); number++) {
+                    stages.getItems().add(new ReviewStage(mode, number));
+                }
+            }
+            stages.setValue(developerReturn==Screen.PAUSED ? new ReviewStage(game.mode(),game.getLevel())
+                    : new ReviewStage(selectedMode,1));
+            menu.getChildren().add(stages);
+            addButton("Play Selected Stage",() -> {
+                var stage = stages.getValue();
+                startRun(stage.mode(),stage.number());
+            },"developerPlayStage");
+            if (developerReturn == Screen.PAUSED) {
+                var previous = button("Previous Level",() -> startRun(game.mode(),game.getLevel()-1),"developerPrevious");
+                var next = button("Next Level",() -> startRun(game.mode(),game.getLevel()+1),"developerNext");
+                previous.setDisable(game.getLevel() == 1);
+                next.setDisable(game.getLevel() == game.totalStages());
+                menu.getChildren().add(new FlowPane(8,6,previous,next));
+                addButton("Restart Current Level",() -> startRun(game.mode(),game.getLevel()),"developerRestart");
+            }
+            var assists = new FlowPane(14,10,
+                    assistanceBox("Invincibility","developerInvincibility",Assistance.INVINCIBILITY),
+                    assistanceBox("Unlimited Lives","developerLives",Assistance.UNLIMITED_LIVES),
+                    assistanceBox("Unlimited Bombs","developerBombs",Assistance.UNLIMITED_BOMBS),
+                    assistanceBox("Maximum Equipment","developerEquipment",Assistance.MAXIMUM_EQUIPMENT));
+            menu.getChildren().add(assists);
+            addButton("Restore Normal Rules",() -> {
+                assistance.clear();
+                applyAssistance();
+                showDeveloperTools();
+            },"developerRestore");
+        }
+        addButton("Back",this::closeDeveloperTools,"developerBack");
+    }
+
+    private CheckBox assistanceBox(String text,String id,Assistance option) {
+        var checkbox = new CheckBox(text);
+        checkbox.setId(id);
+        checkbox.setSelected(assistance.contains(option));
+        checkbox.setOnAction(event -> {
+            if (checkbox.isSelected()) assistance.add(option);
+            else assistance.remove(option);
+            applyAssistance();
+        });
+        return checkbox;
+    }
+
+    private void toggleDeveloperMode() {
+        developerEnabled = !developerEnabled;
+        if (developerEnabled && developerReturn == Screen.PAUSED) runUsedDeveloperMode = true;
+        if (!developerEnabled) assistance.clear();
+        applyAssistance();
+        showDeveloperTools();
+    }
+
+    private void applyAssistance() {
+        game.setAssistance(assistance);
+        refreshView();
+    }
+
+    private void closeDeveloperTools() {
+        if (developerReturn == Screen.PAUSED) showPauseMenu();
+        else showMainMenu();
+    }
+
     private void showResult(boolean victory) {
         if((screen==Screen.VICTORY || screen==Screen.GAME_OVER) && runResult!=null) return;
         screen=victory?Screen.VICTORY:Screen.GAME_OVER; audio.music(false);
         panel(victory?"VICTORY":"GAME OVER"); subtitle("SCORE "+game.getScore());
-        addButton(victory?"Play Again":"Try Again",() -> startMode(selectedMode),"playAgain");
+        if (runUsedDeveloperMode && developerEnabled) {
+            addButton("Restart Current Level",() -> startRun(game.mode(),game.getLevel()),"playAgain");
+        } else {
+            addButton(victory?"Play Again":"Try Again",() -> startMode(selectedMode),"playAgain");
+        }
         addButton("Main Menu",this::showMainMenu,"resultMenu");
+        if (runUsedDeveloperMode) {
+            subtitle("Practice run • Records disabled");
+            return;
+        }
         saveStatus=new Label("Saving result…"); saveStatus.setId("resultSaveStatus"); saveStatus.setWrapText(true);
         retrySave=button("Retry Save",()->saveResult(runResult.outcome()),"retryResultSave");
         retrySave.setVisible(false); retrySave.setManaged(false);
         menu.getChildren().addAll(saveStatus,retrySave);
     }
     private void saveResult(GameResult.Outcome outcome) {
-        if(recorded) return;
+        if(recorded || runUsedDeveloperMode) return;
         if(runResult==null) runResult=new GameResult(runId,runPlayer,"bomberman","Bomberman",game.mode().name(),
                 game.getScore(),game.getLevel(),completedLevels,outcome,
                 java.time.Duration.ofNanos(Math.round(game.elapsed()*1_000_000_000)),java.time.Instant.now());
@@ -323,8 +447,13 @@ public class BombermanController {
         cooldown=game.moveInterval();
     }
     private void refreshView() {
-        scoreLabel.setText("♥ ".repeat(game.lives())+"  "+game.worldName()+"  "+game.getLevel()+"/"+game.totalStages()+"   SCORE "+game.getScore()
-                +"\nBOMBS "+game.capacity()+"  FIRE "+game.getRange()+"  SPEED "+game.speed()
+        developerStatus.setText(developerEnabled ? "DEVELOPER MODE • RECORDS OFF" : "PRACTICE RUN • RECORDS OFF");
+        developerStatus.setVisible(developerEnabled || runUsedDeveloperMode);
+        developerStatus.setManaged(developerStatus.isVisible());
+        String lives=assistance.contains(Assistance.UNLIMITED_LIVES)?"UNLIMITED LIVES":"♥ ".repeat(game.lives());
+        String bombs=assistance.contains(Assistance.UNLIMITED_BOMBS)?"UNLIMITED":Integer.toString(game.capacity());
+        scoreLabel.setText(lives+"  "+game.worldName()+"  "+game.getLevel()+"/"+game.totalStages()+"   SCORE "+game.getScore()
+                +"\nBOMBS "+bombs+"  FIRE "+game.getRange()+"  SPEED "+game.speed()
                 +(game.unlocked(CampaignGame.Upgrade.REMOTE_CONTROL)?"  REMOTE [R]":"")
                 +(game.unlocked(CampaignGame.Upgrade.KICK)?"  KICK [F]":"")
                 +(game.mode()==CampaignGame.Mode.TIME_ATTACK?"   TIME "+(int)Math.ceil(game.remaining()):"")
