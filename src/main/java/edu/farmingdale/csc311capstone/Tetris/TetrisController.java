@@ -1,5 +1,7 @@
 package edu.farmingdale.csc311capstone.Tetris;
 
+import edu.farmingdale.csc311capstone.Database.DatabaseConnect;
+import edu.farmingdale.csc311capstone.HelloApplication;
 import edu.farmingdale.csc311capstone.SceneSwitcher;
 import javafx.animation.AnimationTimer;
 import javafx.animation.KeyFrame;
@@ -24,10 +26,30 @@ import javafx.scene.paint.Color;
 import javafx.util.Duration;
 
 import java.net.URL;
+import java.sql.SQLException;
 import java.util.*;
 
 
 public class TetrisController {
+    private String sql0 ="""
+        UPDATE dbo.player
+        SET tetris_h = ?
+        WHERE username = ?
+        AND (tetris_h < ? OR tetris_h IS NULL)
+        """;
+    private String sql1 ="""
+        UPDATE dbo.player
+        SET tetris_h6 = ?
+        WHERE username = ?
+        AND (tetris_h < ? OR tetris_h IS NULL)
+        """;
+    private String sql2 ="""
+        UPDATE dbo.player
+        SET tetris_hl = ?
+        WHERE username = ?
+        AND (tetris_h > ? OR tetris_h IS NULL)
+        """;
+
     public ImageView gameOver;
     private AnimationTimer at;
     private ImageView[] currentBlock;
@@ -43,14 +65,13 @@ public class TetrisController {
     private TetrisMechanics tm;
     private ArrayList<ImageView> score= new ArrayList<>();
     private int playerScore=0;
-    private int lines=0;
+    private int lines=100;
     private boolean hardDrop = false;
     private MediaPlayer mainMenuTheme;
     private int level=1;
     private boolean t_spin;
     private ArrayList<ImageView> lineClearDisplay=new ArrayList<>();
     private int mode=0;
-
     private Label timerLabel=new Label();
     private Timeline timer;
     private int secondsElapsed = 0;
@@ -117,7 +138,7 @@ public class TetrisController {
             innerRoot.getChildren().add(newImage);
         }
 
-        if(mode==1 || mode==2){//marathon: first to 200
+        if(mode==1 || mode==2){//1 = marathon: first to 200 || 2 = blitz: get to 40 fast
             ImageView digit1 = new ImageView(new Image(TetrisMechanics.class.getResourceAsStream("/edu/farmingdale/csc311capstone/TetrisGraphics/ScoreNumbers/0.png")));
             lineClearDisplay.add(digit1);
             ImageView digit2 = new ImageView(new Image(TetrisMechanics.class.getResourceAsStream("/edu/farmingdale/csc311capstone/TetrisGraphics/ScoreNumbers/0.png")));
@@ -310,11 +331,25 @@ public class TetrisController {
                         }
                         if(end){
                             stop();
-                            badPopUp.setVisible(true);
+                            if(mode==1) {
+                                    try {
+                                        DatabaseConnect.updateTetrisHighScore(playerScore, sql1);
+                                    } catch (SQLException e) {
+                                        throw new RuntimeException(e);
+                                    }
+                            }
+                            else if(mode==2) {
+                                try {
+                                    DatabaseConnect.updateTetrisHighScore((int) timer.getCurrentTime().toSeconds(), sql2);
+                                } catch (SQLException e) {
+                                    throw new RuntimeException(e);
+                                }
+                            }
                             mainMenuTheme.stop();
                             playSound("/edu/farmingdale/csc311capstone/TetrisSoundsEffects/winner.wav");
 
                             gameOver.setImage(new Image(TetrisMechanics.class.getResourceAsStream("/edu/farmingdale/csc311capstone/TetrisGraphics/MenuButtons/winner.png")));
+                            badPopUp.setVisible(true);
                         }else{
                             newBlockEnters();
                             snapInterval = 1.0;
@@ -451,6 +486,15 @@ public class TetrisController {
                     if (pieceCords[0] == -1) { //game over
                         at.stop();
                         mainMenuTheme.stop();
+                        if(HelloApplication.username!="no_user") {
+                            if(mode==0) {
+                                try {
+                                    DatabaseConnect.updateTetrisHighScore(playerScore, sql0);
+                                } catch (SQLException e) {
+                                    throw new RuntimeException(e);
+                                }
+                            }
+                        }
                         badPopUp.setVisible(true);
                     } else {
                         at.start();
@@ -508,6 +552,15 @@ public class TetrisController {
         if(pieceCords[0]==-1){ //game over
             at.stop();
             mainMenuTheme.stop();
+            if(HelloApplication.username!="no_user") {
+                if(mode==0) {
+                    try {
+                        DatabaseConnect.updateTetrisHighScore(playerScore, sql0);
+                    } catch (SQLException e) {
+                        throw new RuntimeException(e);
+                    }
+                }
+            }
             badPopUp.setVisible(true);
         }else {
             at.start();

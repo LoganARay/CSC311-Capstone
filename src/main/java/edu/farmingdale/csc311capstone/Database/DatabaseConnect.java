@@ -2,6 +2,7 @@ package edu.farmingdale.csc311capstone.Database;
 
 import java.sql.*;
 import edu.farmingdale.csc311capstone.GameResult;
+import edu.farmingdale.csc311capstone.HelloApplication;
 
 public class DatabaseConnect {
     private record VerifiedLogin(String loginName, GameResult.Player player) {}
@@ -120,5 +121,19 @@ public class DatabaseConnect {
         }
         if (created) verifiedLogin = new VerifiedLogin(username, resolvePlayer(conn, username));
         return created;
+    }
+
+    public static void updateTetrisHighScore(int score, String sql) throws SQLException {
+        String username = HelloApplication.username;
+        if (username == null) {
+            return;
+        }
+        try (Connection conn = connect();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, score);
+            stmt.setString(2, username);
+            stmt.setInt(3, score);
+            stmt.executeUpdate();
+        }
     }
 }
