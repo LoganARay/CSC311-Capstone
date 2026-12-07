@@ -27,4 +27,5 @@ module edu.farmingdale.csc311capstone {
     exports edu.farmingdale.csc311capstone;
     exports edu.farmingdale.csc311capstone.Database;
     opens edu.farmingdale.csc311capstone.Database to javafx.fxml;
+    exports edu.farmingdale.csc311capstone.Tetris;
 }

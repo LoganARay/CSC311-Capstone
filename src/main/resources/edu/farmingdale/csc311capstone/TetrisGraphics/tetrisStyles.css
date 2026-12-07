@@ -130,3 +130,10 @@
 .orange-button:hover {
     -fx-background-image: url(MenuButtons/OrangeMainMenuHover.png);
 }
+
+.timer-label {
+    -fx-font-size: 23px;
+    -fx-text-fill: white;
+    -fx-font-family: "Arial Rounded MT Bold";
+    -fx-font-weight: bold;
+}
