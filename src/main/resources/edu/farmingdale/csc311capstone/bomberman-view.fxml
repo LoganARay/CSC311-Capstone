@@ -3,7 +3,7 @@
 <?import javafx.scene.layout.*?>
 <BorderPane fx:id="root" prefWidth="1040" prefHeight="860" minWidth="0" minHeight="0" styleClass="bomberman-ui" stylesheets="@bomberman-ui.css" xmlns:fx="http://javafx.com/fxml/1" fx:controller="edu.farmingdale.csc311capstone.Bomberman.BombermanController">
  <top><VBox fx:id="hud" spacing="5" styleClass="hud">
-
+  <Label fx:id="developerStatus" visible="false" managed="false" wrapText="true" styleClass="hud-title"/>
   <Label fx:id="scoreLabel" wrapText="true"/>
   <HBox spacing="12" alignment="CENTER"><Label fx:id="bossLabel" wrapText="true"/><ProgressBar fx:id="bossHealth" prefWidth="180"/></HBox>
  </VBox></top>

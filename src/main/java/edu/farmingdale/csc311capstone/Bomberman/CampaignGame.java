@@ -9,7 +9,9 @@ public final class CampaignGame extends BombermanGame {
         BOSS_RUSH("Boss Rush","Three bosses. Three lives. Start with 3 bombs, range 4, speed 2 and Kick. Crate upgrades carry forward.");
         public final String label,description;
         Mode(String l,String d){label=l;description=d;} public String toString(){return label;}
+        int stageCount(){return this==STORY?12:3;}
     }
+    enum Assistance { INVINCIBILITY, UNLIMITED_LIVES, UNLIMITED_BOMBS, MAXIMUM_EQUIPMENT }
     public enum Upgrade { EXTRA_BOMB, EXPLOSION_EXPANDER, MAXIMUM_EXPLOSION, ACCELERATOR, REMOTE_CONTROL, KICK, SKULL }
     public enum Skull { SLOW, HASTE, REVERSE, FORCED_BOMBS, NO_BOMBS, INVISIBLE, SHORT_FIRE }
     public record Blast(int row,int column,boolean hostile,double expires,long source,String kind) {}
@@ -30,6 +32,7 @@ public final class CampaignGame extends BombermanGame {
     private final List<ArenaEnemy> enemies=new ArrayList<>();
     private final Map<Boss.Cell,Upgrade> upgrades=new HashMap<>(),hidden=new HashMap<>(),pendingPickups=new HashMap<>();
     private final EnumSet<Upgrade> unlocked=EnumSet.noneOf(Upgrade.class);
+    private final EnumSet<Assistance> assistance=EnumSet.noneOf(Assistance.class);
     private final Random random=new Random(311);
     private int stage,score,lives,range,capacity,speed,kills,pickups,dr=1,dc,placementRepeats,totalSummons,skullsDeployed;
     private Boss.Cell lastPlacement,refuge;
@@ -48,24 +51,35 @@ public final class CampaignGame extends BombermanGame {
     public List<Hazard> hazards(){return Collections.unmodifiableList(hazards);}
     public Map<Boss.Cell,Upgrade> upgrades(){return Collections.unmodifiableMap(upgrades);}
     Map<Boss.Cell,Upgrade> hidden(){return Collections.unmodifiableMap(hidden);}
-    public int lives(){return lives;}public int capacity(){return capacity;}public int speed(){return speed;}
+    public int lives(){return lives;}
+    public int capacity(){return assistance.contains(Assistance.MAXIMUM_EQUIPMENT)?BombermanBalance.MAX_BOMBS:capacity;}
+    public int speed(){return assistance.contains(Assistance.MAXIMUM_EQUIPMENT)?BombermanBalance.MAX_SPEED:speed;}
     public int kills(){return kills;}public int pickups(){return pickups;}
-    public boolean unlocked(Upgrade u){return unlocked.contains(u);}
+    public boolean unlocked(Upgrade u){return unlocked.contains(u)
+            ||assistance.contains(Assistance.MAXIMUM_EQUIPMENT)&&(u==Upgrade.KICK||u==Upgrade.REMOTE_CONTROL);}
+    void setAssistance(Set<Assistance> options){
+        boolean hadRemote=unlocked(Upgrade.REMOTE_CONTROL);
+        assistance.clear();assistance.addAll(options);
+        if(hadRemote&&!unlocked(Upgrade.REMOTE_CONTROL)){
+            motions.forEach((bomb,motion)->{if(!hostile(bomb))motion.remote=false;});
+            invalidateDanger();
+        }
+    }
     public Skull skull(){return skull;}public double skullRemaining(){return skullRemaining;}
-    public double moveInterval(){return skull==Skull.SLOW?BombermanBalance.SLOW_INTERVAL:skull==Skull.HASTE?BombermanBalance.HASTE_INTERVAL:BombermanBalance.PLAYER_INTERVALS[speed];}
+    public double moveInterval(){return skull==Skull.SLOW?BombermanBalance.SLOW_INTERVAL:skull==Skull.HASTE?BombermanBalance.HASTE_INTERVAL:BombermanBalance.PLAYER_INTERVALS[speed()];}
     public double elapsed(){return elapsed;}public double remaining(){return timeRemaining;}
     public int world(){return mode==Mode.STORY?(stage-1)/4:stage-1;}
     public String worldName(){return new String[]{"Meadow","Ember Foundry","Frost Ruins"}[world()];}
     public boolean exitOpen(){return boss==null?enemies.isEmpty():boss.health()==0;}
     public boolean hostile(Bomb b){return hostileBombs.contains(b);}public boolean remote(Bomb b){return motions.get(b)!=null&&motions.get(b).remote;}
     public BombMotion motion(Bomb b){return motions.get(b);}public boolean hurt(){return invulnerability>0;}
-    public int totalStages(){return mode==Mode.STORY?12:3;}
+    public int totalStages(){return mode.stageCount();}
     public Random random(){return random;}public Boss.Cell playerCell(){return new Boss.Cell(runner.getRow(),runner.getColumn());}
     public double drawRow(){return drawRow;}public double drawColumn(){return drawColumn;}
     public int facingRow(){return dr;}public int facingColumn(){return dc;}
     public int placementRepeats(){return placementRepeats;}
-    @Override public int getLevel(){return stage;}@Override public int getRange(){return skull==Skull.SHORT_FIRE?1:range;}
-    public int permanentRange(){return range;}
+    @Override public int getLevel(){return stage;}@Override public int getRange(){return skull==Skull.SHORT_FIRE?1:permanentRange();}
+    public int permanentRange(){return assistance.contains(Assistance.MAXIMUM_EQUIPMENT)?BombermanBalance.MAX_RANGE:range;}
     @Override public int getScore(){return score;}@Override public Player getPlayer(){return runner;}@Override public ArenaMap getMap(){return arena;}
     @Override public List<Bomb> getBombs(){return Collections.unmodifiableList(activeBombs);}
     @Override public boolean isRunning(){return running;}@Override public boolean isPaused(){return paused;}@Override public boolean isGameOver(){return lives==0;}
@@ -183,7 +197,8 @@ public final class CampaignGame extends BombermanGame {
         }
     }
     @Override public void placeBomb(){
-        if(running&&skull!=Skull.NO_BOMBS&&activeBombs.stream().filter(b->!hostile(b)).count()<capacity&&walkable(runner.getRow(),runner.getColumn())){
+        if(running&&skull!=Skull.NO_BOMBS&&(assistance.contains(Assistance.UNLIMITED_BOMBS)
+                ||activeBombs.stream().filter(b->!hostile(b)).count()<capacity())&&walkable(runner.getRow(),runner.getColumn())){
             var cell=playerCell();placementRepeats=lastPlacement!=null&&GridNavigator.distance(lastPlacement,cell)<=2?placementRepeats+1:0;lastPlacement=cell;
             addBomb(cell.row(),cell.column(),false,getRange(),unlocked(Upgrade.REMOTE_CONTROL));
         }
@@ -330,9 +345,10 @@ public final class CampaignGame extends BombermanGame {
         }
     }
     private void checkDamage(){
-        if(invulnerability>0||lives==0)return;int r=runner.getRow(),c=runner.getColumn();
+        if(assistance.contains(Assistance.INVINCIBILITY)||invulnerability>0||lives==0)return;int r=runner.getRow(),c=runner.getColumn();
         if(damaging(r,c,true)||enemies.stream().anyMatch(e->e.row==r&&e.column==c)||(boss!=null&&boss.health()>0&&boss.contacts(r,c))){
-            lives--;invulnerability=BombermanBalance.RESPAWN_IMMUNITY;var spawn=safeRespawn();runner.setRow(spawn.row());runner.setColumn(spawn.column());drawRow=spawn.row();drawColumn=spawn.column();if(lives==0)running=false;
+            if(!assistance.contains(Assistance.UNLIMITED_LIVES))lives--;
+            invulnerability=BombermanBalance.RESPAWN_IMMUNITY;var spawn=safeRespawn();runner.setRow(spawn.row());runner.setColumn(spawn.column());drawRow=spawn.row();drawColumn=spawn.column();if(lives==0)running=false;
         }
     }
     Boss.Cell safeRespawn(){
