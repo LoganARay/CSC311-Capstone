@@ -47,7 +47,7 @@ public final class HomeController extends PageController {
         }
         search.textProperty().addListener((o, a, b) -> refresh());
         sort.valueProperty().addListener((o, a, b) -> refresh());
-        library.widthProperty().addListener((o, a, b) -> Ui.sizeTiles(library, 4, 225));
+        library.widthProperty().addListener((o, a, b) -> Ui.sizeTiles(library, library.getPrefColumns(), 225));
         quickStats.widthProperty().addListener((o, a, b) -> Ui.sizeStats(quickStats, 184));
         noResults
                 .getChildren()
@@ -89,7 +89,7 @@ public final class HomeController extends PageController {
         noResults.setVisible(games.isEmpty());
         noResults.setManaged(games.isEmpty());
         resultCount.setText(games.size() + " / " + GameCatalog.GAMES.size() + " GAMES");
-        Ui.sizeTiles(library, 4, 225);
+        Ui.sizeTiles(library, library.getPrefColumns(), 225);
     }
 
     @FXML

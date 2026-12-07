@@ -71,13 +71,13 @@ public final class DashboardSceneProbe {
                                 dashboard.lookupAll(".game-card").size() == GameCatalog.GAMES.size(),
                                 "Entire game catalog rendered");
                         var grid = (TilePane) dashboard.lookup("#library");
-                        check(columns(grid) == 4, "Four columns at 1440");
+                        check(columns(grid) == 3, "Three columns at 1440");
                         shot(dashboard, "home-1280", 1280, 800);
-                        check(columns(grid) == 4, "Four columns at 1280");
+                        check(columns(grid) == 3, "Three columns at 1280");
                         shot(dashboard, "home-1024", 1024, 768);
                         check(columns(grid) == 3, "Three columns at 1024");
                         shot(dashboard, "home-900", 900, 650);
-                        check(columns(grid) < 4, "Adaptive smaller window");
+                        check(columns(grid) == 2, "Two columns at 900");
                         check(
                                 dashboard.lookup("#nav-settings").isVisible(),
                                 "Sidebar accessible at minimum size");

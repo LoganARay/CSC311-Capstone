@@ -31,7 +31,7 @@
             <FlowPane minWidth="0" fx:id="filters" prefWrapLength="510" prefWidth="510" hgap="5" vgap="5" rowValignment="CENTER"/>
             <ComboBox fx:id="sort" accessibleText="Sort games" prefWidth="186"/>
         </FlowPane>
-        <TilePane minWidth="0" fx:id="library" hgap="18" vgap="18" prefColumns="4"/>
+        <TilePane minWidth="0" fx:id="library" hgap="18" vgap="18" prefColumns="3"/>
         <VBox fx:id="noResults" visible="false" managed="false"/>
     </VBox>
     <VBox spacing="12">
