@@ -4,7 +4,7 @@
 
 The Azure SQL metadata query reported two `dbo` tables, `player` and `HighScores`. Each has a primary key. There was no gameplay-history table. Arcade scores use `dbo.player`, whose primary key `id` is an `int`. Login resolves a single account by its canonical `username`, an `nvarchar(20)` field. The existing `passW` field is `nvarchar(20)`. No unique username constraint was reported. Existing score fields are nullable `int` values with a default of zero.
 
-The authentication protocol and account data are unchanged. The repository's current login code uses the legacy `passW` representation and direct password comparison. A password-hash rollout requires a separate account migration and a wider credential field. Database login credentials now come from the launch environment. Older Git revisions already contain a hard-coded database credential. Rotate it before distributing this branch and configure an application principal with only the permissions the app requires.
+The authentication protocol and account data are unchanged. The repository's current login code uses the legacy `passW` representation and direct password comparison. A password-hash rollout requires a separate account migration and a wider credential field. Database login credentials come from a local file or the launch environment. Older Git revisions already contain a hard-coded database credential. Rotate it before distributing this branch and configure an application principal with only the permissions the app requires.
 
 | Game | Modes and score columns |
 |---|---|
@@ -54,13 +54,21 @@ Activating developer mode marks the current run, and starting a run with develop
 
 1. Confirm the target database and `dbo.player.id` schema. Confirm there is no conflicting `game_results` table or divergent feature column.
 2. Apply [migration 001](database/migrations/001_arcade_history.sql) with a database-owner connection. Its transaction adds four score columns and creates the history table with its key, foreign key, checks and indexes. It preserves current accounts and scores and can be reapplied to the expected schema.
-3. Configure `CSC311_DB_USER` and `CSC311_DB_PASSWORD` in the launch environment. `CSC311_DB_URL` optionally overrides the existing encrypted Azure endpoint. Use a credential store or a local launch configuration outside this repository. Permit only the account, score, history, and metadata operations the arcade needs. Production security would require moving player-level authorization behind a trusted server.
+3. Provide teammates with an authorized Azure SQL application login through a secure channel. Permit only the account, score, history, and metadata operations the arcade needs. Each teammate can configure the connection once using the steps below. Production security would require moving player-level authorization behind a trusted server.
 4. Set the developer player ID in the intended demonstration launch environment. Start the app, sign in normally, and enable developer mode through the relevant menu.
 5. With a dedicated authorized test account, finish a normal run, verify all four dashboards, then sign in on a second computer. Test the offline recovery path and verify no new history for a developer run.
 
+## One-time setup for teammates
+
+1. Copy [the blank template](../database.local.properties.example) to `database.local.properties` in the project root. Git ignores that exact filename. To use the same settings across checkouts or IDE working directories, place the file at `~/.csc311-arcade/database.local.properties` instead.
+2. Fill in `CSC311_DB_USER` and `CSC311_DB_PASSWORD` with the authorized **Azure SQL** login. Keep `CSC311_DB_URL` unset to use the project's encrypted `CSC311-Arcade` endpoint. The file uses Java properties syntax. Write a literal backslash as two backslashes. On macOS or Linux, restrict the file to your account with `chmod 600 database.local.properties`.
+3. Launch normally from IntelliJ or run `mvn javafx:run` from the project root. In the game, sign in with your existing **Arcade Frenzy** username and password.
+
+Environment variables override the matching keys in either local file. The project file takes precedence over the home file for keys it defines. The existing environment-only and Keychain launch setups continue to work.
+
 ## Verification
 
-Azure inspection was read-only. The migration has not been applied and authenticated writes, cross-device retrieval, and production deployment still require owner verification. Automated tests cover all mode mappings, score monotonicity, account isolation, history retry and duplicate IDs, dashboard grouping and filtering, developer authorization and reset, assisted-run isolation, and the Pong/Pac-Man developer transitions.
+The database owner applied migration 001, and read-only metadata checks confirmed the four new score columns, the history table, its indexes, and its player foreign key. Authenticated live writes and cross-device retrieval still require owner verification with an authorized test account. Automated tests cover all mode mappings, score monotonicity, account isolation, history retry and duplicate IDs, dashboard grouping and filtering, developer authorization and reset, assisted-run isolation, and the Pong/Pac-Man developer transitions.
 
 Final runs with Java 25 and desktop display access:
 

@@ -1,0 +1,5 @@
+# Copy this file to database.local.properties and fill in your own Azure SQL credentials.
+CSC311_DB_USER=
+CSC311_DB_PASSWORD=
+# Optional. Unset or empty uses the project's encrypted CSC311-Arcade URL.
+# CSC311_DB_URL=

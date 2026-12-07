@@ -70,6 +70,21 @@ class ArcadeHistoryTest {
     }
 
     @Test
+    void registrationAndLoginUseTheSameExistingAccount() throws SQLException {
+        Map<String, String> accounts = new HashMap<>();
+        try (var connection = accountConnection(accounts, "31")) {
+            assertTrue(DatabaseConnect.register(connection, "PresentationTest", "fixture-password"));
+            var registered = DatabaseConnect.playerFor("PresentationTest");
+            assertEquals(GameResult.Identity.VERIFIED, registered.identity());
+            assertFalse(DatabaseConnect.register(connection, "PresentationTest", "different-password"));
+            assertFalse(DatabaseConnect.login(connection, "PresentationTest", "different-password"));
+            assertTrue(DatabaseConnect.login(connection, "PresentationTest", "fixture-password"));
+            assertEquals(registered, DatabaseConnect.playerFor("PresentationTest"));
+            assertEquals(1, accounts.size());
+        }
+    }
+
+    @Test
     void onlyVerifiedDeveloperCanActivateAndAnAssistedRunCannotBeReenabledForRecords() throws SQLException {
         System.setProperty("csc311.developer.playerId", "17");
         var tools = new DeveloperAccess();
@@ -109,18 +124,39 @@ class ArcadeHistoryTest {
     }
 
     private static void authenticate(String username, String id) throws SQLException {
-        Connection login = proxy(Connection.class, (p, m, a) -> switch (m.getName()) {
+        try (var connection = accountConnection(Map.of(username, "test-only-password"), id)) {
+            assertTrue(DatabaseConnect.login(connection, username, "test-only-password"));
+        }
+        ArcadeRecords.usePlayer(DatabaseConnect.playerFor(username));
+    }
+
+    private static Connection accountConnection(Map<String, String> accounts, String id) {
+        return proxy(Connection.class, (p, m, a) -> switch (m.getName()) {
             case "getMetaData" -> proxy(DatabaseMetaData.class, (o, method, args) -> rows(
                     List.of(Map.of("COLUMN_NAME", "id"))));
-            case "prepareStatement" -> proxy(PreparedStatement.class, (o, method, args) ->
-                    method.getName().equals("executeQuery")
-                            ? rows(((String) a[0]).startsWith("SELECT passW")
-                                ? List.of(Map.of(1, "test-only-password"))
-                                : List.of(Map.of("id", id, "username", username))) : null);
+            case "prepareStatement" -> accountStatement(accounts, id, (String) a[0]);
             default -> null;
         });
-        assertTrue(DatabaseConnect.login(login, username, "test-only-password"));
-        ArcadeRecords.usePlayer(DatabaseConnect.playerFor(username));
+    }
+
+    private static PreparedStatement accountStatement(Map<String, String> accounts, String id, String sql) {
+        Map<Integer, String> values = new HashMap<>();
+        return proxy(PreparedStatement.class, (p, m, a) -> switch (m.getName()) {
+            case "setString" -> { values.put((int) a[0], (String) a[1]); yield null; }
+            case "executeUpdate" -> {
+                assertTrue(sql.startsWith("INSERT INTO dbo.player"));
+                assertEquals(values.get(1), values.get(3));
+                yield accounts.putIfAbsent(values.get(1), values.get(2)) == null ? 1 : 0;
+            }
+            case "executeQuery" -> {
+                String name = values.get(1);
+                if (!accounts.containsKey(name)) yield rows(List.of());
+                if (sql.startsWith("SELECT passW")) yield rows(List.of(Map.of(1, accounts.get(name))));
+                assertTrue(sql.startsWith("SELECT id, username"));
+                yield rows(List.of(Map.of("id", id, "username", name)));
+            }
+            default -> null;
+        });
     }
 
     private Connection connection() {
