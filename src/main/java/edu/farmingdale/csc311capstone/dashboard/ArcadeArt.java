@@ -14,6 +14,13 @@ public final class ArcadeArt extends Region {
                                     "/edu/farmingdale/csc311capstone/SnakeFonts/PressStart2P-Regular.ttf")
                             .toExternalForm(),
                     19);
+    private static final javafx.scene.image.Image MOLE_MINER_PICTURE = loadMoleMinerPicture();
+
+    private static javafx.scene.image.Image loadMoleMinerPicture() {
+        var url = ArcadeArt.class.getResource("/edu/farmingdale/csc311capstone/MoleMinerGraphics/menu_card.png");
+        return url == null ? null : new javafx.scene.image.Image(url.toExternalForm());
+    }
+
     private final Canvas canvas = new Canvas();
     private final String kind;
 
@@ -74,6 +81,16 @@ public final class ArcadeArt extends Region {
         for (int x = 0; x < 480; x += 24) g.strokeLine(x, 0, x, 180);
         for (int y = 0; y < 180; y += 24) g.strokeLine(0, y, 480, y);
         switch (kind) {
+            case "moleminer" -> {
+                // A screenshot of Mole Miner, filling the card (pixels kept sharp)
+                if (MOLE_MINER_PICTURE != null) {
+                    double s = Math.max(480 / MOLE_MINER_PICTURE.getWidth(), 180 / MOLE_MINER_PICTURE.getHeight());
+                    double w = MOLE_MINER_PICTURE.getWidth() * s, h = MOLE_MINER_PICTURE.getHeight() * s;
+                    g.setImageSmoothing(false);
+                    g.drawImage(MOLE_MINER_PICTURE, (480 - w) / 2, (180 - h) / 2, w, h);
+                    g.setImageSmoothing(true);
+                }
+            }
             case "pong" -> {
                 g.setFill(Color.web("#C8C8E0"));
                 for (int y = 4; y < 180; y += 23) g.fillRect(237, y, 4, 12);
