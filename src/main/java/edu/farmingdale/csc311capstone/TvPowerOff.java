@@ -45,9 +45,10 @@ public final class TvPowerOff {
     private static final double DARK_MS = 2000;      // then black, before going back to the menu
     private static final double REFLECT_IN_MS = 600;     // the reflection slowly shows in the dark glass
     private static final double REFLECT_OUT_MS = 350;    // ...and fades before the menu
-    private static final double REFLECT_OPACITY = 0.35;
+    private static final double REFLECT_OPACITY = 0.15;
+    private static final double REFLECT_RISE = 0.12;     // rises this much of the screen's height as it shows
 
-    private static final String SNAKE_ART = "/edu/farmingdale/csc311capstone/SnakeGraphics/snake/";
+    private static final String SNAKE_FACE = "/edu/farmingdale/csc311capstone/TvIntro/snake-face.png";
     private static final String DEALER_MASK = "/edu/farmingdale/csc311capstone/BlackJackGraphics/props/mask.png";
 
     private static AudioClip offSound;   // held here so the click isn't cut off while it plays
@@ -99,6 +100,7 @@ public final class TvPowerOff {
         overlay.getChildren().addAll(black, picture, line);
         if (reflection != null) {
             reflection.setOpacity(0);
+            reflection.setTranslateY(Math.round(h * REFLECT_RISE));   // starts low, comes up into view
             reflection.setMouseTransparent(true);
             overlay.getChildren().add(1, reflection);     // in the black glass, under the picture
         }
@@ -130,8 +132,8 @@ public final class TvPowerOff {
                 new KeyFrame(Duration.millis(goneAt),
                         new KeyValue(line.opacityProperty(), 0, Interpolator.EASE_OUT)),
                 // ...except for who was really playing, faint in the glass
-                new KeyFrame(Duration.millis(goneAt + 150), reflectionAt(reflection, 0)),
-                new KeyFrame(Duration.millis(goneAt + 150 + REFLECT_IN_MS), reflectionAt(reflection, REFLECT_OPACITY)),
+                new KeyFrame(Duration.millis(goneAt + 150), reflectionAt(reflection, 0, h * REFLECT_RISE)),
+                new KeyFrame(Duration.millis(goneAt + 150 + REFLECT_IN_MS), reflectionAt(reflection, REFLECT_OPACITY, 0)),
                 new KeyFrame(Duration.millis(goneAt + DARK_MS - REFLECT_OUT_MS), reflectionAt(reflection, REFLECT_OPACITY)),
                 new KeyFrame(Duration.millis(goneAt + DARK_MS - 50), reflectionAt(reflection, 0)),
                 new KeyFrame(Duration.millis(goneAt + DARK_MS), e -> {
@@ -147,29 +149,26 @@ public final class TvPowerOff {
                 : new KeyValue[] {new KeyValue(reflection.opacityProperty(), opacity, Interpolator.EASE_BOTH)};
     }
 
+    private static KeyValue[] reflectionAt(Node reflection, double opacity, double rise) {
+        return reflection == null ? new KeyValue[0] : new KeyValue[] {
+                new KeyValue(reflection.opacityProperty(), opacity, Interpolator.EASE_BOTH),
+                new KeyValue(reflection.translateYProperty(), Math.round(rise), Interpolator.EASE_OUT)};
+    }
+
     // ------------------------------------------------------------------ reflections
 
     /**
-     * For Blackjack: the snake, leaning in from the top of the screen and looking right at you,
-     * as if it was the one at the table.
+     * For Blackjack: the snake, its head filling most of the screen and its neck coming up from
+     * the bottom, looking right at the screen, as if it was the one at the table.
      */
     public static Node snakeReflection(double w, double h) {
         Pane pane = new Pane();
         pane.setPrefSize(w, h);
-        double tile = Math.round(h * 0.17);
-        double cx = Math.round(w / 2 - tile / 2);
-        double headY = Math.round(h * 0.42);
-        for (double y = headY - tile; y > -tile; y -= tile) {             // its body, hanging down from above
-            ImageView body = art(SNAKE_ART + "body-vertical.png", tile);
-            if (body != null) {
-                body.relocate(cx, y);
-                pane.getChildren().add(body);
-            }
-        }
-        ImageView head = art(SNAKE_ART + "head-down.png", tile);     // facing you
-        if (head != null) {
-            head.relocate(cx, headY);
-            pane.getChildren().add(head);
+        ImageView face = art(SNAKE_FACE, Math.round(h * 1.02));
+        if (face != null) {
+            double fw = face.getFitHeight() * face.getImage().getWidth() / face.getImage().getHeight();
+            face.relocate(Math.round(w / 2 - fw / 2), Math.round(h * 0.06));   // neck runs off the bottom
+            pane.getChildren().add(face);
         }
         return asReflection(pane);
     }
@@ -178,10 +177,10 @@ public final class TvPowerOff {
     public static Node dealerReflection(double w, double h) {
         Pane pane = new Pane();
         pane.setPrefSize(w, h);
-        ImageView mask = art(DEALER_MASK, Math.round(h * 0.7));
+        ImageView mask = art(DEALER_MASK, Math.round(h * 0.96));
         if (mask != null) {
             double mw = mask.getFitHeight() * mask.getImage().getWidth() / mask.getImage().getHeight();
-            mask.relocate(Math.round(w / 2 - mw / 2), Math.round(h * 0.16));
+            mask.relocate(Math.round(w / 2 - mw / 2), Math.round(h * 0.03));
             pane.getChildren().add(mask);
         }
         return asReflection(pane);
@@ -203,7 +202,7 @@ public final class TvPowerOff {
 
     /** Dim, cold and colorless, like something seen in dark glass. */
     private static Node asReflection(Pane pane) {
-        ColorAdjust glass = new ColorAdjust(0, -0.75, -0.15, 0);
+        ColorAdjust glass = new ColorAdjust(0, -0.75, -0.05, 0);
         glass.setInput(new GaussianBlur(1.5));
         pane.setEffect(glass);
         return pane;

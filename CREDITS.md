@@ -56,6 +56,9 @@ The loading screen both TV games show when they open (`TvIntro/`, played by `TvB
 | `glitch.mp3` (first 7 s, faded out) | The sound over the test card | soundreality, "glitch effect 3" | 530928 |
 
 
+`TvIntro/snake-face.png` (the snake looking out of the dark TV after you quit Blackjack) was drawn for this project, based on the style and colors of hamuko27's snake head (see Snake above).
+
+
 ## Blackjack
 
 Played inside the same TV as Snake, so it also uses the TV picture (`SnakeGraphics/tv.png`), the static sound (`SnakeSounds/static.mp3`) and the Press Start 2P font credited above.
