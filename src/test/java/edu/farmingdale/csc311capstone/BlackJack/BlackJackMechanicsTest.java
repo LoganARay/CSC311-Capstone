@@ -179,4 +179,43 @@ class BlackJackMechanicsTest {
             }
         }
     }
+
+    @Test
+    void devModeDealsTwentyOneAndWinsEveryHand() {
+        for (Mode mode : Mode.values()) {
+            BlackJackMechanics game = new BlackJackMechanics(mode);
+            game.setDevMode(true);
+            int rounds = 0;
+            while (!game.isGameFinished() && rounds++ < 200) {
+                int before = game.chips();
+                game.deal(game.minimumBet());
+                assertEquals(21, game.playerHand().value(), mode + " round " + rounds);
+                assertTrue(game.playerHand().isBlackjack());
+                assertFalse(game.dealerHand().isBlackjack());
+                assertEquals(BlackJackMechanics.Outcome.PLAYER_BLACKJACK, game.lastOutcome());
+                assertTrue(game.chips() > before, "chips go up every hand");
+            }
+            if (mode == Mode.SURVIVAL) {
+                assertEquals(BlackJackMechanics.State.WON, game.state());
+            }
+        }
+    }
+
+    @Test
+    void devModeDealerNeverGetsBlackjackEvenFromAStackedShoe() {
+        BlackJackMechanics game = rigged(Mode.CLASSIC, Rank.ACE, Rank.KING, Rank.ACE, Rank.QUEEN);
+        game.setDevMode(true);
+        game.deal(game.minimumBet());
+        assertTrue(game.playerHand().isBlackjack());
+        assertFalse(game.dealerHand().isBlackjack());
+    }
+
+    @Test
+    void turningDevModeOffDealsNormally() {
+        BlackJackMechanics game = rigged(Mode.CLASSIC, Rank.TWO, Rank.NINE, Rank.THREE, Rank.EIGHT);
+        game.setDevMode(true);
+        game.setDevMode(false);
+        game.deal(game.minimumBet());
+        assertEquals(5, game.playerHand().value());
+    }
 }

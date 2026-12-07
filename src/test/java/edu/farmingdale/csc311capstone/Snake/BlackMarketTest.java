@@ -154,4 +154,17 @@ class BlackMarketTest {
         market.leave();
         assertEquals(State.LEFT, market.state());
     }
+
+    @Test
+    void devModeBuysEverythingForFreeAndKeepsTheRealApples() throws IOException {
+        SnakeSave save = newSave(3);
+        BlackMarket market = new BlackMarket(save, true);
+        walkRightToAltar(market);
+        assertTrue(market.infiniteApples());
+        assertEquals(BuyResult.BOUGHT, market.buy());
+        assertEquals(BuyResult.BOUGHT, market.buy());
+        assertEquals(BuyResult.BOUGHT, market.buy());
+        assertEquals(3, save.apples);
+        assertTrue(save.clockUses > 0 && save.hammerUses > 0 && save.whipGrabs > 0);
+    }
 }

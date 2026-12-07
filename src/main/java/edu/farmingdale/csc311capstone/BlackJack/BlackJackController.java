@@ -5,10 +5,13 @@ import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Mode;
 import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Outcome;
 import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.State;
 import edu.farmingdale.csc311capstone.ArcadeRecords;
+import edu.farmingdale.csc311capstone.CheatTerminal;
+import edu.farmingdale.csc311capstone.CheatTerminal.Arrow;
 import edu.farmingdale.csc311capstone.CrtTv;
 import edu.farmingdale.csc311capstone.Database.HighScores;
 import edu.farmingdale.csc311capstone.GameResult;
 import edu.farmingdale.csc311capstone.SceneSwitcher;
+import edu.farmingdale.csc311capstone.TerminalScreen;
 import edu.farmingdale.csc311capstone.TvBootIntro;
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
@@ -214,6 +217,12 @@ public class BlackJackController {
     private GameResult.Player scorePlayer = GameResult.Player.guest();
     private int bestChips;       // saved best for this mode (0 = none yet, or a guest)
     private int submittedPeak;   // highest peak already sent, so each new peak is sent once
+
+    // dev mode (EXTRA menu): every hand is dealt 21. Stays on until the code is typed again.
+    private static final Arrow[] DEV_CODE = {Arrow.UP, Arrow.RIGHT, Arrow.DOWN, Arrow.DOWN, Arrow.DOWN};
+    private static boolean devMode;
+    private CheatTerminal terminal;     // the EXTRA terminal while it's open, else null
+    private boolean cheatedRun;         // dev mode was on during this run: no high score is saved
     private final Random random = new Random();
     private AudioClip[] cardSounds = new AudioClip[0];
 
@@ -376,6 +385,8 @@ public class BlackJackController {
     private void newGame(Mode m) {
         mode = m;
         game = new BlackJackMechanics(m);
+        game.setDevMode(devMode);
+        cheatedRun = devMode;
         dealerShown.clear();
         playerShown.clear();
         nextDealAt = 0;
@@ -418,6 +429,9 @@ public class BlackJackController {
 
     /** After each hand: a new peak above the starting chips goes to the database. */
     private void recordPeak() {
+        if (cheatedRun) {
+            return;                       // dev mode wins don't count
+        }
         int peak = game.peakChips();
         if (peak <= submittedPeak) {
             return;
@@ -559,6 +573,10 @@ public class BlackJackController {
 
     /** The first screen: pick a mode (or quit). */
     private void showStartMenu() {
+        showStartMenu(mode.ordinal());
+    }
+
+    private void showStartMenu(int startAt) {
         List<Choice> list = new ArrayList<>();
         for (Mode m : Mode.values()) {
             list.add(new Choice(m.displayName(), m.description(), () -> {
@@ -566,8 +584,46 @@ public class BlackJackController {
                 tv.staticBurst(150, 150, 400, () -> newGame(m), null);
             }));
         }
+        list.add(new Choice("Extra", "Secrets?", this::openTerminal));
         list.add(new Choice("Quit", "Back to the arcade.", this::quitToMainMenu));
-        openMenu("BLACKJACK", list, mode.ordinal());
+        openMenu("BLACKJACK", list, startAt);
+    }
+
+    // ------------------------------------------------------------------ EXTRA: the cheat terminal
+
+    /** EXTRA: a terminal pops up for typing a cheat code with the arrow keys. */
+    private void openTerminal() {
+        terminal = new CheatTerminal(devMode, "DEV MODE ACTIVATED", "DEV MODE OFF", DEV_CODE);
+    }
+
+    /** Esc: back to the start menu, with EXTRA still highlighted. */
+    private void closeTerminal() {
+        terminal = null;
+        showStartMenu(Mode.values().length);
+    }
+
+    private void onTerminalKey(KeyCode k) {
+        Arrow arrow = switch (k) {
+            case UP -> Arrow.UP;
+            case RIGHT -> Arrow.RIGHT;
+            case DOWN -> Arrow.DOWN;
+            case LEFT -> Arrow.LEFT;
+            default -> null;
+        };
+        if (arrow != null) {
+            beep();
+            CheatTerminal.Result result = terminal.press(arrow);
+            if (result == CheatTerminal.Result.TURNED_ON || result == CheatTerminal.Result.TURNED_OFF) {
+                devMode = terminal.isOn();
+                game.setDevMode(devMode);
+                cheatedRun |= devMode;
+            }
+        } else if (k == KeyCode.BACK_SPACE) {
+            terminal.erase();
+        } else if (k == KeyCode.ESCAPE) {
+            beep();
+            closeTerminal();
+        }
     }
 
     /** Esc during a game. */
@@ -609,6 +665,10 @@ public class BlackJackController {
                 leaveGraveyard();
             }
             return;                     // no menu, no way out but NEW GAME
+        }
+        if (terminal != null) {
+            onTerminalKey(e.getCode());
+            return;
         }
         if (e.getCode() == KeyCode.SHIFT) {
             setLower(true);             // (held keys repeat; setLower only reacts to a change)
@@ -716,6 +776,9 @@ public class BlackJackController {
     }
 
     private void onMouseClicked(MouseEvent e) {
+        if (terminal != null) {
+            return;                     // the terminal is keyboard only
+        }
         if (e.getButton() == MouseButton.SECONDARY || tv.isStaticRunning()) {
             return;
         }
@@ -821,6 +884,8 @@ public class BlackJackController {
             drawWinText(g, now);
         } else if (ending != Ending.NONE) {
             drawEndingText(g, now);
+        } else if (menuOpen && terminal != null) {
+            TerminalScreen.draw(g, terminal, canvas.getWidth(), canvas.getHeight(), pixelFont(16), now);
         } else if (menuOpen) {
             drawMenu(g);
         } else {
@@ -1724,7 +1789,10 @@ public class BlackJackController {
             tx += fancyButton(g, "GOAL $" + BlackJackMechanics.SURVIVAL_TARGET, tx, TOP_Y, 0, FLAME)[2] + 10;
         }
         if (bestChips > 0) {
-            fancyButton(g, "BEST $" + bestChips, tx, TOP_Y, 0, GOOD);
+            tx += fancyButton(g, "BEST $" + bestChips, tx, TOP_Y, 0, GOOD)[2] + 10;
+        }
+        if (devMode) {
+            fancyButton(g, "DEV MODE", tx, TOP_Y, 0, BLOOD);
         }
         // top right: the shot clock in Speed mode (under where the bet goes)
         if (game.usesShotClock() && game.state() == State.PLAYER_TURN && shotClockDeadline != 0) {
