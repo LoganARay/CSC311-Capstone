@@ -491,7 +491,7 @@ public class MoleMinerView extends StackPane {
             PixelFont.drawPixelTextCentered(g, "GAME OVER", CANVAS_HEIGHT / 2 - 50, 6);
             if (scores.qualifies(game.score)) {
                 g.setFill(TITLE_COLOR);
-                PixelFont.drawPixelTextCentered(g, "NEW HIGH SCORE!", CANVAS_HEIGHT / 2 + 20, 3);
+                PixelFont.drawPixelTextCentered(g, scoreBanner(), CANVAS_HEIGHT / 2 + 20, 3);
             }
         }
     }
@@ -681,7 +681,7 @@ public class MoleMinerView extends StackPane {
         g.setFill(Color.rgb(0, 0, 0, 0.75));
         g.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
         g.setFill(TITLE_COLOR);
-        PixelFont.drawPixelTextCentered(g, "NEW HIGH SCORE!", 120, 4);
+        PixelFont.drawPixelTextCentered(g, scoreBanner(), 120, 4);
         g.setFill(TEXT);
         PixelFont.drawPixelTextCentered(g, String.valueOf(game.score), 170, 4);
         g.setFill(LABEL);
@@ -705,6 +705,11 @@ public class MoleMinerView extends StackPane {
         PixelFont.drawPixelTextCentered(g, "UP DOWN: LETTER   LEFT RIGHT: MOVE", 410, 2);
         PixelFont.drawPixelTextCentered(g, "SPACE: NEXT   ENTER: SAVE", 436, 2);
         PixelFont.drawPixelTextCentered(g, "ESC: SKIP", 462, 2);
+    }
+
+    /** "NEW HIGH SCORE!" only when the game beat the best on the table, otherwise "TOP 10 SCORE!". */
+    private String scoreBanner() {
+        return game.score > scores.best() ? "NEW HIGH SCORE!" : "TOP 10 SCORE!";
     }
 
     /** The high score table after a game (with the new line lit up). */
