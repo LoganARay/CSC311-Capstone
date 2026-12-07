@@ -1,9 +1,12 @@
 package edu.farmingdale.csc311capstone.Database;
 
+import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics;
 import edu.farmingdale.csc311capstone.GameResult;
+import edu.farmingdale.csc311capstone.Snake.SnakeMechanics;
 import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
@@ -53,6 +56,14 @@ class HighScoresTest {
             var mode = HighScores.ArcadeMode.forRun(entry[0], entry[1]);
             assertEquals(entry[2], mode.column());
         }
+    }
+
+    @Test
+    void blackjackAndSnakeGameplayModesMatchTheirLeaderboards() {
+        assertEquals(Arrays.stream(BlackJackMechanics.Mode.values()).map(Enum::name).sorted().toList(),
+                HighScores.ArcadeMode.forGame("blackjack").stream().map(HighScores.ArcadeMode::mode).sorted().toList());
+        assertEquals(Arrays.stream(SnakeMechanics.Mode.values()).map(Enum::name).sorted().toList(),
+                HighScores.ArcadeMode.forGame("snake").stream().map(HighScores.ArcadeMode::mode).sorted().toList());
     }
 
     @Test

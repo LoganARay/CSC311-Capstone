@@ -209,6 +209,7 @@ public class BlackJackController {
     private int hoveredCard = -1;     // the card in your hand under the mouse
     private boolean lowerHeld;        // SHIFT or the right mouse button is held
     private double handDown;          // 0 = hand up, 1 = lowered
+    private boolean handPutDown;      // a settled hand stays lowered until the next deal
     private final double[][] embers = new double[40][3];
 
     private BlackJackMechanics game;
@@ -853,8 +854,9 @@ public class BlackJackController {
     private void drawFrame(long now) {
         double flicker = 0.88 + 0.12 * Math.random() * Math.random();   // candle flames aren't steady
 
-        double target = lowerHeld ? 1 : 0;              // ease the hand down / back up
-        handDown += (target - handDown) * 0.25;
+        updatePutDown(now);
+        double target = lowerHeld || handPutDown ? 1 : 0;
+        handDown += (target - handDown) * (handPutDown && !lowerHeld ? 0.12 : 0.25);
         if (ending == Ending.DOOR || ending == Ending.WALK) {
             drawDoorScene(now);         // just the door, in the dark
         } else {
@@ -914,7 +916,7 @@ public class BlackJackController {
      * (the music cuts out), the TV fills with static, and you're left in a graveyard, with its
      * own music, until you press NEW GAME.
      */
-    private enum Ending {
+    enum Ending {
         NONE,
         TALKING, SLAM, STATIC, GRAVEYARD,                    // you lost everything
         WIN_TALKING, CANDLE_OUT, DOOR, WALK, WHITE, SKY      // you won Survival
@@ -1543,12 +1545,35 @@ public class BlackJackController {
         return chestOpen && (now - chestChangedAt) / (CHEST_FRAME_MS * 1_000_000L) >= 6;
     }
 
+    /** Wait for the cards to land before revealing the two settled totals. */
+    private void updatePutDown(long now) {
+        boolean down = shouldPutCardsDown(game.state(), ending, dealing(now));
+        if (down != handPutDown) {
+            handPutDown = down;
+            AudioClip cloth = down ? clothDown : clothUp;
+            if (cloth != null && !lowerHeld && ending == Ending.NONE) {
+                cloth.play(CLOTH_VOLUME);
+            }
+        }
+    }
+
+    static boolean shouldPutCardsDown(State state, Ending ending, boolean dealing) {
+        return !dealing && handSettled(state) && switch (ending) {
+            case NONE, TALKING, SLAM, STATIC, WIN_TALKING, CANDLE_OUT -> true;
+            default -> false;
+        };
+    }
+
+    private static boolean handSettled(State state) {
+        return state == State.ROUND_OVER || state == State.GAME_OVER || state == State.WON;
+    }
+
     /** Lowers or raises your hand, with a rustle of cloth when it changes. */
     private void setLower(boolean down) {
         if (down != lowerHeld) {
             lowerHeld = down;
             AudioClip cloth = down ? clothDown : clothUp;
-            if (cloth != null) {
+            if (cloth != null && !handPutDown && ending == Ending.NONE) {
                 cloth.play(CLOTH_VOLUME);
             }
         }
@@ -1774,7 +1799,7 @@ public class BlackJackController {
         }
     }
 
-    /** The prompt or result, hand values, chips, the bet and the keys. */
+    /** Dealer dialogue, betting prompts and controls. */
     private void drawTableText(GraphicsContext g, long now) {
         int s = PIXEL_SIZE;
         double w = canvas.getWidth();
@@ -1815,20 +1840,9 @@ public class BlackJackController {
             fancyButton(g, time, w - 12 - fancyWidth(time), TOP_Y + 19 * 2 + 12, 0, left < 3 ? BLOOD : FLAME);
         }
 
-        // how the hand went
+        // The plaques show both totals once the cards land. The dealer supplies the reaction.
         g.setTextAlign(TextAlignment.CENTER);
-        boolean result = landed && game.state() != State.PLAYER_TURN && game.state() != State.BETTING;
-        if (result) {
-            Color c = switch (game.lastOutcome() == null ? Outcome.PUSH : game.lastOutcome()) {
-                case PLAYER_BLACKJACK, PLAYER_WIN, DEALER_BUST -> GOOD;
-                case PUSH -> FLAME;
-                default -> BLOOD;
-            };
-            double y = 100;
-            for (String line : wrap(game.message().toUpperCase(), pixelFont(16), w * 0.62)) {
-                shadow(g, line, w / 2, y, c);
-                y += 24;
-            }
+        if (landed && handSettled(game.state())) {
             String quip = dealerLine();
             if (quip != null) {
                 double shake = Math.random() < 0.15 ? s : 0;   // his voice trembles
@@ -2022,8 +2036,7 @@ public class BlackJackController {
     }
 
     /**
-     * Your hand's total and the dealer's, on little plaques on the table. They sit behind your
-     * cards, so you only see them while you lower your hand (SHIFT).
+     * Table plaques sit behind the cards. Lowering them with SHIFT or finishing the hand reveals the totals.
      */
     private void drawCountPlaques(GraphicsContext g, long now) {
         if (playerShown.isEmpty() || dealing(now)) {

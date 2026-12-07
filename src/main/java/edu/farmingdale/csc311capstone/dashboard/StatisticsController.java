@@ -186,6 +186,11 @@ public final class StatisticsController extends PageController {
                 .toList();
     }
 
+    static List<GameResult> scoredRuns(List<GameResult> runs, boolean timed) {
+        return runs.stream().filter(GameResult::eligibleScore)
+                .filter(run -> !timed || run.outcome() == GameResult.Outcome.VICTORY).toList();
+    }
+
     private void render() {
         ZoneId zone = ZoneId.systemDefault();
         LocalDate today = LocalDate.now(zone);
@@ -214,8 +219,7 @@ public final class StatisticsController extends PageController {
         var selectedMode = mode.getValue();
         boolean timed = selectedMode != null && selectedMode.lowerIsBetter();
         ((NumberAxis) trend.getYAxis()).setLabel(timed ? "Time (seconds)" : "Score");
-        var shown = trendRuns.stream()
-                .filter(run -> !timed || run.outcome() == GameResult.Outcome.VICTORY)
+        var shown = scoredRuns(trendRuns, timed).stream()
                 .limit(CHART_POINTS).sorted(Comparator.comparing(GameResult::completedAt)).toList();
         XYChart.Series<String, Number> series = new XYChart.Series<>();
         Map<String, Integer> labelCounts = new java.util.HashMap<>();
@@ -267,8 +271,7 @@ public final class StatisticsController extends PageController {
 
         Integer individualBest = individualMode.getValue() == null ? null : records.get(individualMode.getValue());
         boolean individualTimed = individualMode.getValue() != null && individualMode.getValue().lowerIsBetter();
-        var average = individualRuns.stream()
-                .filter(run -> !individualTimed || run.outcome() == GameResult.Outcome.VICTORY)
+        var average = scoredRuns(individualRuns, individualTimed).stream()
                 .mapToLong(GameResult::finalScore).average();
         var reached = individualRuns.stream().mapToInt(GameResult::highestLevel).max();
         var fastest = individualRuns.stream().filter(GameResult::eligibleCompletionTime).map(GameResult::duration)

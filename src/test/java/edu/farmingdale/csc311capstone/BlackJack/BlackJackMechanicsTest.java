@@ -1,11 +1,13 @@
 package edu.farmingdale.csc311capstone.BlackJack;
 
+import edu.farmingdale.csc311capstone.BlackJack.BlackJackController.Ending;
 import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Card;
 import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Card.Rank;
 import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Card.Suit;
 import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Deck;
 import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Hand;
 import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Mode;
+import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.State;
 import org.junit.jupiter.api.Test;
 
 import java.util.Random;
@@ -76,6 +78,31 @@ class BlackJackMechanicsTest {
         exposed.stand();
         assertEquals(BlackJackMechanics.Outcome.DEALER_WIN, exposed.lastOutcome());
         assertEquals(450, exposed.chips());
+    }
+
+    @Test
+    void settledWinsLossesAndPushesLowerTheCardsAfterTheDeal() {
+        for (Rank dealerSecond : new Rank[]{Rank.SEVEN, Rank.EIGHT, Rank.NINE}) {
+            var game = rigged(Mode.CLASSIC, Rank.TEN, Rank.TEN, Rank.EIGHT, dealerSecond);
+            game.deal(25);
+            assertFalse(BlackJackController.shouldPutCardsDown(game.state(), Ending.NONE, false));
+            game.stand();
+            assertFalse(game.isDealerHoleCardHidden());
+            assertFalse(BlackJackController.shouldPutCardsDown(game.state(), Ending.NONE, true));
+            assertTrue(BlackJackController.shouldPutCardsDown(game.state(), Ending.NONE, false));
+        }
+    }
+
+    @Test
+    void cardsStayDownThroughTheFinalTableScenes() {
+        assertTrue(BlackJackController.shouldPutCardsDown(State.GAME_OVER, Ending.TALKING, false));
+        assertTrue(BlackJackController.shouldPutCardsDown(State.GAME_OVER, Ending.SLAM, false));
+        assertTrue(BlackJackController.shouldPutCardsDown(State.GAME_OVER, Ending.STATIC, false));
+        assertFalse(BlackJackController.shouldPutCardsDown(State.GAME_OVER, Ending.GRAVEYARD, false));
+        assertTrue(BlackJackController.shouldPutCardsDown(State.WON, Ending.WIN_TALKING, false));
+        assertTrue(BlackJackController.shouldPutCardsDown(State.WON, Ending.CANDLE_OUT, false));
+        assertFalse(BlackJackController.shouldPutCardsDown(State.WON, Ending.DOOR, false));
+        assertFalse(BlackJackController.shouldPutCardsDown(State.BETTING, Ending.NONE, false));
     }
 
     @Test
