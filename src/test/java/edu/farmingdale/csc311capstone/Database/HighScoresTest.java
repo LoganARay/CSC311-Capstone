@@ -109,6 +109,27 @@ class HighScoresTest {
     }
 
     @Test
+    void blackjackAndSnakeModesAreOnTheLeaderboardWithTheirColumns() {
+        for (var m : edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Mode.values()) {
+            assertNotNull(HighScores.ArcadeMode.forRun("blackjack", m.name()));   // throws if a mode is missing
+        }
+        for (var m : edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Mode.values()) {
+            assertNotNull(HighScores.ArcadeMode.forRun("snake", m.name()));   // throws if a mode is missing
+        }
+        assertEquals(List.of("bj_hc", "bj_hsp", "bj_hde", "bj_hsv"),
+                HighScores.ArcadeMode.forGame("blackjack").stream().map(HighScores.ArcadeMode::column).toList());
+        assertEquals(List.of("snake_hc", "snake_hwa", "snake_hsr", "snake_ho", "snake_hta"),
+                HighScores.ArcadeMode.forGame("snake").stream().map(HighScores.ArcadeMode::column).toList());
+        // what the games save is what the leaderboard reads
+        for (String game : List.of("blackjack", "snake")) {
+            for (var mode : HighScores.ArcadeMode.forGame(game)) {
+                assertEquals(640, HighScores.submit(ALICE, mode.column(), 640).join());
+                assertEquals(640, HighScores.best(ALICE, mode).join());
+            }
+        }
+    }
+
+    @Test
     void incomingRunKeepsItsOriginalAccountAfterSignOutOrSwitch() throws Exception {
         var bob = new GameResult.Player(GameResult.Identity.VERIFIED, "9", "bob");
         table.put(9, new HashMap<>());

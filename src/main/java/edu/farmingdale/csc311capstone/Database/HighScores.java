@@ -52,7 +52,18 @@ public final class HighScores {
         NORMAL("breakout", "NORMAL", "Normal", "break_h"),
         MULTI_BALL("breakout", "MULTI_BALL", "Multi-Ball", "break_hmb"),
         BREAKOUT_TIME_ATTACK("breakout", "TIME_ATTACK", "Time Attack", "break_hta"),
-        POWER_UP("breakout", "POWER_UP", "Power-Up", "break_hp");
+        POWER_UP("breakout", "POWER_UP", "Power-Up", "break_hp"),
+        // Blackjack: score = most chips held during a run (mode = BlackJackMechanics.Mode name)
+        BLACKJACK_CLASSIC("blackjack", "CLASSIC", "Classic", "bj_hc"),
+        BLACKJACK_SPEED("blackjack", "SPEED", "Speed", "bj_hsp"),
+        BLACKJACK_DOUBLE_EXPOSURE("blackjack", "DOUBLE_EXPOSURE", "Double Exposure", "bj_hde"),
+        BLACKJACK_SURVIVAL("blackjack", "SURVIVAL", "Survival", "bj_hsv"),
+        // Snake (mode = SnakeMechanics.Mode name)
+        SNAKE_CLASSIC("snake", "CLASSIC", "Classic", "snake_hc"),
+        SNAKE_WRAP_AROUND("snake", "WRAP_AROUND", "Wrap-Around", "snake_hwa"),
+        SNAKE_SPEED_RUSH("snake", "SPEED_RUSH", "Speed Rush", "snake_hsr"),
+        SNAKE_OBSTACLES("snake", "OBSTACLES", "Obstacles", "snake_ho"),
+        SNAKE_TIME_ATTACK("snake", "TIME_ATTACK", "Time Attack", "snake_hta");
 
         private final String gameId, mode, label, column;
 
@@ -64,6 +75,9 @@ public final class HighScores {
         }
 
         @Override public String toString() { return label; }
+
+        /** The dbo.player column holding this mode's personal bests. */
+        public String column() { return column; }
 
         public static List<ArcadeMode> forGame(String gameId) {
             return Arrays.stream(values()).filter(mode -> mode.gameId.equals(gameId)).toList();
