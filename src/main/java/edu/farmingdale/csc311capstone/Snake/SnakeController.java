@@ -783,13 +783,8 @@ public class SnakeController {
 
     /** dbo.player column holding the best score for each mode. */
     static String highScoreColumn(Mode m) {
-        return switch (m) {
-            case CLASSIC -> "snake_hc";
-            case WRAP_AROUND -> "snake_hwa";
-            case SPEED_RUSH -> "snake_hsr";
-            case OBSTACLES -> "snake_ho";
-            case TIME_ATTACK -> "snake_hta";
-        };
+        // The same list the leaderboard reads, so saving and ranking always use the same column.
+        return HighScores.ArcadeMode.forRun("snake", m.name()).column();
     }
 
     /** Fills HIGH_SCORES with the signed-in player's saved bests. Guests keep this session's scores only. */

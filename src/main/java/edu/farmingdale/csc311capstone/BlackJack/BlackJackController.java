@@ -400,12 +400,8 @@ public class BlackJackController {
 
     /** dbo.player column holding the best peak chips for each mode. */
     static String highScoreColumn(Mode m) {
-        return switch (m) {
-            case CLASSIC -> "bj_hc";
-            case SPEED -> "bj_hsp";
-            case DOUBLE_EXPOSURE -> "bj_hde";
-            case SURVIVAL -> "bj_hsv";
-        };
+        // The same list the leaderboard reads, so saving and ranking always use the same column.
+        return HighScores.ArcadeMode.forRun("blackjack", m.name()).column();
     }
 
     /** Looks up the signed-in player's best for the mode just started. */
