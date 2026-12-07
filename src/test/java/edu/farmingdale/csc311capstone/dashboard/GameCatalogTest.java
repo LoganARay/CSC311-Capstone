@@ -11,10 +11,12 @@ import java.util.stream.Stream;
 
 class GameCatalogTest {
     @Test
-    void exactlyEightUniqueGames() {
-        assertEquals(8, GameCatalog.GAMES.size());
-        assertEquals(8, GameCatalog.GAMES.stream().map(GameDefinition::id).distinct().count());
-        assertEquals(8, GameCatalog.GAMES.stream().map(GameDefinition::route).distinct().count());
+    void includesEachExistingGameAndUsesUniqueRoutes() {
+        var ids = GameCatalog.GAMES.stream().map(GameDefinition::id).toList();
+        assertTrue(ids.containsAll(List.of("pong", "pacman", "tetris", "snake", "invaders",
+                "blackjack", "breakout", "bomberman", "moleminer")));
+        assertEquals(ids.size(), new HashSet<>(ids).size());
+        assertEquals(ids.size(), GameCatalog.GAMES.stream().map(GameDefinition::route).distinct().count());
     }
 
     @TestFactory
@@ -91,7 +93,7 @@ class GameCatalogTest {
     }
 
     @Test
-    void randomAlwaysReturnsAvailableGamesAndReachesAllEight() {
+    void randomAlwaysReturnsAvailableGamesAndReachesEntireCatalog() {
         Set<String> seen = new HashSet<>();
         Random random = new Random(311);
         for (int i = 0; i < 1000; i++) {
@@ -99,7 +101,7 @@ class GameCatalogTest {
             assertTrue(GameCatalog.GAMES.contains(g));
             seen.add(g.id());
         }
-        assertEquals(8, seen.size());
+        assertEquals(GameCatalog.GAMES.size(), seen.size());
     }
 
     @Test

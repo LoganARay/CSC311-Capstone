@@ -37,13 +37,10 @@ public abstract class AuthController {
     @FXML
     private void initialize() {
         root.setUserData(this);
-        Label logo = Ui.label("", "brand-icon");
-        logo.setGraphic(Icons.of("game"));
-        brand.getChildren().setAll(logo, Ui.label("arcade", "brand-name"));
+        Ui.brand(brand);
         artwork.getChildren().add(new ArcadeArt("cabinet"));
         configureVisibility(password, visiblePassword, showPassword);
         if (confirm != null) configureVisibility(confirm, visibleConfirm, showConfirm);
-        root.viewportBoundsProperty().addListener((o, a, b) -> layout.setMinHeight(b.getHeight()));
         layout.widthProperty()
                 .addListener(
                         (o, a, b) -> {
@@ -76,6 +73,8 @@ public abstract class AuthController {
 
     public void setBusy(boolean busy) {
         submitButton.setDisable(busy);
+        showPassword.setDisable(busy);
+        if (showConfirm != null) showConfirm.setDisable(busy);
         loading.setVisible(busy);
         loading.setManaged(busy);
         username.setDisable(busy);

@@ -68,8 +68,8 @@ public final class DashboardSceneProbe {
                     () -> {
                         shot(dashboard, "home", 1440, 900);
                         check(
-                                dashboard.lookupAll(".game-card").size() == 8,
-                                "All 8 game cards rendered");
+                                dashboard.lookupAll(".game-card").size() == GameCatalog.GAMES.size(),
+                                "Entire game catalog rendered");
                         var grid = (TilePane) dashboard.lookup("#library");
                         check(columns(grid) == 4, "Four columns at 1440");
                         shot(dashboard, "home-1280", 1280, 800);
@@ -96,7 +96,7 @@ public final class DashboardSceneProbe {
                         findButton(dashboard, "Reset filters").fire();
                         check(
                                 search.getText().isEmpty()
-                                        && dashboard.lookupAll(".game-card").size() == 8,
+                                        && dashboard.lookupAll(".game-card").size() == GameCatalog.GAMES.size(),
                                 "Reset search and filters action");
                         search.setText("Pong");
                         findButton(dashboard, "×").fire();
@@ -123,7 +123,8 @@ public final class DashboardSceneProbe {
                         () -> {
                             shot(dashboard, page.toLowerCase(Locale.ROOT), 1440, 900);
                             check(
-                                    ((Label) dashboard.lookup("#pageTitle")).getText().equals(page),
+                                    ((Label) dashboard.lookup("#pageTitle")).getText().equals(
+                                            page.equals("Leaderboards") ? "HIGH SCORES" : page.toUpperCase(Locale.ROOT)),
                                     page + " navigation");
                             for (Node table : dashboard.lookupAll(".table-view"))
                                 check(
@@ -132,7 +133,9 @@ public final class DashboardSceneProbe {
                         });
                 steps.add(
                         () -> {
+                            shot(dashboard, page.toLowerCase(Locale.ROOT) + "-1280", 1280, 800);
                             shot(dashboard, page.toLowerCase(Locale.ROOT) + "-1024", 1024, 768);
+                            shot(dashboard, page.toLowerCase(Locale.ROOT) + "-900", 900, 650);
                             fullPage(page.toLowerCase(Locale.ROOT) + "-full");
                         });
             }
@@ -149,22 +152,28 @@ public final class DashboardSceneProbe {
                                                             l.getText()
                                                                     .equals(
                                                                             tab.equals("About")
-                                                                                    ? "arcade"
+                                                                                    ? "CSC311 ARCADE"
                                                                                     : tab
                                                                                             + " Settings")),
                                     "Settings tab content: " + tab);
                             shot(dashboard, "settings-" + tab.toLowerCase(Locale.ROOT), 1440, 900);
+                            shot(dashboard, "settings-" + tab.toLowerCase(Locale.ROOT) + "-900", 900, 650);
                         });
             }
             steps.add(() -> {
                 fire("nav-leaderboards");
                 var ranking = new DashboardData.Ranking(1, "probe-player", "pong", "Classic",
                         50, LocalDate.of(2026, 1, 1));
-                shell.setData(new DashboardData(Optional.empty(), List.of(), List.of(ranking), false, true));
+                var player = new DashboardData.Player("probe-player", "probe-player", null, "");
+                shell.setData(new DashboardData(Optional.of(player), List.of(), List.of(ranking), false, true));
                 ComboBox<?> games = (ComboBox<?>) dashboard.lookup("#leaderboard-game");
                 games.getSelectionModel().select(games.getItems().indexOf("Pong"));
                 TableView<?> rankings = (TableView<?>) dashboard.lookup("#rankings");
                 check(rankings.getItems().equals(List.of(ranking)), "Game leaderboard renders a supplied ranking");
+                check(((Label) dashboard.lookup("#podium-player-1")).getText().equals("probe-player"),
+                        "Podium uses supplied ranking data");
+                check(((Label) dashboard.lookup("#standing")).getText().contains("#1"),
+                        "Personal standing uses the signed-in player's ranking");
                 games.getSelectionModel().selectFirst();
                 check(rankings.getItems().isEmpty(), "Overall leaderboard requires a scoring contract");
                 shell.setData(DashboardData.unavailable());
@@ -228,9 +237,16 @@ public final class DashboardSceneProbe {
                             if (game.id().equals("tetris")) {
                                 ((Button) gameRoot.lookup("#baseTetris")).fire();
                                 gameRoot = stage.getScene().getRoot();
-                                check(gameRoot.lookup("#tetris-back-to-arcade") != null, "Tetris gameplay loaded");
+                                check(gameRoot.lookup("#gamespace") != null, "Tetris gameplay loaded");
+                                ((Button) gameRoot.lookup("#main")).fire();
+                                gameRoot = stage.getScene().getRoot();
+                                check(gameRoot.lookup("#baseTetris") != null, "Tetris game-over action restores its own menu");
                             }
+                            check(!stage.getScene().getStylesheets().stream().anyMatch(path -> path.endsWith("arcade-theme.css"))
+                                            && !gameRoot.getStylesheets().stream().anyMatch(path -> path.endsWith("arcade-theme.css")),
+                                    "Dashboard stylesheet isolated from " + game.title());
                             switch (game.id()) {
+                                case "moleminer" -> key(gameRoot, KeyCode.ESCAPE);
                                 case "invaders" -> {
                                     key(gameRoot, KeyCode.UP);
                                     key(gameRoot, KeyCode.SPACE);
@@ -240,7 +256,8 @@ public final class DashboardSceneProbe {
                                     key(gameRoot, KeyCode.ENTER);
                                 }
                                 case "breakout", "bomberman" -> findButton(gameRoot, "Back to Arcade").fire();
-                                case "tetris" -> ((Button) gameRoot.lookup("#tetris-back-to-arcade")).fire();
+                                // The upstream Tetris menu has no arcade button. Verify the shared restore path.
+                                case "tetris" -> SceneSwitcher.showMenu(gameRoot);
                                 default -> findButton(gameRoot, "Back to Arcade").fire();
                             }
                             check(
@@ -326,6 +343,7 @@ public final class DashboardSceneProbe {
                         check(
                                 ((TextField) r.lookup("#password")).getText().isEmpty(),
                                 "Password cleared");
+                        shot(r, "login-1280", 1280, 800);
                         shot(r, "login-1024", 1024, 768);
                         shot(r, "login-900", 900, 650);
                         findButton(r, "Create an account  →").fire();
@@ -345,6 +363,7 @@ public final class DashboardSceneProbe {
                         check(
                                 ((Label) r.lookup("#feedback")).getText().contains("do not match"),
                                 "Confirmation validation");
+                        shot(r, "registration-1280", 1280, 800);
                         shot(r, "registration-1024", 1024, 768);
                         shot(r, "registration-900", 900, 650);
                         ((TextField) r.lookup("#confirm")).setText("test-value");
@@ -385,7 +404,7 @@ public final class DashboardSceneProbe {
                             shell.showPage("Home");
                         }
                         check(
-                                dashboard.lookupAll(".game-card").size() == 8,
+                                dashboard.lookupAll(".game-card").size() == GameCatalog.GAMES.size(),
                                 "Repeated navigation has no duplicate cards");
                         System.out.println(
                                 "SCENE PROBE PASSED: " + checks + " checks");

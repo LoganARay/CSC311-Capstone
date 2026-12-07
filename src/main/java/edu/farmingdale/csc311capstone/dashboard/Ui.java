@@ -8,6 +8,19 @@ import javafx.scene.layout.*;
 public final class Ui {
     private Ui() {}
 
+    static void brand(HBox brand) {
+        ArcadeArt.loadPixelFont();
+        Label logo = label("", "brand-icon");
+        logo.setGraphic(Icons.of("mascot"));
+        brand.getChildren().setAll(logo, label("CSC311 ARCADE", "brand-name"));
+    }
+
+    static Tooltip tooltip(String text) {
+        Tooltip tip = new Tooltip(text);
+        tip.getStyleClass().add("arcade-tooltip");
+        return tip;
+    }
+
     public static Label label(String text, String style) {
         Label l = new Label(text);
         l.getStyleClass().addAll(style.split(","));
@@ -46,7 +59,10 @@ public final class Ui {
     public static VBox stat(String icon, String title, String value, String note) {
         HBox name = new HBox(10, Icons.of(icon), label(title, "secondary"));
         name.setAlignment(Pos.CENTER_LEFT);
-        VBox box = new VBox(10, name, label(value, "stat-value"), label(note, "small,muted"));
+        Label number = new Label(value);
+        number.getStyleClass().add("stat-value");
+        number.setMaxWidth(Double.MAX_VALUE);
+        VBox box = new VBox(7, name, number, label(note, "small,muted"));
         box.getStyleClass().add("stat-card");
         box.setMinWidth(0);
         box.setMaxWidth(Double.MAX_VALUE);

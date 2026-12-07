@@ -2,7 +2,7 @@ package edu.farmingdale.csc311capstone.dashboard;
 
 import javafx.scene.canvas.*;
 import javafx.scene.layout.Region;
-import javafx.scene.paint.*;
+import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 
 /** Original resolution-independent pixel illustrations drawn locally, without screenshot crops. */
@@ -14,11 +14,10 @@ public final class ArcadeArt extends Region {
                                     "/edu/farmingdale/csc311capstone/SnakeFonts/PressStart2P-Regular.ttf")
                             .toExternalForm(),
                     19);
-    private static final javafx.scene.image.Image MOLE_MINER_PICTURE = loadMoleMinerPicture();
+    private static final Color BACKGROUND = Color.web("#15162A");
 
-    private static javafx.scene.image.Image loadMoleMinerPicture() {
-        var url = ArcadeArt.class.getResource("/edu/farmingdale/csc311capstone/MoleMinerGraphics/menu_card.png");
-        return url == null ? null : new javafx.scene.image.Image(url.toExternalForm());
+    static void loadPixelFont() {
+        // Initializing ArcadeArt registers the bundled Press Start 2P face with JavaFX CSS.
     }
 
     private final Canvas canvas = new Canvas();
@@ -29,24 +28,17 @@ public final class ArcadeArt extends Region {
         getChildren().add(canvas);
         setMinSize(0, 0);
         setPrefSize(480, kind.equals("cabinet") ? 500 : 180);
-        if (!kind.equals("cabinet")) {
-            javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle();
-            clip.widthProperty().bind(widthProperty());
-            clip.heightProperty().bind(heightProperty());
-            clip.setArcWidth(18);
-            clip.setArcHeight(18);
-            setClip(clip);
-        }
         setMouseTransparent(true);
         setAccessibleText(kind + " pixel illustration");
     }
 
     @Override
     protected void layoutChildren() {
+        if (canvas.getWidth() == getWidth() && canvas.getHeight() == getHeight()) return;
         canvas.setWidth(getWidth());
         canvas.setHeight(getHeight());
         GraphicsContext g = canvas.getGraphicsContext2D();
-        g.setFill(Color.web("#111026"));
+        g.setFill(BACKGROUND);
         g.fillRect(0, 0, getWidth(), getHeight());
         double baseHeight = kind.equals("cabinet") ? 500 : 180;
         double scale = Math.min(getWidth() / 480, getHeight() / baseHeight);
@@ -54,27 +46,13 @@ public final class ArcadeArt extends Region {
         g.translate((getWidth() - 480 * scale) / 2, (getHeight() - baseHeight * scale) / 2);
         g.scale(scale, scale);
         if (kind.equals("cabinet")) cabinet(g);
+        else if (kind.equals("featured")) featured(g);
         else draw(g);
         g.restore();
     }
 
     private void draw(GraphicsContext g) {
-        String bg =
-                switch (kind) {
-                    case "snake" -> "#05251D";
-                    case "blackjack" -> "#07362E";
-                    default -> "#111026";
-                };
-        g.setFill(
-                new LinearGradient(
-                        0,
-                        0,
-                        1,
-                        1,
-                        true,
-                        CycleMethod.NO_CYCLE,
-                        new Stop(0, Color.web(bg)),
-                        new Stop(1, Color.web("#080E1C"))));
+        g.setFill(BACKGROUND);
         g.fillRect(0, 0, 480, 180);
         g.setStroke(Color.web(kind.equals("snake") ? "#164635" : "#23203A", .6));
         g.setLineWidth(1);
@@ -82,30 +60,35 @@ public final class ArcadeArt extends Region {
         for (int y = 0; y < 180; y += 24) g.strokeLine(0, y, 480, y);
         switch (kind) {
             case "moleminer" -> {
-                // A screenshot of Mole Miner, filling the card (pixels kept sharp)
-                if (MOLE_MINER_PICTURE != null) {
-                    double s = Math.max(480 / MOLE_MINER_PICTURE.getWidth(), 180 / MOLE_MINER_PICTURE.getHeight());
-                    double w = MOLE_MINER_PICTURE.getWidth() * s, h = MOLE_MINER_PICTURE.getHeight() * s;
-                    g.setImageSmoothing(false);
-                    g.drawImage(MOLE_MINER_PICTURE, (480 - w) / 2, (180 - h) / 2, w, h);
-                    g.setImageSmoothing(true);
+                for (int row = 0; row < 5; row++) {
+                    for (int x = 0; x < 480; x += 40) {
+                        if ((x < 130 || x > 345) || row == 0 || row == 4) {
+                            block(g, x, 18 + row * 32, 39, 31, row % 2 == 0 ? "#665144" : "#4F3D3F");
+                        }
+                    }
                 }
+                sprite(g, new String[] {
+                        "001111100", "011111110", "012111210", "111111111",
+                        "111222111", "011222110", "001111100", "011010110"
+                }, 181, 50, 11, "#B68E65");
+                block(g, 315, 118, 24, 12, "#C6AA65");
+                block(g, 331, 77, 10, 46, "#9A8AB5");
             }
             case "pong" -> {
                 g.setFill(Color.web("#C8C8E0"));
                 for (int y = 4; y < 180; y += 23) g.fillRect(237, y, 4, 12);
-                block(g, 74, 35, 12, 105, "#23DDE8");
-                block(g, 388, 59, 12, 90, "#F965BB");
-                g.setFill(Color.web("#5DDDD3", .12));
+                block(g, 74, 35, 12, 105, "#78AAA7");
+                block(g, 388, 59, 12, 90, "#B47B99");
+                g.setFill(Color.web("#78AAA7", .12));
                 g.fillRect(64, 30, 32, 115);
-                g.setFill(Color.web("#F582BD", .12));
+                g.setFill(Color.web("#B47B99", .12));
                 g.fillRect(378, 54, 32, 100);
                 sprite(g, new String[] {"0110", "1111", "1111", "0110"}, 281, 57, 5, "#FAFAFF");
                 g.setFill(Color.web("#FFFFFF", .12));
                 g.fillRect(262, 61, 11, 11);
             }
             case "pacman" -> {
-                g.setStroke(Color.web("#343BD4"));
+                g.setStroke(Color.web("#575b85"));
                 g.setLineWidth(6);
                 g.strokePolyline(
                         new double[] {0, 100, 75, 75, 150, 150, 345, 345, 480},
@@ -118,24 +101,24 @@ public final class ArcadeArt extends Region {
                 g.strokePolyline(
                         new double[] {430, 430, 365, 365}, new double[] {180, 120, 120, 99}, 4);
                 for (int x = 195; x < 460; x += 34) {
-                    g.setFill(Color.web("#FFD887"));
+                    g.setFill(Color.web("#ceb67c"));
                     g.fillRect(x, 67, 6, 6);
                 }
                 pac(g, 104, 39, 90);
-                ghost(g, 280, 81, 5, "#F94E76");
-                ghost(g, 348, 81, 5, "#30D9E7");
-                ghost(g, 416, 81, 5, "#AF83F7");
+                ghost(g, 280, 81, 5, "#B47B99");
+                ghost(g, 348, 81, 5, "#78AAA7");
+                ghost(g, 416, 81, 5, "#9A8AB5");
                 for (int x = 22; x < 450; x += 58) {
-                    g.setFill(Color.web("#F4C65D"));
+                    g.setFill(Color.web("#C6AA65"));
                     g.fillRect(x, 128, 5, 5);
                 }
             }
             case "tetris" -> {
-                tet(g, 75, 139, 22, "#20D7ED", new int[][] {{0, 0}, {1, 0}, {2, 0}, {3, 0}});
-                tet(g, 120, 95, 22, "#AD6FF2", new int[][] {{0, 1}, {1, 0}, {1, 1}, {2, 0}});
-                tet(g, 252, 22, 22, "#FFB43E", new int[][] {{0, 0}, {0, 1}, {0, 2}, {1, 2}});
-                tet(g, 296, 116, 22, "#F661AE", new int[][] {{0, 1}, {1, 0}, {1, 1}, {2, 0}});
-                g.setFill(Color.web("#A78BFA", .08));
+                tet(g, 75, 139, 22, "#78AAA7", new int[][] {{0, 0}, {1, 0}, {2, 0}, {3, 0}});
+                tet(g, 120, 95, 22, "#9A8AB5", new int[][] {{0, 1}, {1, 0}, {1, 1}, {2, 0}});
+                tet(g, 252, 22, 22, "#C6AA65", new int[][] {{0, 0}, {0, 1}, {0, 2}, {1, 2}});
+                tet(g, 296, 116, 22, "#B47B99", new int[][] {{0, 1}, {1, 0}, {1, 1}, {2, 0}});
+                g.setFill(Color.web("#9A8AB5", .08));
                 g.fillRect(186, 11, 42, 65);
             }
             case "snake" -> {
@@ -143,7 +126,7 @@ public final class ArcadeArt extends Region {
                     {75, 135}, {99, 135}, {99, 111}, {123, 111}, {147, 111}, {171, 111}, {195, 111},
                     {219, 111}, {243, 111}, {243, 87}, {243, 63}, {267, 63}, {291, 63}
                 };
-                for (int[] b : body) block(g, b[0], b[1], 25, 25, "#A3E64A");
+                for (int[] b : body) block(g, b[0], b[1], 25, 25, "#a5ad74");
                 g.setFill(Color.web("#183D16"));
                 g.fillRect(303, 67, 5, 5);
                 g.fillRect(303, 79, 5, 5);
@@ -153,13 +136,13 @@ public final class ArcadeArt extends Region {
                         367,
                         82,
                         7,
-                        "#F54D65");
-                block(g, 385, 69, 7, 18, "#77B656");
-                block(g, 392, 64, 14, 7, "#4DDA84");
+                        "#b57786");
+                block(g, 385, 69, 7, 18, "#839d6e");
+                block(g, 392, 64, 14, 7, "#78AAA7");
             }
             case "invaders" -> {
                 stars(g, 180);
-                for (int i = 0; i < 3; i++) alien(g, 89 + i * 113, 30, 5, "#F967AC");
+                for (int i = 0; i < 3; i++) alien(g, 89 + i * 113, 30, 5, "#9A8AB5");
                 sprite(
                         g,
                         new String[] {
@@ -175,7 +158,7 @@ public final class ArcadeArt extends Region {
                         126,
                         5,
                         "#BACBFF");
-                block(g, 234, 95, 4, 16, "#F4C65D");
+                block(g, 234, 95, 4, 16, "#C6AA65");
             }
             case "blackjack" -> {
                 g.save();
@@ -186,21 +169,21 @@ public final class ArcadeArt extends Region {
                 g.save();
                 g.translate(282, 86);
                 g.rotate(14);
-                card(g, -47, -70, "K", "♥", "#E43E5D");
+                card(g, -47, -70, "K", "♥", "#9d576d");
                 g.restore();
-                chip(g, 85, 149, "#EE5278");
+                chip(g, 85, 149, "#B47B99");
                 chip(g, 380, 149, "#72A9D0");
-                chip(g, 76, 139, "#EE5278");
+                chip(g, 76, 139, "#B47B99");
             }
             case "breakout" -> {
-                String[] colors = {"#F65C9E", "#23D3E7", "#F6B344"};
+                String[] colors = {"#B47B99", "#78AAA7", "#C6AA65"};
                 for (int row = 0; row < 3; row++)
                     for (int col = 0; col < 9; col++)
                         if (row < 2 || col < 3 || col > 6)
                             block(g, 24 + col * 48, 15 + row * 23, 45, 19, colors[row]);
-                block(g, 180, 154, 117, 12, "#AC76F5");
+                block(g, 180, 154, 117, 12, "#9A8AB5");
                 for (int i = 0; i < 4; i++) {
-                    g.setFill(Color.web("#AC76F5", .2 + i * .15));
+                    g.setFill(Color.web("#9A8AB5", .2 + i * .15));
                     g.fillRect(258 + i * 11, 129 - i * 11, 5, 5);
                 }
                 sprite(g, new String[] {"0110", "1111", "1111", "0110"}, 298, 83, 5, "#F2F2FF");
@@ -208,8 +191,8 @@ public final class ArcadeArt extends Region {
             case "bomberman" -> {
                 for (int x : new int[] {16, 400})
                     for (int y : new int[] {15, 100}) {
-                        block(g, x, y, 62, 62, "#5D3E84");
-                        block(g, x + 7, y + 7, 18, 8, "#8260A5");
+                        block(g, x, y, 62, 62, "#514667");
+                        block(g, x + 7, y + 7, 18, 8, "#736587");
                     }
                 sprite(
                         g,
@@ -240,26 +223,38 @@ public final class ArcadeArt extends Region {
                 g.setLineWidth(5);
                 g.strokePolyline(
                         new double[] {338, 338, 352, 358}, new double[] {95, 79, 71, 52}, 4);
-                block(g, 348, 50, 24, 4, "#F4C65D");
-                block(g, 358, 40, 4, 24, "#F4C65D");
+                block(g, 348, 50, 24, 4, "#C6AA65");
+                block(g, 358, 40, 4, 24, "#C6AA65");
             }
         }
-        g.setFill(
-                new LinearGradient(
-                        0,
-                        0,
-                        0,
-                        1,
-                        true,
-                        CycleMethod.NO_CYCLE,
-                        new Stop(0, Color.TRANSPARENT),
-                        new Stop(1, Color.web("#0A0D18", .23))));
-        g.fillRect(0, 0, 480, 180);
+        scanlines(g, 480, 180, .10);
+    }
+
+    private static void scanlines(GraphicsContext g, int width, int height, double opacity) {
+        g.setFill(Color.rgb(8, 8, 17, opacity));
+        for (int y = 2; y < height; y += 4) g.fillRect(0, y, width, 1);
+    }
+
+    private static void featured(GraphicsContext g) {
+        stars(g, 170);
+        for (int x = 0; x < 480; x += 8) {
+            int ridge = (int) (26 * Math.sin(x * .026) + 13 * Math.sin(x * .07));
+            int y = 148 + 4 * (ridge / 4);
+            g.setFill(Color.web("#282742"));
+            g.fillRect(x, y, 8, 180 - y);
+            g.setFill(Color.web("#43405e"));
+            g.fillRect(x, y, 8, 4);
+        }
+        for (int x = 170; x < 303; x += 18) block(g, x, 92, 5, 5, "#C6AA65");
+        pac(g, 56, 54, 107);
+        ghost(g, 313, 62, 6, "#B47B99");
+        ghost(g, 394, 45, 6, "#78AAA7");
+        scanlines(g, 480, 180, .13);
     }
 
     private static void stars(GraphicsContext g, int height) {
         for (int i = 0; i < 32; i++) {
-            g.setFill(Color.web(i % 3 == 0 ? "#F4C65D" : "#C9C7EA", .7));
+            g.setFill(Color.web(i % 3 == 0 ? "#C6AA65" : "#C9C7EA", .7));
             g.fillRect((i * 137 + 17) % 470, (i * 73 + 11) % height, i % 4 == 0 ? 3 : 2, 2);
         }
     }
@@ -277,7 +272,7 @@ public final class ArcadeArt extends Region {
 
     private static void sprite(
             GraphicsContext g, String[] rows, double x, double y, double s, String color) {
-        String[] palette = {"#00000000", color, "#FFD9B4", "#F264AC", "#252843", "#5F63D9"};
+        String[] palette = {"#00000000", color, "#FFD9B4", "#B47B99", "#252843", "#686c96"};
         for (int r = 0; r < rows.length; r++)
             for (int c = 0; c < rows[r].length(); c++) {
                 int v = Character.digit(rows[r].charAt(c), 10);
@@ -307,7 +302,7 @@ public final class ArcadeArt extends Region {
                 x,
                 y,
                 size / 12,
-                "#FFDA24");
+                "#C6AA65");
     }
 
     private static void ghost(GraphicsContext g, double x, double y, double s, String color) {
@@ -382,73 +377,45 @@ public final class ArcadeArt extends Region {
     }
 
     private void cabinet(GraphicsContext g) {
-        g.setFill(
-                new LinearGradient(
-                        0,
-                        0,
-                        0,
-                        1,
-                        true,
-                        CycleMethod.NO_CYCLE,
-                        new Stop(0, Color.web("#151129")),
-                        new Stop(.7, Color.web("#24103D")),
-                        new Stop(1, Color.web("#100E21"))));
-        g.fillRect(0, 0, 480, 500);
-        stars(g, 390);
-        g.setStroke(Color.web("#7E379D", .4));
-        g.setLineWidth(2);
-        for (int x = -400; x < 1000; x += 75) g.strokeLine(240 + (x - 240) * .18, 350, x, 500);
-        for (int y = 355; y < 500; y += (y - 330) / 3) g.strokeLine(0, y, 480, y);
-        for (int i = 0; i < 9; i++) {
-            g.setFill(Color.web("#140D25"));
-            g.fillRect(i * 62 - 15, 300 + (i % 3) * 17, 45, 100);
-        }
-        // Three-quarter cabinet silhouette, with stepped neon trim and a raised marquee.
-        poly(
-                g,
-                "#1A1430",
-                new double[] {130, 345, 379, 383, 342, 342, 130},
-                new double[] {70, 53, 80, 383, 454, 484, 452});
-        poly(
-                g,
-                "#30204F",
-                new double[] {130, 298, 328, 295, 329, 329, 112, 112, 145, 123},
-                new double[] {70, 77, 129, 155, 330, 457, 450, 332, 143, 126});
-        g.setStroke(Color.web("#B563F0"));
-        g.setLineWidth(7);
-        g.strokePolyline(
-                new double[] {130, 298, 328, 295, 329, 329},
-                new double[] {70, 77, 129, 155, 330, 457},
-                6);
-        g.strokePolyline(
-                new double[] {130, 123, 145, 112, 112}, new double[] {70, 126, 143, 332, 450}, 5);
-        poly(g, "#0F0F25", new double[] {143, 289, 303, 153}, new double[] {88, 94, 123, 120});
-        g.setFill(Color.web("#F4C65D"));
+        stars(g, 470);
+        g.setStroke(Color.web("#343752"));
+        g.setLineWidth(1);
+        for (int x = -400; x < 1000; x += 70) g.strokeLine(240 + (x - 240) * .22, 367, x, 500);
+        for (int y = 375; y < 500; y += (y - 341) / 4) g.strokeLine(0, y, 480, y);
+
+        // Layered pixel steps form the case, screen bezel and control deck.
+        poly(g, "#302940", new double[] {83, 151, 151, 152, 118, 118, 83},
+                new double[] {97, 43, 207, 445, 476, 327, 288});
+        poly(g, "#9A8AB5", new double[] {151, 357, 377, 377, 358, 351, 383, 383, 365, 365, 143, 143, 122, 122, 145, 151},
+                new double[] {42, 42, 58, 103, 124, 257, 288, 324, 340, 477, 477, 338, 321, 288, 255, 122});
+        poly(g, "#22243B", new double[] {155, 355, 371, 371, 352, 345, 377, 377, 359, 359, 149, 149, 128, 128, 151, 157},
+                new double[] {48, 48, 61, 100, 121, 259, 290, 320, 337, 471, 471, 335, 318, 291, 258, 122});
+        block(g, 157, 55, 202, 48, "#40364e");
+        g.setFill(Color.web("#C6AA65"));
         g.setFont(PIXEL_FONT);
-        g.fillText("ARCADE", 162, 117);
-        poly(g, "#0C182A", new double[] {157, 280, 294, 144}, new double[] {155, 162, 286, 277});
-        g.setStroke(Color.web("#4F3F9E"));
-        g.setLineWidth(5);
-        g.strokePolygon(new double[] {157, 280, 294, 144}, new double[] {155, 162, 286, 277}, 4);
-        alien(g, 181, 196, 7, "#5DDDD3");
-        poly(g, "#7040A4", new double[] {144, 294, 321, 119}, new double[] {288, 295, 330, 323});
-        g.setFill(Color.web("#15122E"));
-        g.fillOval(155, 312, 38, 11);
-        block(g, 170, 283, 6, 31, "#5DDDD3");
-        g.setFill(Color.web("#F661AE"));
-        g.fillOval(161, 269, 24, 25);
-        for (int i = 0; i < 3; i++) {
-            g.setFill(Color.web("#F4C65D"));
-            g.fillOval(222 + i * 29, 310 + (i % 2) * -6, 20, 9);
+        g.fillText("ARCADE", 201, 86);
+        block(g, 164, 119, 179, 143, "#414767");
+        g.setFill(Color.web("#10101d"));
+        g.fillRect(172, 128, 163, 126);
+        g.save();
+        g.translate(172, 128);
+        alien(g, 39, 25, 8, "#78AAA7");
+        scanlines(g, 163, 126, .32);
+        g.restore();
+
+        poly(g, "#4b4058", new double[] {150, 349, 375, 129}, new double[] {263, 263, 290, 290});
+        block(g, 130, 292, 245, 23, "#33344d");
+        block(g, 173, 251, 8, 28, "#9A8AB5");
+        block(g, 165, 239, 24, 17, "#B47B99");
+        for (int x = 239; x < 326; x += 29) block(g, x, 271, 19, 9, "#C6AA65");
+        block(g, 199, 360, 112, 76, "#141526");
+        block(g, 239, 374, 32, 11, "#6e6683");
+        for (int y = 122; y <= 218; y += 19) {
+            for (int step = 0; step < 6; step++) {
+                g.setFill(Color.web("#52435f"));
+                g.fillRect(92 + step * 7, y - step * 6, 7, 4);
+            }
         }
-        block(g, 174, 371, 80, 51, "#1C1630");
-        block(g, 206, 378, 23, 7, "#73459F");
-        pac(g, 370, 20, 46);
-        ghost(g, 50, 242, 4, "#8B56B4");
-        g.setStroke(Color.web("#CE5BEC", .6));
-        g.setLineWidth(5);
-        g.strokeLine(22, 120, 83, 145);
-        g.strokeLine(376, 188, 449, 167);
     }
 
     private static void poly(GraphicsContext g, String color, double[] x, double[] y) {

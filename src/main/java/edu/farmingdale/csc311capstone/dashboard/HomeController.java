@@ -7,18 +7,19 @@ import javafx.scene.layout.*;
 import java.util.*;
 
 public final class HomeController extends PageController {
-    @FXML private FlowPane heroRow, filters;
-    @FXML private StackPane featured, featuredArt, searchIcon;
+    @FXML private FlowPane filters;
+    @FXML private StackPane featuredArt, searchIcon;
     @FXML private TilePane quickStats, library;
     @FXML private TextField search;
     @FXML private ComboBox<String> sort;
-    @FXML private Label resultCount;
+    @FXML private Label resultCount, featuredDescription;
     @FXML private VBox noResults, recent;
     private String category = "All games";
 
     @FXML
     private void initialize() {
-        featuredArt.getChildren().add(new ArcadeArt("pacman"));
+        featuredDescription.setText(GameCatalog.byId("pacman").description());
+        featuredArt.getChildren().add(new ArcadeArt("featured"));
         searchIcon.getChildren().add(Icons.of("search"));
         quickStats
                 .getChildren()
@@ -46,8 +47,8 @@ public final class HomeController extends PageController {
         }
         search.textProperty().addListener((o, a, b) -> refresh());
         sort.valueProperty().addListener((o, a, b) -> refresh());
-        library.widthProperty().addListener((o, a, b) -> Ui.sizeTiles(library, 4, 205));
-        heroRow.widthProperty().addListener((o, a, b) -> resizeHero(b.doubleValue()));
+        library.widthProperty().addListener((o, a, b) -> Ui.sizeTiles(library, 4, 225));
+        quickStats.widthProperty().addListener((o, a, b) -> Ui.sizeStats(quickStats, 184));
         noResults
                 .getChildren()
                 .add(Ui.empty("search", "No games found", "Try another title or category."));
@@ -65,21 +66,6 @@ public final class HomeController extends PageController {
                                 }));
     }
 
-    private void resizeHero(double width) {
-        boolean wide = width >= 1020;
-        double featureWidth = wide ? Math.floor((width - 24) * .63) : Math.floor(width);
-        featured.setPrefWidth(featureWidth);
-        featured.setMaxWidth(featureWidth);
-        featuredArt.setPrefWidth(featureWidth * .48);
-        featuredArt.setVisible(featureWidth > 520);
-        featuredArt.setManaged(featureWidth > 520);
-        quickStats.setPrefWidth(wide ? Math.floor(width - featureWidth - 24) : Math.floor(width));
-        quickStats.setPrefColumns(wide ? 2 : 4);
-        int columns = wide ? 2 : (width < 650 ? 2 : 4);
-        quickStats.setPrefTileWidth(
-                Math.floor((quickStats.getPrefWidth() - (columns - 1) * 12) / columns));
-    }
-
     @Override
     protected void onShown() {
         if (recent.getChildren().isEmpty())
@@ -89,9 +75,8 @@ public final class HomeController extends PageController {
                                     null,
                                     Ui.empty(
                                             "clock",
-                                            "Your next session starts here",
-                                            "Sign in when accounts are available to see scores,"
-                                                + " records, and replay history.")));
+                                            "No recent sessions",
+                                            "Session history is currently unavailable.")));
         refresh();
     }
 
@@ -103,8 +88,8 @@ public final class HomeController extends PageController {
         library.setVisible(!games.isEmpty());
         noResults.setVisible(games.isEmpty());
         noResults.setManaged(games.isEmpty());
-        resultCount.setText(games.size() + " of 8 games");
-        Ui.sizeTiles(library, 4, 205);
+        resultCount.setText(games.size() + " / " + GameCatalog.GAMES.size() + " GAMES");
+        Ui.sizeTiles(library, 4, 225);
     }
 
     @FXML
