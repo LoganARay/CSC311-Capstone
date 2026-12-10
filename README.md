@@ -59,6 +59,8 @@ Database-dependent features require the appropriate database configuration. Do n
 - [Retro arcade redesign](docs/RETRO_ARCADE_REDESIGN.md)
 - [Pong finalization](docs/PONG_FINALIZATION.md)
 - [Pac-Man finalization](docs/PACMAN_FINALIZATION.md)
+- [Space Invaders](docs/SPACE_INVADERS.md)
+- [Mole Miner](docs/MOLE_MINER.md)
 - [Asset credits](CREDITS.md)
 
 ## Development
