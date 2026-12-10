@@ -4,6 +4,7 @@ import argparse
 import os
 import platform
 import re
+import shutil
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -55,12 +56,19 @@ def main():
     destination = target / "installers"
     destination.mkdir(exist_ok=True)
     jdk = Path(os.environ["JAVA_HOME"])
-    module_path = os.pathsep.join(str(path) for path in [jdk / "jmods", *application, *dependencies])
+    module_path = os.pathsep.join(str(path) for path in [jdk / "jmods", *dependencies])
     with TemporaryDirectory(dir=destination) as temp:
         runtime = Path(temp) / "runtime"
+        inputs = Path(temp) / "input"
+        (inputs / "mods").mkdir(parents=True)
+        app_modules = Path(temp) / "modules"
+        app_modules.mkdir()
+        shutil.copy2(application[0], app_modules)
         subprocess.run([
             jdk / "bin" / ("jlink" + suffix), "--module-path", module_path,
-            "--add-modules", f"{MODULE},jdk.crypto.ec", "--output", runtime,
+            "--add-modules", "javafx.controls,javafx.fxml,javafx.media,com.fasterxml.jackson.databind,"
+            "java.net.http,java.desktop,java.prefs,java.management,jdk.httpserver,jdk.crypto.ec",
+            "--output", runtime,
             "--strip-debug", "--no-header-files", "--no-man-pages", "--compress", "zip-6",
         ], cwd=ROOT, check=True)
         subprocess.run([
@@ -68,6 +76,8 @@ def main():
             "--app-version", args.version, "--vendor", "CSC311 Arcade Capstone",
             "--description", "Arcade Frenzy desktop collection",
             "--icon", ROOT / "packaging" / icon, "--runtime-image", runtime,
+            # Keep assets in the application JAR so JavaFX Media gets jar: rather than jrt: URLs.
+            "--input", inputs, "--module-path", app_modules,
             "--module", f"{MODULE}/{MODULE}.HelloApplication",
             "--java-options", "--enable-native-access=javafx.graphics,javafx.media",
             *options,

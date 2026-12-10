@@ -55,6 +55,10 @@ jobs:
           $tools = Join-Path $env:RUNNER_TEMP 'arcade-wix'
           dotnet tool install wix --version 5.0.2 --tool-path $tools
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($extension in @('WixToolset.Util.wixext/5.0.2', 'WixToolset.UI.wixext/5.0.2')) {
+            & (Join-Path $tools 'wix.exe') extension add --global $extension
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
           $tools | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Test and assemble application modules
         env:
