@@ -75,12 +75,14 @@ public class SpaceInvadersController {
     private static final Color OPTION_UNAVAILABLE = Color.GRAY;
 
     /** Menu options, top to bottom. */
-    private static final String[] MENU_OPTIONS = {"START GAME", "SCOREBOARD", "SANDBOX", "BACK TO MAIN MENU"};
+    private static final String[] MENU_OPTIONS = {"START GAME", "SCOREBOARD", "SANDBOX", "DEMO LEVEL", "BACK TO MAIN MENU"};
     private static final int START_GAME = 0;
     private static final int SCOREBOARD = 1;
     /** Developer-only level designer for Extermination. To be hidden or removed before release. */
     private static final int SANDBOX = 2;
-    private static final int BACK_TO_MAIN_MENU = 3;
+    /** Developer option shown with SANDBOX: a short Extermination run (first wave, the asteroid, then the boss). */
+    private static final int DEMO_LEVEL = 3;
+    private static final int BACK_TO_MAIN_MENU = 4;
     /**
      * Whether SANDBOX shows on the menu when the game opens. It's hidden for release. To show it for a
      * demo, press F12 on the menu (shows or hides it until the game is closed), or set this to true.
@@ -434,6 +436,8 @@ public class SpaceInvadersController {
     private int selectedOption = START_GAME;
     /** Whether SANDBOX is on the menu right now. Starts as SANDBOX_ON_MENU, F12 on the menu flips it. */
     private boolean sandboxOnMenu = SANDBOX_ON_MENU;
+    /** Whether the run being played is the DEMO LEVEL instead of the full stages. */
+    private boolean demoRun;
     private int selectedMode = PLANET_DEFENSE;
     private final Set<KeyCode> heldKeys = new HashSet<>();
     private long lastFrame;
@@ -2534,7 +2538,7 @@ public class SpaceInvadersController {
 
     /** Whether a menu option is showing. Everything shows except SANDBOX while it's hidden. */
     private boolean menuOptionShown(int option) {
-        return option != SANDBOX || sandboxOnMenu;
+        return (option != SANDBOX && option != DEMO_LEVEL) || sandboxOnMenu;
     }
 
     /** Moves the yellow arrow one showing option up (-1) or down (+1), wrapping around and skipping hidden ones. */
@@ -2544,7 +2548,7 @@ public class SpaceInvadersController {
         } while (!menuOptionShown(selectedOption));
     }
 
-    /** Up/Down move the yellow arrow, Space picks the option it points at, F12 shows or hides SANDBOX. */
+    /** Up/Down move the yellow arrow, Space picks the option it points at, F12 shows or hides SANDBOX and DEMO LEVEL. */
     private void onMenuKey(KeyCode code) {
         switch (code) {
             case UP -> moveMenuArrow(-1);
@@ -2560,6 +2564,7 @@ public class SpaceInvadersController {
                 switch (selectedOption) {
                     case START_GAME -> showModeSelect();
                     case SANDBOX -> openSandbox();
+                    case DEMO_LEVEL -> startDemoLevel();
                     case SCOREBOARD -> showScoreboard(-1);
                     case BACK_TO_MAIN_MENU -> onMainMenu();
                     default -> { }
@@ -2586,6 +2591,7 @@ public class SpaceInvadersController {
                         modeFizzleLeft = FIZZLE_TIME; // fizzles out, then the intro fizzles in
                     }
                     case EXTERMINATION -> {
+                        demoRun = false;
                         fizzleToDefense = false;
                         modeFizzleLeft = FIZZLE_TIME; // fizzles out, then starts the run
                     }
@@ -2595,6 +2601,15 @@ public class SpaceInvadersController {
             }
             default -> { }
         }
+    }
+
+    /** DEMO LEVEL on the menu: fizzles straight into the short demo run of Extermination. */
+    private void startDemoLevel() {
+        demoRun = true;
+        screen = Screen.MODE_SELECT;
+        selectedMode = EXTERMINATION;
+        fizzleToDefense = false;
+        modeFizzleLeft = FIZZLE_TIME;
     }
 
     private void showModeSelect() {
@@ -2682,7 +2697,7 @@ public class SpaceInvadersController {
 
     /** Starts a run of Extermination: the run's levels one after another, keeping lives, bombs, power and score. */
     private void startRun() {
-        runLevels = Extermination.runLevels();
+        runLevels = demoRun ? List.of(Extermination.demoLevel(Stages.STAGES[0])) : Extermination.runLevels();
         if (runLevels.isEmpty()) {
             return; // no levels in STAGES yet
         }
@@ -2691,6 +2706,7 @@ public class SpaceInvadersController {
             inRun = true;
         }
         sandbox = new Extermination();
+        sandbox.setDemo(demoRun);
         sandbox.resetRun();
         runStage = 0;
         runStartNanos = System.nanoTime();
@@ -2884,6 +2900,11 @@ public class SpaceInvadersController {
         }
         switch (code) {
             case X -> bombQueued = !runPaused;
+            case P -> {
+                if (demoRun) {
+                    sandbox.setPower(GameSettings.MAX_POWER); // DEMO LEVEL only: P gives full power right away
+                }
+            }
             case ENTER -> runPaused = !runPaused && runPhase == RunPhase.PLAYING;
             case ESCAPE -> showMenu();
             default -> { }
@@ -3246,7 +3267,7 @@ public class SpaceInvadersController {
             }
             double y = 320 + row * 50;
             row++;
-            g.setFill(i == SANDBOX ? OPTION_DEVELOPER : OPTION);
+            g.setFill(i == SANDBOX || i == DEMO_LEVEL ? OPTION_DEVELOPER : OPTION);
             PixelFont.drawPixelText(g, MENU_OPTIONS[i], optionX, y, scale);
             if (i == selectedOption) {
                 PixelFont.drawMenuArrow(g, optionX - 30, y, scale);

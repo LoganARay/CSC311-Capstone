@@ -179,6 +179,8 @@ public final class GameSettings {
 
     // The run
     public static final int RUN_LEVELS = 1;                    // how many STAGES a run plays in a row (empty stages are skipped)
+    public static final boolean DEMO_LEVEL = false;            // true: every run is the short demo (it's also on the menu after F12)
+    public static final int[] DEMO_WAVES = {1, 5, 6, 7, 8};    // Stage 1 waves the demo plays: the first wave, the tanks (once each, the asteroid comes in), then the boss
     public static final double STAGE_CLEAR_TIME = 3;           // s the "STAGE CLEAR" banner shows before the next level
     public static final int SCOREBOARD_SIZE = 10;              // names kept on the scoreboard
 

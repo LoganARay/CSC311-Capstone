@@ -92,6 +92,10 @@ public final class BossAsteroid {
             }
             rounds += tankRounds[k];
         }
+        if (rounds == 0 && level.isDemo() && bossWave > 0) {
+            firstTankWave = 0; // the demo has no tanks: the asteroid creeps in during the first wave and passes when it's cleared
+            rounds = 1;
+        }
         if (bossWave == count || bossWave == 0 || rounds == 0) {
             return null;
         }
