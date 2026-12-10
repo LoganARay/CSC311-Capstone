@@ -1,5 +1,6 @@
 package edu.farmingdale.csc311capstone.Tetris;
 
+import edu.farmingdale.csc311capstone.MediaFiles;
 import edu.farmingdale.csc311capstone.SceneSwitcher;
 import edu.farmingdale.csc311capstone.ArcadeRecords;
 import edu.farmingdale.csc311capstone.ArcadeRun;
@@ -178,7 +179,7 @@ public class TetrisController {
         playSound("edu/farmingdale/csc311capstone/TetrisBackgroundMusic/mainMenuTheme.mp3");
         URL maintheme = getClass().getResource("/edu/farmingdale/csc311capstone/TetrisBackgroundMusic/inGameTheme.mp3");
         if (maintheme != null) {
-            Media media = new Media(maintheme.toExternalForm());
+            Media media = MediaFiles.open(maintheme);
             mainMenuTheme = new MediaPlayer(media);
             mainMenuTheme.setCycleCount(MediaPlayer.INDEFINITE);
             mainMenuTheme.play();
@@ -716,7 +717,7 @@ public class TetrisController {
     public void playMainTheme(String url){
         URL maintheme = getClass().getResource(url);
         if (maintheme != null) {
-            Media media = new Media(maintheme.toExternalForm());
+            Media media = MediaFiles.open(maintheme);
             mainMenuTheme = new MediaPlayer(media);
             mainMenuTheme.setCycleCount(MediaPlayer.INDEFINITE);
             mainMenuTheme.play();

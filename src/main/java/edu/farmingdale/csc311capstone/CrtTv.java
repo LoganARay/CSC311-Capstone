@@ -141,7 +141,7 @@ public final class CrtTv {
         URL sound = CrtTv.class.getResource(STATIC_SOUND);
         if (sound != null) {
             try {
-                staticSound = new Media(sound.toExternalForm());
+                staticSound = MediaFiles.open(sound);
             } catch (RuntimeException e) {
                 System.err.println("TV static sound is off: " + e.getMessage());
             }

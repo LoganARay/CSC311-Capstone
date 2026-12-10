@@ -1,5 +1,6 @@
 package edu.farmingdale.csc311capstone.SpaceInvaders.audio;
 
+import edu.farmingdale.csc311capstone.MediaFiles;
 import edu.farmingdale.csc311capstone.SpaceInvaders.SpaceInvadersMechanics;
 import edu.farmingdale.csc311capstone.SpaceInvaders.extermination.Extermination;
 
@@ -234,7 +235,7 @@ public final class GameAudio {
                     musicFailed.add(MYSTERY_SHIP_SOUND);
                     return;
                 }
-                mysteryPlayer = new javafx.scene.media.MediaPlayer(new javafx.scene.media.Media(file.toExternalForm()));
+                mysteryPlayer = new javafx.scene.media.MediaPlayer(MediaFiles.open(file));
                 mysteryPlayer.setCycleCount(javafx.scene.media.MediaPlayer.INDEFINITE);
                 mysteryPlayer.setOnError(() -> musicFailed.add(MYSTERY_SHIP_SOUND));
             } catch (RuntimeException e) {
@@ -299,7 +300,7 @@ public final class GameAudio {
                     return;
                 }
                 javafx.scene.media.MediaPlayer player = new javafx.scene.media.MediaPlayer(
-                        new javafx.scene.media.Media(file.toExternalForm()));
+                        MediaFiles.open(file));
                 player.setOnEndOfMedia(() -> {
                     player.stop(); // back to the start for the next bomb
                     sound.on = false;
@@ -429,7 +430,7 @@ public final class GameAudio {
                     musicFailed.add(RUMBLE_SOUND);
                     return;
                 }
-                rumblePlayer = new javafx.scene.media.MediaPlayer(new javafx.scene.media.Media(sound.toExternalForm()));
+                rumblePlayer = new javafx.scene.media.MediaPlayer(MediaFiles.open(sound));
                 rumblePlayer.setCycleCount(javafx.scene.media.MediaPlayer.INDEFINITE);
             } catch (RuntimeException e) {
                 musicFailed.add(RUMBLE_SOUND); // no sound on this computer; the game goes on without it
@@ -470,7 +471,7 @@ public final class GameAudio {
                     musicFailed.add(wanted);
                     return;
                 }
-                javafx.scene.media.MediaPlayer player = new javafx.scene.media.MediaPlayer(new javafx.scene.media.Media(song.toExternalForm()));
+                javafx.scene.media.MediaPlayer player = new javafx.scene.media.MediaPlayer(MediaFiles.open(song));
                 if (wanted.equals(BOSS_MUSIC)) {
                     player.setVolume(0); // fades in (below)
                     player.setStopTime(javafx.util.Duration.seconds(BOSS_MUSIC_LOOP_END));

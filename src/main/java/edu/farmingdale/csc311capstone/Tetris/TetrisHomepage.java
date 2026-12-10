@@ -1,5 +1,6 @@
 package edu.farmingdale.csc311capstone.Tetris;
 
+import edu.farmingdale.csc311capstone.MediaFiles;
 import edu.farmingdale.csc311capstone.SceneSwitcher;
 import edu.farmingdale.csc311capstone.Database.HighScores.ArcadeMode;
 import javafx.event.ActionEvent;
@@ -38,7 +39,7 @@ public class TetrisHomepage {
         six.setVisible(false);
         URL resource = getClass().getResource("/edu/farmingdale/csc311capstone/TetrisBackgroundMusic/mainMenuTheme.mp3");
         if (resource != null) {
-            Media media = new Media(resource.toExternalForm());
+            Media media = MediaFiles.open(resource);
             mainMenuTheme = new MediaPlayer(media);
             mainMenuTheme.setCycleCount(MediaPlayer.INDEFINITE);
             mainMenuTheme.play();

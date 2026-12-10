@@ -292,7 +292,7 @@ public final class TvBootIntro {
             return null;
         }
         try {
-            return new Media(url.toExternalForm());
+            return MediaFiles.open(url);
         } catch (RuntimeException e) {
             System.err.println("Can't play " + path + ": " + e.getMessage());
             return null;

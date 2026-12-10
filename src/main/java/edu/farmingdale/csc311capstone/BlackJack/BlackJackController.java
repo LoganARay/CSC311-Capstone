@@ -1,5 +1,6 @@
 package edu.farmingdale.csc311capstone.BlackJack;
 
+import edu.farmingdale.csc311capstone.MediaFiles;
 import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Card;
 import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Mode;
 import edu.farmingdale.csc311capstone.BlackJack.BlackJackMechanics.Outcome;
@@ -32,7 +33,6 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.StackPane;
 import javafx.scene.media.AudioClip;
-import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.ImagePattern;
@@ -2306,7 +2306,7 @@ public class BlackJackController {
             return null;
         }
         try {
-            return new MediaPlayer(new Media(url.toExternalForm()));
+            return new MediaPlayer(MediaFiles.open(url));
         } catch (RuntimeException e) {
             System.err.println("Couldn't play " + name + ": " + e.getMessage());
             return null;

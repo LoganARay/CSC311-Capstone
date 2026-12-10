@@ -1,7 +1,7 @@
 package edu.farmingdale.csc311capstone.MoleMiner;
 
+import edu.farmingdale.csc311capstone.MediaFiles;
 import javafx.scene.media.AudioClip;
-import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
 
 /**
@@ -63,7 +63,7 @@ public class MoleMinerAudio {
         try {
             java.net.URL url = MoleMinerAudio.class.getResource(FOLDER + "walk_music.wav");
             if (url != null) {
-                walkMusic = new MediaPlayer(new Media(url.toExternalForm()));
+                walkMusic = new MediaPlayer(MediaFiles.open(url));
                 walkMusic.setCycleCount(MediaPlayer.INDEFINITE);
                 walkMusic.setVolume(WALK_MUSIC_VOLUME);
             }

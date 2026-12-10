@@ -1,5 +1,6 @@
 package edu.farmingdale.csc311capstone.Snake;
 
+import edu.farmingdale.csc311capstone.MediaFiles;
 import edu.farmingdale.csc311capstone.Snake.SnakeMechanics.Event;
 import javafx.scene.media.AudioClip;
 import javafx.scene.media.Media;
@@ -55,15 +56,15 @@ final class SnakeSounds {
             rewind = new AudioClip(url("rewind.mp3"));
             notEnough = new AudioClip(url("not-enough.mp3"));
             creepyLaugh = new AudioClip(url("creepy-laugh.mp3"));
-            marketMusic = new Media(url("market-music.mp3"));
+            marketMusic = MediaFiles.open(resource("market-music.mp3"));
             if (SnakeSounds.class.getResource(FOLDER + "door-creak.mp3") != null) {
                 doorCreak = new AudioClip(url("door-creak.mp3"));
             }
-            crash = new Media(url("crash.mp3"));
-            funeralMarch = new Media(url("funeral-march.mp3"));
-            gameOverVoice = new Media(url("game-over-voice.mp3"));
-            win = new Media(url("win.mp3"));
-            staticNoise = new Media(url("static.mp3"));
+            crash = MediaFiles.open(resource("crash.mp3"));
+            funeralMarch = MediaFiles.open(resource("funeral-march.mp3"));
+            gameOverVoice = MediaFiles.open(resource("game-over-voice.mp3"));
+            win = MediaFiles.open(resource("win.mp3"));
+            staticNoise = MediaFiles.open(resource("static.mp3"));
             enabled = true;
         } catch (RuntimeException e) {
             System.err.println("Snake sounds are off: " + e.getMessage());
@@ -275,10 +276,14 @@ final class SnakeSounds {
     }
 
     private static String url(String fileName) {
+        return resource(fileName).toExternalForm();
+    }
+
+    private static URL resource(String fileName) {
         URL url = SnakeSounds.class.getResource(FOLDER + fileName);
         if (url == null) {
             throw new IllegalStateException("missing " + FOLDER + fileName);
         }
-        return url.toExternalForm();
+        return url;
     }
 }

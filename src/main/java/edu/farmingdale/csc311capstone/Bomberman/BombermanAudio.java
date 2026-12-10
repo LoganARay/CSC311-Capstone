@@ -1,8 +1,8 @@
 package edu.farmingdale.csc311capstone.Bomberman;
 
+import edu.farmingdale.csc311capstone.MediaFiles;
 import edu.farmingdale.csc311capstone.ArcadeAudio;
 import javafx.scene.media.AudioClip;
-import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
 import java.util.EnumMap;
 
@@ -29,7 +29,7 @@ final class BombermanAudio implements AutoCloseable {
             if(music==null && wanted && musicEnabled) {
                 var url=getClass().getResource("/edu/farmingdale/csc311capstone/BombermanArt/menu-loop.wav");
                 if(url==null) return;
-                music=new MediaPlayer(new Media(url.toExternalForm())); music.setCycleCount(MediaPlayer.INDEFINITE);
+                music=new MediaPlayer(MediaFiles.open(url)); music.setCycleCount(MediaPlayer.INDEFINITE);
             }
             if(music!=null) { music.setVolume(musicVolume); if(wanted && musicEnabled) music.play(); else music.pause(); }
         } catch(RuntimeException | LinkageError ignored) { }
