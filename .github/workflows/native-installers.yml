@@ -1,0 +1,105 @@
+name: Native desktop installers
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-installers-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ matrix.artifact }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            java-arch: aarch64
+            artifact: CSC311-Arcade-macOS-arm64.dmg
+          - runner: macos-15-intel
+            java-arch: x64
+            artifact: CSC311-Arcade-macOS-x64.dmg
+          - runner: windows-2025
+            java-arch: x64
+            artifact: CSC311-Arcade-Windows-x64.exe
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          architecture: ${{ matrix.java-arch }}
+          cache: maven
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install WiX
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tools = Join-Path $env:RUNNER_TEMP 'arcade-wix'
+          dotnet tool install wix --version 5.0.2 --tool-path $tools
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $tools | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Test and assemble application modules
+        env:
+          ARCADE_API_URL: http://127.0.0.1:1
+        run: mvn -B "-Dcsc311.records.directory=${RUNNER_TEMP}/arcade-records" -DincludeScope=runtime clean verify org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy-dependencies
+      - name: Build and verify installer
+        env:
+          ARTIFACT: ${{ matrix.artifact }}
+        run: |
+          version=1.0.0
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          fi
+          python packaging/build_installer.py --version "$version"
+          test -s "target/installers/$ARTIFACT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: target/installers/${{ matrix.artifact }}
+          if-no-files-found: error
+
+  release:
+    name: Publish tagged installers
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Publish to the release for this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=(
+            installers/CSC311-Arcade-macOS-arm64.dmg
+            installers/CSC311-Arcade-macOS-x64.dmg
+            installers/CSC311-Arcade-Windows-x64.exe
+          )
+          for file in "${files[@]}"; do test -s "$file"; done
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          fi

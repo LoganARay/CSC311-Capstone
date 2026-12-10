@@ -25,6 +25,26 @@ Arcade Frenzy is a JavaFX desktop arcade application developed for CSC311 Advanc
 - JUnit 5 for automated testing
 - Git and GitHub for version control and collaboration
 
+## Download and Install
+
+Download the installer for your system from the latest available [GitHub release](https://github.com/LoganARay/CSC311-Capstone/releases). Pre-release builds can also be downloaded from a successful [Native desktop installers run](https://github.com/LoganARay/CSC311-Capstone/actions/workflows/native-installers.yml). Sign in to GitHub for Actions downloads, then extract the downloaded artifact zip to get the installer.
+
+| System | Installer | Installation |
+| --- | --- | --- |
+| macOS on Apple Silicon (M-series) | `CSC311-Arcade-macOS-arm64.dmg` | Open the disk image and drag **Arcade Frenzy** to **Applications**. Open it from Finder. |
+| macOS on Intel | `CSC311-Arcade-macOS-x64.dmg` | Open the disk image and drag **Arcade Frenzy** to **Applications**. Open it from Finder. |
+| Windows x64 | `CSC311-Arcade-Windows-x64.exe` | Double-click the installer, then open **Arcade Frenzy** from Start or the desktop shortcut. Uninstall from **Settings → Apps → Installed apps**. |
+
+On a Mac, **Apple menu → About This Mac** identifies the chip or Intel processor. On Windows, check **Settings → System → About → System type** for an x64-based processor. The installers contain Java and JavaFX. Java, Maven, and an IDE are only needed when developing from source.
+
+These builds are unsigned and the macOS installers are not notarized. Gatekeeper or SmartScreen may show a warning. Verify that the file came from the team’s GitHub repository. On macOS, if your device permits it, try opening the app once, then use **System Settings → Privacy & Security → Open Anyway**. On Windows, if allowed and you trust the file, use **More info → Run anyway** when SmartScreen offers that choice. Leave your system security settings enabled.
+
+Guest play and local saves work offline. Registration, sign-in, and online leaderboards require internet access to the hosted arcade API. If the service is unreachable, continue as a guest and retry online features when service returns.
+
+Local records live in `~/.csc311-arcade` on macOS and `%USERPROFILE%\.csc311-arcade` on Windows. Snake uses `.csc311-capstone` and Space Invaders uses `.spaceinvaders-capstone` in the same home directory. Installer updates and uninstallation leave these directories alone. Back them up before moving to another computer.
+
+If the app fails to start, check the installer architecture, extract the Actions artifact zip if applicable, and launch the installed copy from Applications or Start. If gameplay starts but account features fail, check your internet connection and try guest play.
+
 ## Getting Started
 
 You need JDK 25, Maven, and an internet connection.
