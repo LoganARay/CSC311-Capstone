@@ -64,6 +64,8 @@ Run the frontend tests with `mvn clean test` and the backend verification with `
 - [Retro arcade redesign](docs/RETRO_ARCADE_REDESIGN.md)
 - [Pong finalization](docs/PONG_FINALIZATION.md)
 - [Pac-Man finalization](docs/PACMAN_FINALIZATION.md)
+- [Space Invaders](docs/SPACE_INVADERS.md)
+- [Mole Miner](docs/MOLE_MINER.md)
 - [Asset credits](CREDITS.md)
 
 ## Development

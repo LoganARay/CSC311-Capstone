@@ -2903,9 +2903,9 @@ public class SpaceInvadersController {
         }
         switch (code) {
             case X -> bombQueued = !runPaused;
-            case P -> {
+            case P, M -> {
                 if (demoRun) {
-                    sandbox.setPower(GameSettings.MAX_POWER); // DEMO LEVEL only: P gives full power right away
+                    sandbox.setPower(GameSettings.MAX_POWER); // DEMO LEVEL only: P or M gives full power right away
                 }
             }
             case ENTER -> runPaused = !runPaused && runPhase == RunPhase.PLAYING;
