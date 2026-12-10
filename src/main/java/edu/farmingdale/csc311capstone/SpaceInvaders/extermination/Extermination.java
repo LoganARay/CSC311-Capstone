@@ -551,6 +551,9 @@ public final class Extermination {
 
     /** The levels a run plays, in order: the first RUN_LEVELS STAGES, skipping empty ones. */
     public static List<String> runLevels() {
+        if (DEMO_LEVEL) {
+            return List.of(demoLevel(STAGES[0]));
+        }
         List<String> levels = new ArrayList<>();
         for (int i = 0; i < Math.min(RUN_LEVELS, STAGES.length); i++) {
             if (!STAGES[i].isBlank()) {
@@ -558,6 +561,48 @@ public final class Extermination {
             }
         }
         return levels;
+    }
+
+    /**
+     * A short version of a stage for showing the game: only its waves listed in DEMO_WAVES, renumbered 1, 2, 3...
+     * When the kept waves end with the boss, the asteroid still flies past before it, like in the full stage.
+     * Tanks come only once in the demo (they don't come back after they're killed).
+     */
+    public static String demoLevel(String stage) {
+        StringBuilder demo = new StringBuilder();
+        int wave = 0;
+        boolean keep = false;
+        for (String line : stage.split("\n")) {
+            String[] words = line.trim().split("\\s+");
+            if (words[0].equalsIgnoreCase("WAVE") && words.length > 1) {
+                int number = Integer.parseInt(words[1]);
+                keep = java.util.Arrays.stream(DEMO_WAVES).anyMatch(w -> w == number);
+                if (keep) {
+                    wave++;
+                    line = line.replaceFirst("WAVE\\s+\\d+", "WAVE " + wave);
+                }
+            }
+            java.util.regex.Matcher health = java.util.regex.Pattern.compile("\\shp=(\\d+)").matcher(line);
+            if (keep && health.find() && Integer.parseInt(health.group(1)) >= TANK_HEALTH) {
+                line = line.replaceFirst("\\srepeats=\\d+", " repeats=0");
+            }
+            if (keep) {
+                demo.append(line).append('\n');
+            }
+        }
+        return demo.toString();
+    }
+
+    /** Whether this is the DEMO LEVEL run (see demoLevel). If its waves have no tanks, the asteroid comes in during the first wave. */
+    private boolean demo;
+
+    /** Marks this as the DEMO LEVEL run or not. */
+    public void setDemo(boolean demo) {
+        this.demo = demo;
+    }
+
+    public boolean isDemo() {
+        return demo;
     }
 
     /** True once the last life is lost. (In the sandbox the game just keeps going.) */
