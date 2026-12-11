@@ -1,12 +1,25 @@
 package edu.farmingdale.csc311capstone.Database;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import edu.farmingdale.csc311capstone.ArcadeRecords;
 import edu.farmingdale.csc311capstone.ArcadeRun;
 import edu.farmingdale.csc311capstone.DeveloperAccess;
 import edu.farmingdale.csc311capstone.GameResult;
+import edu.farmingdale.csc311capstone.HelloApplication;
+import edu.farmingdale.csc311capstone.Tetris.TetrisController;
+import edu.farmingdale.csc311capstone.dashboard.DashboardData.Ranking;
 import javafx.application.Platform;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.TableView;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -25,6 +38,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -129,6 +143,171 @@ class ArcadeApiTest {
             if (process != null && process.isAlive()) process.destroyForcibly();
             server.stop(0);
             serverThreads.shutdownNow();
+        }
+    }
+
+    @Test
+    void fortyLineBlitzWinAppearsWhenOpeningLeaderboardDuringUpload() throws Exception {
+        var mapper = new ObjectMapper();
+        var posted = new AtomicReference<JsonNode>();
+        var submissions = new AtomicInteger();
+        var staleReads = new CountDownLatch(1);
+        var releaseUpload = new CountDownLatch(1);
+        var best = new AtomicInteger();
+        var threads = Executors.newVirtualThreadPerTaskExecutor();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        try {
+            server.setExecutor(threads);
+            server.createContext("/api/auth/login", exchange -> {
+                try (exchange) {
+                    respond(exchange, 200, """
+                            {"token":"%s","expiresAt":"2099-01-01T00:00:00Z",
+                             "account":{"id":7,"username":"Alice","developer":false}}
+                            """.formatted(TOKEN));
+                }
+            });
+            server.createContext("/api/high-scores/TETRIS_BLITZ", exchange -> {
+                try (exchange) {
+                    respond(exchange, 200, """
+                            {"best":%d}
+                            """.formatted(best.get()));
+                }
+            });
+            server.createContext("/api/results", exchange -> {
+                try (exchange) {
+                    submissions.incrementAndGet();
+                    posted.set(mapper.readTree(exchange.getRequestBody().readAllBytes()));
+                    if (!releaseUpload.await(8, TimeUnit.SECONDS)) {
+                        respond(exchange, 504, "{}");
+                        return;
+                    }
+                    best.set(posted.get().path("finalScore").asInt());
+                    respond(exchange, 200, """
+                            {"best":%d}
+                            """.formatted(best.get()));
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            server.createContext("/api/leaderboards", exchange -> {
+                try (exchange) {
+                    int score = best.get();
+                    String rows = "[]";
+                    if ("mode=TETRIS_BLITZ".equals(exchange.getRequestURI().getQuery())) {
+                        if (score == 0) staleReads.countDown();
+                        else rows = """
+                                [{"rank":1,"username":"Alice","gameId":"tetris","mode":"Blitz",
+                                  "score":%d,"achievedOn":null,"playerId":"7"}]
+                                """.formatted(score);
+                    }
+                    respond(exchange, 200, """
+                            {"leaders":%s,"personal":{"rank":0,"score":0}}
+                            """.formatted(rows));
+                }
+            });
+            server.createContext("/audit/release", exchange -> {
+                try (exchange) {
+                    staleReads.await(700, TimeUnit.MILLISECONDS);
+                    releaseUpload.countDown();
+                    exchange.sendResponseHeaders(204, -1);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            server.start();
+
+            Path output = directory.resolve("blitz-probe.log");
+            var java = Path.of(System.getProperty("java.home"), "bin", "java");
+            var classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+            var builder = new ProcessBuilder(java.toString(), "-Dcsc311.records.directory=" + directory.resolve("records"),
+                    "-cp", classpath, BlitzProbe.class.getName()).redirectErrorStream(true).redirectOutput(output.toFile());
+            builder.environment().put("ARCADE_API_URL", "http://127.0.0.1:" + server.getAddress().getPort());
+            Process process = builder.start();
+            try {
+                assertTrue(process.waitFor(20, TimeUnit.SECONDS), "Blitz probe timed out");
+                assertEquals(0, process.exitValue(), Files.readString(output));
+            } finally {
+                if (process.isAlive()) process.destroyForcibly();
+            }
+            assertEquals(1, submissions.get());
+            JsonNode run = posted.get();
+            assertNotNull(run);
+            assertEquals("TETRIS_BLITZ", run.path("mode").asText());
+            assertEquals("VICTORY", run.path("outcome").asText());
+            assertEquals(40, run.path("metrics").path("TETRIS_LINES").asInt());
+            long millis = run.path("durationMs").asLong();
+            assertTrue(millis >= 97_250 && millis < 105_000);
+            assertEquals(millis / 1000, run.path("finalScore").asLong());
+        } finally {
+            releaseUpload.countDown();
+            server.stop(0);
+            threads.shutdownNow();
+        }
+    }
+
+    public static final class BlitzProbe {
+        public static void main(String[] args) {
+            try {
+                assertTrue(ArcadeApi.authenticate("Alice", "test-password", false).join());
+                var player = ArcadeApi.playerFor("Alice");
+                ArcadeRecords.usePlayer(player);
+                var rankings = new CompletableFuture<TableView<?>>();
+                Platform.startup(() -> {
+                    try {
+                        var stage = new Stage();
+                        var controller = new TetrisController();
+                        controller.setGameMode(HighScores.ArcadeMode.TETRIS_BLITZ);
+                        var loader = new FXMLLoader(HelloApplication.class.getResource("tetris-view.fxml"));
+                        loader.setControllerFactory(ignored -> controller);
+                        Parent board = loader.load();
+                        stage.setScene(new Scene(board));
+                        var lines = TetrisController.class.getDeclaredField("lines");
+                        lines.setAccessible(true);
+                        lines.setInt(controller, 39);
+                        var runField = TetrisController.class.getDeclaredField("run");
+                        runField.setAccessible(true);
+                        var start = ArcadeRun.class.getDeclaredField("startedAt");
+                        start.setAccessible(true);
+                        start.setLong(runField.get(controller), System.nanoTime() - 97_250_000_000L);
+                        for (boolean[] column : TetrisController.grid) column[23] = true;
+                        board.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.UP,
+                                false, false, false, false));
+
+                        var waitForVictory = new javafx.animation.AnimationTimer() {
+                            @Override public void handle(long now) {
+                                if (!ArcadeRecords.afterPendingSaves(player).isDone()) {
+                                    stop();
+                                    ((Button) board.lookup("#main")).fire();
+                                    ((Button) stage.getScene().getRoot().lookup("#leaderboard")).fire();
+                                    rankings.complete((TableView<?>) stage.getScene().getRoot().lookup("#blitz"));
+                                }
+                            }
+                        };
+                        waitForVictory.start();
+                    } catch (Throwable failure) {
+                        rankings.completeExceptionally(failure);
+                    }
+                });
+                var table = rankings.get(5, TimeUnit.SECONDS);
+                try (var http = java.net.http.HttpClient.newHttpClient()) {
+                    var request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(ArcadeApi.baseUrl()
+                            + "/audit/release")).build();
+                    assertEquals(204, http.send(request, java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode());
+                }
+                var score = new CompletableFuture<Long>();
+                Platform.runLater(() -> {
+                    if (!table.getItems().isEmpty()) score.complete(((Ranking) table.getItems().getFirst()).score());
+                    else table.getItems().addListener((javafx.collections.ListChangeListener<Object>) change -> {
+                        if (!table.getItems().isEmpty()) score.complete(((Ranking) table.getItems().getFirst()).score());
+                    });
+                });
+                assertTrue(score.get(4, TimeUnit.SECONDS) >= 97, "Leaderboard should show the newly saved time");
+                assertEquals(1, ArcadeRecords.results(player).join().size());
+                Platform.exit();
+            } catch (Throwable failure) {
+                failure.printStackTrace();
+                System.exit(1);
+            }
         }
     }
 

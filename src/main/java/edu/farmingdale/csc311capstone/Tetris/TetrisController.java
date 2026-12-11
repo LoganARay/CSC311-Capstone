@@ -29,6 +29,7 @@ import javafx.util.Duration;
 
 import java.net.URL;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 
 
 public class TetrisController {
@@ -509,7 +510,10 @@ public class TetrisController {
             showPersonalBest(best);
             return;
         }
-        HighScores.best(run.player(), mode).whenComplete((best, failure) -> Platform.runLater(() -> {
+        var ready = mode == HighScores.ArcadeMode.TETRIS_BLITZ
+                ? ArcadeRecords.afterPendingSaves(run.player())
+                : CompletableFuture.<Void>completedFuture(null);
+        ready.thenCompose(ignored -> HighScores.best(run.player(), mode)).whenComplete((best, failure) -> Platform.runLater(() -> {
             if (!canShowRecord() || badPopUp.isVisible()) return;
             if (failure == null) showPersonalBest(best);
             else personalBest.setText("Online records unavailable");
