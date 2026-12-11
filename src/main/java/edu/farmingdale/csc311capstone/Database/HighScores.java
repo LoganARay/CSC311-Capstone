@@ -13,9 +13,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 /** Arcade modes and the desktop adapter for online records. */
 public final class HighScores {
+    private static final System.Logger LOG = System.getLogger(HighScores.class.getName());
+
     public enum ArcadeMode {
         PONG_EASY("pong", "EASY", "AI · Easy", "pong_he"),
         PONG_MEDIUM("pong", "MEDIUM", "AI · Medium", "pong_hm"),
@@ -126,7 +129,20 @@ public final class HighScores {
         }
         var run = new Run(result.runId(), mode, result.finalScore(), result.highestLevel(), result.completedLevels(),
                 result.outcome(), result.duration().toMillis(), result.completedAt().toString(), result.metrics(), true);
-        return ArcadeApi.post("/results", run, result.player(), new TypeReference<Saved>() {}).thenApply(Saved::best);
+        var submission = ArcadeApi.post("/results", run, result.player(), new TypeReference<Saved>() {})
+                .thenApply(Saved::best);
+        if (mode != ArcadeMode.TETRIS_BLITZ) return submission;
+        return submission.whenComplete((best, failure) -> {
+            if (failure == null) return;
+            int status = ArcadeApi.status(failure);
+            Throwable cause = failure;
+            while (cause instanceof CompletionException && cause.getCause() != null) {
+                cause = cause.getCause();
+            }
+            String reason = status == 0 ? cause.getClass().getSimpleName() : "HTTP " + status;
+            LOG.log(System.Logger.Level.WARNING, "Tetris Blitz {0} result submission failed ({1})",
+                    result.outcome(), reason);
+        });
     }
 
     public static CompletableFuture<Map<ArcadeMode, Integer>> personalRecords(GameResult.Player player) {

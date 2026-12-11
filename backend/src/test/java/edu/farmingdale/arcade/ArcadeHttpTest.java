@@ -15,6 +15,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.PreparedStatementCreator;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
@@ -101,6 +103,31 @@ class ArcadeHttpTest {
         assertEquals(204, post("/api/auth/logout", token, Map.of()).statusCode());
         assertEquals(401, get("/api/account", token).statusCode());
         assertEquals(200, get("/api/account", bobToken).statusCode());
+    }
+
+    @Test
+    void resultsEndpointAcceptsTheDesktopBlitzPayloadAndRejectsMismatchedUnits() throws Exception {
+        var account = new Account(21, "BlitzDemo", false);
+        var login = new Login(account.username(), "test-password");
+        when(accounts.authenticate(login)).thenReturn(account);
+        String token = json.readValue(post("/api/auth/login", null, login).body(), Session.class).token();
+        var jdbc = mock(JdbcTemplate.class);
+        var store = new ArcadeStore(jdbc, json);
+        when(arcade.submit(eq(account.id()), any(Run.class)))
+                .thenAnswer(call -> store.submit(account.id(), call.getArgument(1)));
+        when(jdbc.update(any(PreparedStatementCreator.class))).thenReturn(1);
+        when(jdbc.queryForObject(contains("COALESCE(tetris_hl"), eq(Integer.class), eq(account.id()))).thenReturn(97);
+        String payload = """
+                {"runId":"%s","mode":"TETRIS_BLITZ","finalScore":%d,"highestLevel":5,"completedLevels":4,
+                 "outcome":"VICTORY","durationMs":97299,"completedAt":"%s","metrics":{"TETRIS_LINES":40},"eligible":true}
+                """;
+
+        var saved = post("/api/results", token, json.readTree(payload.formatted(UUID.randomUUID(), 97, Instant.now())));
+        assertEquals(200, saved.statusCode());
+        assertEquals(97, json.readTree(saved.body()).get("best").asInt());
+        var invalid = post("/api/results", token, json.readTree(payload.formatted(UUID.randomUUID(), 97299, Instant.now())));
+        assertEquals(422, invalid.statusCode());
+        verify(jdbc, times(1)).update(any(PreparedStatementCreator.class));
     }
 
     @Test

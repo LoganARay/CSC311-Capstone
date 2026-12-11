@@ -1,5 +1,6 @@
 package edu.farmingdale.csc311capstone.Tetris;
 
+import edu.farmingdale.csc311capstone.ArcadeRecords;
 import edu.farmingdale.csc311capstone.Database.HighScores;
 import edu.farmingdale.csc311capstone.Database.HighScores.ArcadeMode;
 import edu.farmingdale.csc311capstone.SceneSwitcher;
@@ -16,6 +17,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 public class TetrisBoard {
     @FXML private TableView<Ranking> main;
@@ -53,7 +55,10 @@ public class TetrisBoard {
 
         Label status = new Label("Loading records…");
         table.setPlaceholder(status);
-        HighScores.leaderboard(mode).whenComplete((rows, failure) -> Platform.runLater(() -> {
+        var ready = mode == ArcadeMode.TETRIS_BLITZ
+                ? ArcadeRecords.afterPendingSaves(ArcadeRecords.currentPlayer())
+                : CompletableFuture.<Void>completedFuture(null);
+        ready.thenCompose(ignored -> HighScores.leaderboard(mode)).whenComplete((rows, failure) -> Platform.runLater(() -> {
             if (failure != null) {
                 status.setText("Records unavailable");
                 return;
