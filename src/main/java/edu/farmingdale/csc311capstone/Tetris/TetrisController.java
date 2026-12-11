@@ -48,11 +48,11 @@ public class TetrisController {
     private TetrisMechanics tm;
     private ArrayList<ImageView> score= new ArrayList<>();
     private int playerScore=0;
-    private int lines;
+    private int lines=0;
     private boolean hardDrop = false;
     private MediaPlayer mainMenuTheme;
     private int level=1;
-    private boolean t_spin;
+    private boolean t_spin=false;
     private ArcadeRun run;
     @FXML private Label personalBest;
     private final ArrayList<ImageView> lineClearDisplay = new ArrayList<>();
@@ -176,7 +176,6 @@ public class TetrisController {
                 });
             }
         }
-        playSound("edu/farmingdale/csc311capstone/TetrisBackgroundMusic/mainMenuTheme.mp3");
         URL maintheme = getClass().getResource("/edu/farmingdale/csc311capstone/TetrisBackgroundMusic/inGameTheme.mp3");
         if (maintheme != null) {
             Media media = new Media(maintheme.toExternalForm());
@@ -202,8 +201,10 @@ public class TetrisController {
         int[] triple_z_setUp= {5,23,4,21,6,23,6,22,6,21,3,23,3,22,3,21,3,20};
         int[] tspinSetUp={4,19,4,18,4,17,4,16,4,15,5,15,6,19,6,17,7,19,7,18,7,17,8,19,8,18,8,17,8,16,8,15,8,14,5,14};
         int[] tspinSetUpL={4,23,4,21,5,19,6,23,6,22,6,21,7,23,7,22,7,21,8,23,8,22,8,21,8,20,8,19,8,18,5,18,0,23,0,22,0,21,1,23,1,22,1,21,2,23,2,22,2,21,3,23,3,22,3,21};
-        //demoHelper(tspinSetUpL);
+        //^use these to test the piece mechanics, see tetris pieces for visual
+        //demoHelper(triple_z_setUp);
 
+        //responsible for the piece you currently control moving
         at= new AnimationTimer() {
             private long lastUpdate = 0;
             private double accumulatedTime = 0.0; // Tracks time between snaps
@@ -256,10 +257,11 @@ public class TetrisController {
                             }
                             level=(lines/10);
                             level++;
+                            //Below is the entire crux of the scoring system
                             switch(linesCleared.size()){
                                 case 1 -> {
                                     playSound("/edu/farmingdale/csc311capstone/TetrisSoundsEffects/goodLine.wav");
-                                    if(t_spin){
+                                    if(t_spin && pieceCords[8]==5){
                                         t_spin=false;
                                         playerScore+=200*level;
                                     }
@@ -268,7 +270,7 @@ public class TetrisController {
                                     }
                                 }
                                 case 2 -> {
-                                    if(t_spin){
+                                    if(t_spin && pieceCords[8]==5){
                                         t_spin=false;
                                         playerScore+=800*level;
                                         playSound("/edu/farmingdale/csc311capstone/TetrisSoundsEffects/greatLine.wav");
@@ -279,7 +281,7 @@ public class TetrisController {
                                     }
                                 }
                                 case 3 -> {
-                                    if(t_spin){
+                                    if(t_spin && pieceCords[8]==5){
                                         t_spin=false;
                                         playSound("/edu/farmingdale/csc311capstone/TetrisSoundsEffects/bestLine.wav");
                                         playerScore+=1600*level;
@@ -396,7 +398,8 @@ public class TetrisController {
                 T_Spin rotatedBlock= TetrisPieces.helpRotateR(pieceCords, grid, blockNumber);
                 t_spin=rotatedBlock.isT_spun();
                 pieceCords = rotatedBlock.getPieceCord();
-                if (t_spin) {
+                if (t_spin || grid[pieceCords[0]][pieceCords[1]-1] || grid[pieceCords[4]][pieceCords[5]-1]) {
+                    t_spin=true;
                     playSound("/edu/farmingdale/csc311capstone/TetrisSoundsEffects/t-spin.wav");
                 }else{
                     playSound("/edu/farmingdale/csc311capstone/TetrisSoundsEffects/rotate.wav");
@@ -410,8 +413,8 @@ public class TetrisController {
                 T_Spin rotatedBlock= TetrisPieces.helpRotateL(pieceCords, grid, blockNumber);
                 t_spin=rotatedBlock.isT_spun();
                 pieceCords = rotatedBlock.getPieceCord();
-                if (t_spin) {
-                    System.out.println("what");
+                if (t_spin || grid[pieceCords[0]][pieceCords[1]-1] || grid[pieceCords[4]][pieceCords[5]-1]) {
+                    t_spin=true;
                     playSound("/edu/farmingdale/csc311capstone/TetrisSoundsEffects/t-spin.wav");
                 }else{
                     playSound("/edu/farmingdale/csc311capstone/TetrisSoundsEffects/rotate.wav");
@@ -553,13 +556,22 @@ public class TetrisController {
                 ? (outcome == GameResult.Outcome.VICTORY ? Math.max(1, elapsed.toSeconds()) : 0)
                 : playerScore;
         run.finish(score, Math.max(1, level), Math.max(0, level - 1), outcome, elapsed,
-                Map.of(GameResult.Metric.TETRIS_LINES, (long) lines)).whenComplete((saved, failure) -> Platform.runLater(() -> {
+                Map.of(GameResult.Metric.TETRIS_LINES, (long) lines)).whenComplete((saved, failure) -> {
+
+            if (failure != null) {
+                failure.printStackTrace();
+            } else {
+                //System.out.println("Saved score: " + saved.onlineBest());
+            }
+
+            Platform.runLater(() -> {
                     if (!canShowRecord()) return;
                     if (failure != null) personalBest.setText(ArcadeRecords.onlineSaveFailed(failure)
                             ? "Online sync pending" : "Records unavailable");
                     else if (saved.onlineBest().isPresent()) showPersonalBest(saved.onlineBest().getAsInt());
                     else loadPersonalBest();
-                }));
+            });
+        });
     }
 
     public void removeGridChildren(){
@@ -587,10 +599,6 @@ public class TetrisController {
             gamespace.add(demoBlocks, setUp[i], setUp[i+1]);
             grid[setUp[i]][setUp[i+1]]=true;
         }
-    }
-
-    public void pauseMenu(){
-        System.out.println("Stop");
     }
 
     public void removeActiveBlock(){
